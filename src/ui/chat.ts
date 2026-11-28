@@ -358,7 +358,19 @@ export class Chat {
 		const clouds =
 			(this.game as unknown as { badBreathClouds?: HoverableCloud[] }).badBreathClouds ?? [];
 
+		const swampHomes = points
+			.map((point) => {
+				const hex = this.game.grid?.hexes?.[point.y]?.[point.x];
+				const ownerId = hex?._swamplerHomeOwner;
+				if (typeof ownerId !== 'number') return undefined;
+				const owner = (this.game.creatures ?? []).find((creature: any) => creature?.id === ownerId);
+				const ability = owner?.abilities?.[0];
+				return ability ? this._createAbilityContent(ability, owner?.player?.id) : undefined;
+			})
+			.filter(Boolean) as string[];
+
 		const widgets = [
+			...swampHomes,
 			...(this.game.traps ?? [])
 				.filter((trap) => isAt(trap))
 				.map((trap) => this._createAbilityContent(trap.sourceAbility, trap.owner?.id)),
