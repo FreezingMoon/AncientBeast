@@ -1,4 +1,4 @@
-import type { CreatureType } from '../data/types';
+import type { CreatureType } from '../data';
 
 export type CompactDashLayout =
 	| 'side-rails'

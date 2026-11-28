@@ -132,6 +132,26 @@ export const sortByDirection = (hexes: Hex[], direction: Direction.Left | Direct
 };
 
 /**
+ * Sort hexes by their order in a reference line array.
+ * Used for diagonal directions where the line order is not simply by x coordinate.
+ *
+ * @param hexes Hexes to sort.
+ * @param referenceLine The reference line array (from getHexLine) that defines the correct order.
+ * @returns Array of hexes sorted by their position in the reference line.
+ */
+export function sortByLineOrder<T extends Hex>(hexes: T[], referenceLine: Hex[]): T[] {
+	const indexMap = new Map<Hex, number>();
+	referenceLine.forEach((hex, index) => {
+		indexMap.set(hex, index);
+	});
+	return [...hexes].sort((a, b) => {
+		const indexA = indexMap.get(a) ?? -1;
+		const indexB = indexMap.get(b) ?? -1;
+		return indexA - indexB;
+	});
+}
+
+/**
  *
  * @param hexes
  * @param size Size to extend

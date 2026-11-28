@@ -1,7 +1,7 @@
 import { expect, describe, test } from '@jest/globals';
 import { getRandomSummonCandidates, getSummonCandidates } from '../../utility/summon-candidates';
 import type Game from '../../game';
-import type { CreatureType } from '../../data/types';
+import type { CreatureType } from '../../data';
 
 const A1 = 'A1' as unknown as CreatureType;
 const G2 = 'G2' as unknown as CreatureType;

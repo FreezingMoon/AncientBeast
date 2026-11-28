@@ -264,7 +264,7 @@ export default function (G) {
 	G.registerSnapshotEventBehavior(ASHER_CRASHING_GLOBE_EVENT, (snapshot) =>
 		restoreCrashingGlobeEvent(G, snapshot),
 	);
-	G.abilities[22] = [
+	G.abilities['y88uzag'] = [
 		// First Ability: Heat Haze
 		{
 			trigger: 'onStartPhase',

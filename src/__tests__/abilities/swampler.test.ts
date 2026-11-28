@@ -86,7 +86,7 @@ describe('Swampler Goo Sneeze', () => {
 			registerSnapshotEffectBehavior: jest.fn(),
 		};
 		loadSwamplerAbilities(game as never);
-		const habitat = game.abilities[13][0];
+		const habitat = game.abilities['8fzygrp'][0];
 		const creature = {
 			id: 13,
 			team: 0,
@@ -199,7 +199,7 @@ describe('Swampler Goo Sneeze', () => {
 		target.player.plasma = plasmaBarrier ? 3 : 0;
 		const creature = { dead: false };
 		const ability = {
-			...game.abilities[13][3],
+			...game.abilities['8fzygrp'][3],
 			creature,
 			damages: { crush: 4, poison: 6 },
 			isUpgraded: () => upgraded,

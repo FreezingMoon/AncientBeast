@@ -86,7 +86,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(ABOLISHED_BONFIRE_SPRING_EFFECT, (effect, data) =>
 		bindBonfireSpringEffect(G, effect, data),
 	);
-	G.abilities[7] = [
+	G.abilities['42ei5e6'] = [
 		//	First Ability: Burning Spirit
 		{
 			trigger: 'onOtherDamage',

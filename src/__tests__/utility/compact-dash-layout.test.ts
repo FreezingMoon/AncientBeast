@@ -6,8 +6,8 @@ import {
 	getMediumCardLayout,
 	isTablessLandscapeDash,
 } from '../../utility/compact-dash-layout';
-import { unitData } from '../../data/units';
-import type { CreatureType } from '../../data/types';
+import { unitData } from '../../units';
+import type { CreatureType } from '../../data';
 
 describe('compact dash layout breakpoints', () => {
 	test.each([

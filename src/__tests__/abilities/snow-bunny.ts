@@ -663,7 +663,7 @@ describe('Snow Bunny sequencing', () => {
 		globalThis.G = game as any;
 		createSnowBunnyAbilities(game as any);
 
-		const ability = (game.abilities as any[])[12][2];
+		const ability = game.abilities['kdvpt9g'][2];
 		const pushHex = { x: 9, y: 3, isWalkable: () => true };
 		getHexMap.mockReturnValue([pushHex]);
 
@@ -704,7 +704,7 @@ describe('Snow Bunny sequencing', () => {
 		globalThis.G = game as any;
 		createSnowBunnyAbilities(game as any);
 
-		const ability = (game.abilities as any[])[12][2];
+		const ability = game.abilities['kdvpt9g'][2];
 		const pushHex = { x: 9, y: 3, isWalkable: () => true };
 		getHexMap.mockReturnValue([pushHex]);
 
@@ -745,7 +745,7 @@ describe('Snow Bunny sequencing', () => {
 		globalThis.G = game as any;
 		createSnowBunnyAbilities(game as any);
 
-		const ability = (game.abilities as any[])[12][3];
+		const ability = game.abilities['kdvpt9g'][3];
 		const target = {
 			x: 8,
 			y: 3,

@@ -12,7 +12,7 @@ import { getFrameSize } from '../display/texture';
  * @return {void}
  */
 export default (G: Game) => {
-	G.abilities[45] = [
+	G.abilities['g76z9hi'] = [
 		// 	First Ability: Cyclic Duality
 		{
 			trigger: 'onReset',

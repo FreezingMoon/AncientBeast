@@ -830,7 +830,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(HORN_HEAD_MEAT_SICKLE_MOVEMENT_DRAIN_EFFECT, (effect, data) =>
 		bindHornHeadMeatSickleMovementDrainEffect(G, effect, data),
 	);
-	G.abilities[8] = [
+	G.abilities['ohtnanm'] = [
 		{
 			trigger: 'onUnderAttack',
 			showHoverPreviewRange: true,

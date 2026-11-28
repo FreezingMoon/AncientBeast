@@ -1,6 +1,6 @@
 import type Game from './game';
 import { Creature } from './creature';
-import { CreatureType } from './data/types';
+import { CreatureType } from './data';
 import { Hex } from './utility/hex';
 import { getPointFacade } from './utility/pointfacade';
 import type { Trap } from './utility/trap';

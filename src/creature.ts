@@ -26,7 +26,7 @@ import {
 	hashOffsetCoords,
 	offsetNeighbors,
 } from './utility/const';
-import { CreatureType, Level, Realm, Unit, UnitName } from './data/types';
+import { CreatureType, Level, Realm, Unit, UnitName } from './data';
 import { PlasmaField, detectWeakHardware, detectVeryWeakHardware } from './vfx/plasma/field';
 import type {
 	GameEngine,
@@ -122,7 +122,7 @@ function applyStatExpression(base: number, expression: string): number {
 	const operand = Number(match[3]);
 	return match[2] === '*' ? base * operand : base / operand;
 }
-import { UnitDisplayInfo, UnitSize } from './data/units';
+import { UnitDisplayInfo, UnitSize } from './data';
 
 // To fix @ts-expect-error 2554: properly type the arguments for the trigger functions in `game.ts`
 

@@ -24,7 +24,7 @@ const HopTriggerDirections = {
  * @return {void}
  */
 export default (G: Game) => {
-	G.abilities[12] = [
+	G.abilities['kdvpt9g'] = [
 		/**
 		 * First Ability: Bunny Hop
 		 * After any movement, if an enemy is newly detected in the 3 hexes in front

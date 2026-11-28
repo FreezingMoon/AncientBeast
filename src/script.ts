@@ -3,7 +3,7 @@ import { locationPaths } from '../assets/index';
 // Import jQuery related stuff
 import $j from 'jquery';
 import 'jquery.transit';
-import { unitData } from './data/units';
+import { unitData } from './units';
 import Game from './game';
 import { PreMatchAudioPlayer } from './sound/pre-match-audio';
 import { Fullscreen } from './ui/fullscreen';

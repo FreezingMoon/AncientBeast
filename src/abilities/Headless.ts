@@ -12,7 +12,7 @@ import { animateBoomerang } from '../phaser/boomerang';
  * @return {void}
  */
 export default (G: Game) => {
-	G.abilities[39] = [
+	G.abilities['7f25qxk'] = [
 		/**
 		 * First Ability: Larva Infest
 		 * At both the beginning and end of the Headless turn, if there is an enemy

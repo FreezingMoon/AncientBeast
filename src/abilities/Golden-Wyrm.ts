@@ -44,7 +44,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(GOLDEN_WYRM_MOMENTUM_EFFECT, (effect, data) =>
 		bindGoldenWyrmMomentumEffect(G, effect, data),
 	);
-	G.abilities[33] = [
+	G.abilities['05faqvu'] = [
 		// 	First Ability: Battle Cry
 		{
 			//	Type : Can be "onQuery", "onStartPhase", "onDamage"

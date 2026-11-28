@@ -22,7 +22,7 @@ import { throttle } from 'underscore';
 import { DEBUG_DISABLE_HOTKEYS } from '../debug';
 import { cycleAudioMode as cycleSoundAudioMode } from '../sound/soundsys';
 import Game from '../game';
-import { CreatureType } from '../data/types';
+import { CreatureType } from '../data';
 import { getAvatarSet } from '../style/avatar-styles';
 import { applyBuffDebuffStyle } from './buffs-debuffs';
 import { getRandomSummonCandidates, getSummonCandidates } from '../utility/summon-candidates';
@@ -3648,7 +3648,7 @@ export class UI {
 			);
 
 			if (
-				$j.inArray(creatureType, game.players[player].availableCreatures) > 0 ||
+				$j.inArray(creatureType, Object.values(game.players[player].availableCreatures)) > 0 ||
 				creatureType == '--'
 			) {
 				this.selectedCreatureObj = undefined;
@@ -4122,7 +4122,7 @@ export class UI {
 		$j('#playertabswrapper').show();
 
 		// Change creature status
-		game.players[id].availableCreatures.forEach((creature) => {
+		Object.values(game.players[id].availableCreatures).forEach((creature) => {
 			const creatureStats = game.retrieveCreatureStats(creature);
 			if (!creatureStats) {
 				return;

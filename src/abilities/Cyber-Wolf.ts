@@ -13,7 +13,7 @@ import { shakeBoard } from '../display/camera';
  * @return {void}
  */
 export default (G: Game) => {
-	G.abilities[31] = [
+	G.abilities['ys8rbht'] = [
 		//	First Ability: Bad Doggie
 		{
 			triggerFunc: function () {

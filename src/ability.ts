@@ -4,7 +4,7 @@ import { Damage, DamageResult } from './damage';
 import { Effect } from './effect';
 import { Direction, Hex } from './utility/hex';
 import { Creature, CreatureMasteries, Movement } from './creature';
-import { CreatureType } from './data/types';
+import { CreatureType } from './data';
 import { isTeam, Team } from './utility/team';
 import * as arrayUtils from './utility/arrayUtils';
 import Game from './game';
@@ -220,7 +220,7 @@ export class Ability {
 	_inDirectionTest: boolean;
 
 	/** Unit ids already complained about for a missing ability module. */
-	private static reportedMissingAbilityModules = new Set<number>();
+	private static reportedMissingAbilityModules = new Set<string>();
 
 	resetTimesUsed(): void {
 		this.timesUsedThisTurn = 0;
@@ -255,7 +255,8 @@ export class Ability {
 		 * the dash card keeping a previous unit's side B, a stuck ability panel.
 		 * Say it loudly here instead, once per unit.
 		 */
-		if (!game.abilities[data.id] && !Ability.reportedMissingAbilityModules.has(data.id)) {
+		const abilitiesRecord = game.abilities as any;
+		if (!abilitiesRecord[data.id] && !Ability.reportedMissingAbilityModules.has(data.id)) {
 			Ability.reportedMissingAbilityModules.add(data.id);
 			console.error(
 				`[Ability] No ability module loaded for ${creature.name} (id ${data.id}). ` +

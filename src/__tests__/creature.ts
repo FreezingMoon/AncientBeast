@@ -905,7 +905,7 @@ jest.mock('../utility/hex', () => {
 	};
 });
 
-import { unitData } from '../data/units';
+import { unitData } from '../units';
 import Game from '../game';
 
 type MockGrid = {
@@ -1054,9 +1054,9 @@ const getGameMock = () => {
 		get gameEngine() {
 			return this.engine;
 		},
-		retrieveCreatureStats: (type: number) => {
+		retrieveCreatureStats: (type: string) => {
 			for (const d of unitData) {
-				if (d.id === type) {
+				if (d.type === type || d.realm + d.level === type) {
 					return d;
 				}
 			}

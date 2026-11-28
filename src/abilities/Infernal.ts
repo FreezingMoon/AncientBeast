@@ -73,7 +73,7 @@ export default (G) => {
 	G.registerSnapshotEffectBehavior(INFERNAL_SCORCHED_GROUND_EFFECT, (effect, data) =>
 		bindScorchedGroundEffect(G, effect, data),
 	);
-	G.abilities[4] = [
+	G.abilities['h9dl65o'] = [
 		// 	First Ability: Boiling Point
 		{
 			//	Type : Can be "onQuery", "onStartPhase", "onDamage"

@@ -61,7 +61,7 @@ describe('Nutcase Fishing Hook', () => {
 			loadNutcaseAbilities(game as never);
 			const end = jest.fn();
 			const ability = {
-				...game.abilities[40][3],
+				...game.abilities['gdkfgp8'][3],
 				creature: nutcase,
 				damages: { pierce: 10 },
 				end,

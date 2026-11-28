@@ -648,28 +648,47 @@ export class HexGrid {
 				continue;
 			}
 
-			let hexesDashed = [];
-			dir.forEach((item) => {
-				item.direction = options.flipped ? 5 - direction : direction;
-
-				if (options.stopOnCreature && options.dashedHexesAfterCreatureStop) {
-					hexesDashed.push(item);
-				}
-			});
+			const originalDir = dir.slice(); // Keep original for hexesDashed (dashedHexesAfterCreatureStop)
 
 			const inRangeHexes = new Set<Hex>(dir);
 
-			arrayUtils.filterCreature(
-				dir,
-				options.includeCreature,
-				options.stopOnCreature,
-				options.id,
-				options.sourceCreature,
-				options.pierceNumber,
-				options.pierceThroughBehavior as PierceThroughBehavior,
-				options.team,
-				options.ignoreCreatureTest,
-			);
+			// Track the first creature hex encountered (the actual hit).
+			let firstHitHex: Hex | null = null;
+			if (options.stopOnCreature && options.includeCreature) {
+				for (const h of dir) {
+					if (h.creature instanceof Creature && h.creature.id !== options.id) {
+						firstHitHex = h;
+						break;
+					}
+				}
+			}
+
+			// For diagonal directions with stopOnCreature, we only want the hit hex,
+			// not all hexes of the creature. filterCreature appends all creature hexes,
+			// so handle diagonals manually.
+			const isDiagonal =
+				direction === Direction.UpRight ||
+				direction === Direction.DownRight ||
+				direction === Direction.DownLeft ||
+				direction === Direction.UpLeft;
+
+			if (isDiagonal && options.stopOnCreature && options.includeCreature && firstHitHex) {
+				// Manual filtering for diagonals: keep only the hit hex, discard rest.
+				const hitIndex = dir.indexOf(firstHitHex);
+				dir = dir.slice(0, hitIndex + 1);
+			} else {
+				arrayUtils.filterCreature(
+					dir,
+					options.includeCreature,
+					options.stopOnCreature,
+					options.id,
+					options.sourceCreature,
+					options.pierceNumber,
+					options.pierceThroughBehavior as PierceThroughBehavior,
+					options.team,
+					options.ignoreCreatureTest,
+				);
+			}
 
 			if (dir.length === 0) {
 				continue;
@@ -679,19 +698,45 @@ export class HexGrid {
 				continue;
 			}
 
+			// Build hexesDashed from ORIGINAL dir (before diagonal slice) so
+			// dashedHexesAfterCreatureStop shows continuation past the creature.
+			let hexesDashed = [];
+			originalDir.forEach((item) => {
+				item.direction = options.flipped ? 5 - direction : direction;
+
+				if (options.stopOnCreature && options.dashedHexesAfterCreatureStop) {
+					hexesDashed.push(item);
+				}
+			});
+
+			// For diagonals, remove other hexes of the hit creature from dashed
+			// so they don't show ellipses under the full unit.
+			if (isDiagonal && options.stopOnCreature && firstHitHex) {
+				const hitCreature = firstHitHex.creature;
+				if (hitCreature instanceof Creature) {
+					hexesDashed = hexesDashed.filter(
+						(h) => !(h.creature instanceof Creature && h.creature === hitCreature),
+					);
+				}
+			}
+
 			if (
 				options.stopOnCreature &&
 				options.includeCreature &&
-				// Only straight direction.
-				(direction === Direction.Right || direction === Direction.Left)
+				// Straight or diagonal direction.
+				(direction === Direction.Right ||
+					direction === Direction.Left ||
+					direction === Direction.UpRight ||
+					direction === Direction.DownRight ||
+					direction === Direction.DownLeft ||
+					direction === Direction.UpLeft)
 			) {
-				if (arrayUtils.last(dir).creature instanceof Creature) {
-					// Add only the creature's hexes that fall within the ability's
-					// distance range; any hexes extending beyond range are added by
-					// queryChoice() as clickable overflow outlines without a cursor.
-					const creature = arrayUtils.last(dir).creature;
-					const hitHex = dir.pop();
-					const inRangeCreatureHexes = creature.hexagons.filter((h) => inRangeHexes.has(h));
+				if (firstHitHex && firstHitHex.creature instanceof Creature) {
+					// Only include creature hexes that are actually on the line path (in dir).
+					// Do NOT include all in-range hexes of the creature — that shows ellipses
+					// under the entire unit even for hexes not on the targeting line.
+					const creature = firstHitHex.creature;
+					const inRangeCreatureHexes = creature.hexagons.filter((h) => dir.some((d) => d === h));
 					// Sort along the direction the line actually travels on screen.
 					// `dir` was built with `options.flipped` applied to `getHexLine`, so
 					// the mirrored direction (5 - direction) must be used when the player
@@ -699,7 +744,15 @@ export class HexGrid {
 					// end of the line, putting the full-damage hexes at the far end and
 					// the reduced-effect (shrunken) hexes near the caster.
 					const sortDirection = options.flipped ? 5 - direction : direction;
-					dir = arrayUtils.sortByDirection(dir.concat(inRangeCreatureHexes), sortDirection);
+					if (sortDirection === Direction.Right || sortDirection === Direction.Left) {
+						dir = arrayUtils.sortByDirection(dir.concat(inRangeCreatureHexes), sortDirection);
+					} else {
+						// For diagonal directions, sort by the original line order.
+						dir = arrayUtils.sortByLineOrder(
+							dir.concat(inRangeCreatureHexes),
+							Array.from(inRangeHexes),
+						);
+					}
 				}
 			}
 
@@ -960,7 +1013,13 @@ export class HexGrid {
 				if (creaSource && o.team !== undefined && !isTeam(creaSource, targetCreature, o.team)) {
 					continue;
 				}
-				const unitHexes: Hex[] = targetCreature.hexagons || [];
+				// For direction queries with stopOnCreature, only include hexes that are
+				// actually in the direction line path, not all hexes of the creature.
+				// This prevents showing ellipses under the entire unit when hitting it diagonally.
+				const unitHexes: Hex[] =
+					o.isDirectionsQuery && o.stopOnCreature
+						? o.choices[i].filter((h) => h.creature === targetCreature)
+						: targetCreature.hexagons || [];
 				for (const unitHex of unitHexes) {
 					if (directChoiceHexes.has(unitHex)) {
 						continue;
@@ -978,9 +1037,9 @@ export class HexGrid {
 			}
 		}
 
-		o.hexesDashed = o.dashedHexesUnderCreature
-			? o.hexesDashed
-			: o.hexesDashed.filter((hexDash) => !hexDash.creature);
+		// For direction queries with stopOnCreature, never show dashed on creature hexes
+		// (ellipses under the full unit). Only the hit hex should show targeting visuals.
+		o.hexesDashed = o.hexesDashed.filter((hexDash) => !hexDash.creature);
 
 		this.queryHexes({
 			fnOnConfirm: (hex, args) => {
@@ -1434,6 +1493,11 @@ export class HexGrid {
 		}
 
 		this.updateDisplay();
+		// Nuclear: ensure hexesDashed NEVER contains creature hexes for direction queries.
+		// This prevents ellipses under multi-hex units.
+		if (o.isDirectionsQuery && o.stopOnCreature) {
+			o.hexesDashed = o.hexesDashed.filter((h) => !(h.creature instanceof Creature));
+		}
 		// Block all hexes
 		this.forEachHex((hex) => {
 			hex.unsetReachable();
@@ -1444,7 +1508,10 @@ export class HexGrid {
 				hex.unsetNotTarget();
 			}
 
-			if (o.hexesDashed.indexOf(hex) !== -1) {
+			// Don't apply 'dashed' to creature hexes here — they get their visual
+			// state from applyTargetingHexVisual / onCreatureHover to avoid showing
+			// ellipses under multi-hex units not on the targeting path.
+			if (o.hexesDashed.indexOf(hex) !== -1 && !(hex.creature instanceof Creature)) {
 				hex.displayVisualState('dashed');
 			} else {
 				hex.cleanDisplayVisualState('dashed');
@@ -1538,7 +1605,12 @@ export class HexGrid {
 					creature.displayHealthStats();
 				}
 			}
-			creature.hexagons.forEach((h) => {
+			// For direction queries with stopOnCreature (e.g. Boom Box diagonals),
+			// only apply hover visuals to the specific hex that was hovered,
+			// not all hexes of the multi-hex creature.
+			const isDirectionQuery = o.isDirectionsQuery && o.stopOnCreature;
+			const hexesToHover = isDirectionQuery ? [hex] : creature.hexagons;
+			hexesToHover.forEach((h) => {
 				// Flashing outline
 				h.overlayVisualState('hover h_player' + creature.team);
 				// Keep the dashed hexagons visible under targets with team color,
@@ -2105,6 +2177,8 @@ export class HexGrid {
 	) {
 		if (hex.creature instanceof Creature) {
 			if (hex.creature.id != this.game.activeCreature?.id) {
+				// Clean 'dashed' that may have been applied from hexesDashed
+				hex.cleanDisplayVisualState('dashed');
 				if (queryOpt?.targetUnitOverflowHexes?.has(hex)) {
 					// Unaffected base hex of a partially targeted multi-hex unit:
 					// show player color-coded filled outline without the cursor overlay.

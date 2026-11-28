@@ -29,7 +29,7 @@ import {
 	expireBadBreathClouds,
 	ageBadBreathClouds,
 } from './vfx/bad-breath';
-import { unitData } from './data/units';
+import { unitData } from './units';
 import type { GameChannels, MetaPowersState } from './events/channels.types';
 import { createGameChannels } from './events/factory';
 import { resetClock, setClockScene } from './timing/clock';
@@ -57,7 +57,7 @@ import { Effect } from './effect';
 import { GameConfig } from './script';
 import { Trap } from './utility/trap';
 import { Drop } from './drop';
-import { CreatureType, Realm, UnitData } from './data/types';
+import { CreatureType, Realm, UnitData } from './data';
 import { setAudioMode, getAudioMode, loadAudioSettings } from './sound/soundsys';
 import BotController from './bot';
 import { locationPaths } from '../assets/index';
@@ -182,7 +182,7 @@ export default class Game {
 	 * creatureData :       Array :     Array containing all data for the creatures
 	 *
 	 */
-	abilities: Array<Partial<Ability>[]>;
+	abilities: Record<string, Partial<Ability>[]>;
 	players: Player[];
 	creatures: Creature[];
 	traps: Trap[];
@@ -195,7 +195,7 @@ export default class Game {
 	preventSetup: boolean;
 	animations: Animations;
 	queue: EventQueue;
-	creatureData: typeof unitData | [];
+	creatureData: readonly (typeof unitData)[number][] | [];
 	pause: boolean;
 	private readonly gameStateMachine = new GameStateMachine();
 	get gameState(): GameState {
@@ -211,7 +211,7 @@ export default class Game {
 	pauseTime: number;
 	unitDrops: number;
 	minimumTurnBeforeFleeing: number;
-	availableCreatures: CreatureType[];
+	availableCreatures: Record<string, CreatureType>;
 	lastSummonedType: CreatureType | null;
 	animationQueue: (Animation | AnimationID)[];
 	checkTimeFrequency: number;
@@ -657,7 +657,7 @@ export default class Game {
 	}
 	isAcceptingInput: () => boolean;
 	constructor() {
-		this.abilities = [];
+		this.abilities = {} as Record<string, Partial<Ability>[]>;
 		this.players = [];
 		this.creatures = [];
 		this.traps = [];
@@ -679,7 +679,7 @@ export default class Game {
 		this.pauseTime = 0;
 		this.unitDrops = 0;
 		this.minimumTurnBeforeFleeing = 12;
-		this.availableCreatures = [];
+		this.availableCreatures = {};
 		this.lastSummonedType = null;
 		this.animationQueue = [];
 		this.checkTimeFrequency = 1000;
@@ -3059,7 +3059,7 @@ export default class Game {
 		this.creatureData = [];
 		this.pause = false;
 		this.gameState = 'initialized';
-		this.availableCreatures = [];
+		this.availableCreatures = {};
 		this.lastSummonedType = null;
 		this.animationQueue = [];
 		this.configData = {};
