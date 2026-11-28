@@ -692,7 +692,7 @@ export class HexGrid {
 					const creature = arrayUtils.last(dir).creature;
 					const hitHex = dir.pop();
 					const inRangeCreatureHexes = creature.hexagons.filter(
-						(h) => h === hitHex || inRangeHexes.has(h),
+						(h) => inRangeHexes.has(h),
 					);
 					// Sort along the direction the line actually travels on screen.
 					// `dir` was built with `options.flipped` applied to `getHexLine`, so
