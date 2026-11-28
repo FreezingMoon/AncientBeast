@@ -217,6 +217,12 @@ describe('Hover cursor over occupied overlays', () => {
 			UI: {
 				xrayQueue: jest.fn(),
 				chat: { hideExpanded: jest.fn() },
+				hoverPanel: {
+					hide: jest.fn(),
+					showCreature: jest.fn(),
+					showHex: jest.fn(),
+					isOverCreature: false,
+				},
 			},
 		});
 		Object.assign(grid, {
@@ -443,7 +449,7 @@ describe('Hover cursor over occupied overlays', () => {
 		Object.assign(third.hex, { x: 2, y: 0, pos: { x: 2, y: 0 }, grid });
 		hexes.push(third.hex as unknown as Hex);
 		(grid.hexes[0] as unknown as Hex[]).push(third.hex as unknown as Hex);
-		(grid.game.UI.chat as unknown as { showExpanded: jest.Mock }).showExpanded = jest.fn();
+		(grid.game.UI.hoverPanel as unknown as { showCreature: jest.Mock }).showCreature = jest.fn();
 		const { Creature } = jest.requireActual('../../creature') as typeof import('../../creature');
 
 		const multiUnit = Object.create(Creature.prototype);
@@ -523,7 +529,7 @@ describe('Hover cursor over occupied overlays', () => {
 
 	test('queryCreature preserves targetCursor and overflow outline through hover and hover-off', () => {
 		const { grid, hexes, first, second } = createQueryGrid();
-		(grid.game.UI.chat as unknown as { showExpanded: jest.Mock }).showExpanded = jest.fn();
+		(grid.game.UI.hoverPanel as unknown as { showCreature: jest.Mock }).showCreature = jest.fn();
 		const { Creature } = jest.requireActual('../../creature') as typeof import('../../creature');
 
 		const attacker = Object.create(Creature.prototype);
@@ -590,7 +596,7 @@ describe('Hover cursor over occupied overlays', () => {
 		Object.assign(third.hex, { x: 2, y: 0, pos: { x: 2, y: 0 }, grid });
 		hexes.push(third.hex as unknown as Hex);
 		(grid.hexes[0] as unknown as Hex[]).push(third.hex as unknown as Hex);
-		(grid.game.UI.chat as unknown as { showExpanded: jest.Mock }).showExpanded = jest.fn();
+		(grid.game.UI.hoverPanel as unknown as { showCreature: jest.Mock }).showCreature = jest.fn();
 		const { Creature } = jest.requireActual('../../creature') as typeof import('../../creature');
 
 		const attacker = Object.create(Creature.prototype);

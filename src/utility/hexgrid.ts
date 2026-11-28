@@ -691,9 +691,7 @@ export class HexGrid {
 					// queryChoice() as clickable overflow outlines without a cursor.
 					const creature = arrayUtils.last(dir).creature;
 					const hitHex = dir.pop();
-					const inRangeCreatureHexes = creature.hexagons.filter(
-						(h) => inRangeHexes.has(h),
-					);
+					const inRangeCreatureHexes = creature.hexagons.filter((h) => inRangeHexes.has(h));
 					// Sort along the direction the line actually travels on screen.
 					// `dir` was built with `options.flipped` applied to `getHexLine`, so
 					// the mirrored direction (5 - direction) must be used when the player
@@ -1708,7 +1706,7 @@ export class HexGrid {
 				}
 			}
 			if (window.innerWidth > 600 || window.innerHeight > 700) {
-				game.UI.chat.hideExpanded();
+				game.UI.hoverPanel.hide();
 			}
 			$j('canvas').css('cursor', this.getCursorForMultiplayer('default'));
 		};
@@ -1741,7 +1739,7 @@ export class HexGrid {
 
 			if (hex.creature instanceof Creature) {
 				if (!game.botController?.isBotTurn()) {
-					game.UI.chat.showExpanded(hex.creature);
+					game.UI.hoverPanel.showCreature(hex.creature);
 				}
 				// Keep reference
 				onCreatureHover(hex.creature, game.UI.xrayQueue.bind(game.UI), hex);
@@ -1755,10 +1753,10 @@ export class HexGrid {
 					// Show "Skip Turn" icon
 					hex.creature.hint('Skip turn', 'no_action');
 				}
-				game.UI.chat.isOverCreature = true;
+				game.UI.hoverPanel.isOverCreature = true;
 			} else if (!game.botController?.isBotTurn()) {
 				// Drops, traps and clouds get a hover panel of their own (#2206)
-				game.UI.chat.showHexDetails?.(hex);
+				game.UI.hoverPanel.showHex(hex);
 			}
 
 			if (hex.reachable) {

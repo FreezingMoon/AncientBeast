@@ -7,6 +7,7 @@ import * as emoji from 'node-emoji';
 import { Hotkeys, getHotKeys } from './hotkeys';
 import { Button, ButtonStateEnum } from './button';
 import { Chat } from './chat';
+import { HoverPanel } from './hover-panel';
 import { Creature } from '../creature';
 import { Fullscreen } from './fullscreen';
 import { ProgressBar } from './progressbar';
@@ -594,6 +595,7 @@ export class UI {
 	lastViewedCreature: string | CreatureType;
 	viewedCreature: string;
 	chat: Chat;
+	hoverPanel: HoverPanel;
 	metaPowers: MetaPowers;
 	buttons: Button[];
 	abilitiesButtons: Button[];
@@ -761,6 +763,7 @@ export class UI {
 
 		// Chat
 		this.chat = new Chat(game);
+		this.hoverPanel = new HoverPanel(game);
 
 		// Meta Powers are available for local development and Vercel preview deployments.
 		if (
@@ -3549,7 +3552,7 @@ export class UI {
 		this.resizeDash();
 
 		if (window.innerWidth <= 600 && window.innerHeight <= 700 && game.activeCreature) {
-			this.chat.showExpanded(game.activeCreature);
+			this.hoverPanel.showCreature(game.activeCreature);
 		}
 
 		this.$dash
@@ -6095,7 +6098,7 @@ export class UI {
 		const showQuickInfoForActiveCreature = () => {
 			showDefault();
 			if (window.innerWidth <= 600 && window.innerHeight <= 700 && ui.game.activeCreature) {
-				ui.chat.showExpanded(ui.game.activeCreature);
+				ui.hoverPanel.showCreature(ui.game.activeCreature);
 			}
 		};
 		ui.game.channels.creature.on('abilityend', showQuickInfoForActiveCreature);
@@ -6187,7 +6190,7 @@ export class UI {
 				hex.overlayVisualState('hover h_player' + creature.team);
 			});
 
-			ui.chat.showExpanded(creature);
+			ui.hoverPanel.showCreature(creature);
 			ui.game.grid.showMovementRange(creature);
 			ui.queue.xray(creature.id);
 		});
@@ -6205,9 +6208,9 @@ export class UI {
 			});
 
 			if (window.innerWidth <= 600 && window.innerHeight <= 700 && ui.game.activeCreature) {
-				ui.chat.showExpanded(ui.game.activeCreature);
+				ui.hoverPanel.showCreature(ui.game.activeCreature);
 			} else {
-				ui.chat.hideExpanded();
+				ui.hoverPanel.hide();
 			}
 
 			// Clear any dashed/shrunken movement visualization added on hover.

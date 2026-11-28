@@ -129,6 +129,12 @@ function makeUiStub() {
 			addMsg: deepNoop(),
 			suppressMessage: deepNoop(),
 		},
+		hoverPanel: {
+			isOverCreature: false,
+			showCreature: deepNoop(),
+			showHex: deepNoop(),
+			hide: deepNoop(),
+		},
 		cardWrapper: { find: () => ({ hide: deepNoop(), show: deepNoop() }) },
 	};
 
