@@ -1,4 +1,4 @@
-import type { Unit } from '../types';
+import type { Unit } from '../data';
 
 export const sarcophag: Unit = {
 	id: '0gwbw6j',

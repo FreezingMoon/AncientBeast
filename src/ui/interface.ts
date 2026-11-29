@@ -3682,7 +3682,7 @@ export class UI {
 				const isBrowsing = !this.selectedCreatureObj;
 
 				$j.each(stats.vitals, (key, value) => {
-					const $stat = $j('#card .sideB .' + key + ' .value');
+					const $stat = $j('#card .sideB .' + (key as string) + ' .value');
 
 					if (this.selectedCreatureObj) {
 						if (key == 'health') {
@@ -3711,7 +3711,7 @@ export class UI {
 					applyBuffDebuffStyle($stat, this.selectedCreatureObj, key, value, isBrowsing);
 				});
 				$j.each(stats.masteries, (key, value) => {
-					const $stat = $j('#card .sideB .' + key + ' .value');
+					const $stat = $j('#card .sideB .' + (key as string) + ' .value');
 
 					if (this.selectedCreatureObj) {
 						$stat.text(this.selectedCreatureObj.stats[key]);
@@ -3722,7 +3722,9 @@ export class UI {
 					applyBuffDebuffStyle($stat, this.selectedCreatureObj, key, value, isBrowsing);
 				});
 				$j.each(game.abilities[stats.id], (key) => {
-					const $ability = $j('#card .sideB .abilities .ability:eq(' + key + ')');
+					const $ability = $j(
+						'#card .sideB .abilities .ability:eq(' + (key as unknown as string) + ')',
+					);
 					const abilityIndex = Number(key);
 					const isUpgraded = Boolean(
 						this.selectedCreatureObj?.abilities?.[abilityIndex]?.isUpgraded(),
@@ -3910,19 +3912,21 @@ export class UI {
 
 				// Card B
 				$j.each(stats.vitals, (key, value) => {
-					const $stat = $j('#card .sideB .' + key + ' .value');
+					const $stat = $j('#card .sideB .' + (key as string) + ' .value');
 					$stat.removeClass('buff debuff');
 					$stat.text(value);
 				});
 				$j.each(stats.masteries, (key, value) => {
-					const $stat = $j('#card .sideB .' + key + ' .value');
+					const $stat = $j('#card .sideB .' + (key as string) + ' .value');
 					$stat.removeClass('buff debuff');
 					$stat.text(value);
 				});
 
 				// Abilities
 				$j.each(stats.ability_info, (key) => {
-					const $ability = $j('#card .sideB .abilities .ability:eq(' + key + ')');
+					const $ability = $j(
+						'#card .sideB .abilities .ability:eq(' + (key as unknown as string) + ')',
+					);
 					$ability.children('.icon').css({
 						'background-image': `url('${getUrl('units/abilities/' + stats.name + ' ' + key)}')`,
 					});
