@@ -39,6 +39,10 @@ export const isFullscreenHotkey = (event: KeyboardEvent) =>
 export const isDashViewHotkey = (event: KeyboardEvent) =>
 	event.code === 'KeyD' && isShiftOnly(event);
 
+/** Shift+Space: dev-only hotseat auto-play toggle; must work even while frozen. */
+export const isDevAutoPlayHotkey = (event: KeyboardEvent) =>
+	event.code === 'Space' && isShiftOnly(event);
+
 export const isScoreViewHotkey = (event: KeyboardEvent) =>
 	event.code === 'KeyT' && hasNoModifierKeys(event);
 
@@ -95,6 +99,7 @@ export const isUtilityHotkey = (event: KeyboardEvent, context: HotkeyGateContext
 	event.code === 'F11' ||
 	isFullscreenHotkey(event) ||
 	isViewSwitchHotkey(event) ||
+	isDevAutoPlayHotkey(event) ||
 	(event.code === 'Escape' && context.interfaceViewOpen) ||
 	(isScoreboardActionHotkey(event) && context.scoreboardOpen) ||
 	(event.code === 'KeyX' && event.shiftKey && event.ctrlKey && !event.metaKey && !event.altKey) ||

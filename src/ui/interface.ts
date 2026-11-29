@@ -75,7 +75,7 @@ export function areTurnActionButtonsDisabled(game: Game): boolean {
 	const activePlayer = game.activeCreature?.player;
 	return (
 		(!activePlayer ||
-			activePlayer.controller !== 'human' ||
+			game.isSeatBotControlled(activePlayer) ||
 			Boolean(game.multiplayer && game.lobby && !game.lobby.isMyTurn())) &&
 		!game.isReplayInProgress
 	);

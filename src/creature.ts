@@ -1187,8 +1187,11 @@ export class Creature {
 		const select = o.noPath || this.movementType() === 'flying' ? selectFlying : selectNormal;
 
 		if (this.noActionPossible) {
-			// Bots handle their own skip turn — don't show the human-facing hint/UI
-			if (this.player.controller !== 'bot') {
+			// Bots handle their own skip turn — don't show the human-facing hint/UI.
+			// Dev hotseat auto-play (Shift+Space) drives human seats with the bot, so
+			// treat those as bots too; otherwise a "Skip turn" marker is spawned per
+			// auto-played unit and never faded (the bot skips with noTooltip).
+			if (!game.isSeatBotControlled(this.player)) {
 				const buttonElement = game.UI.btnSkipTurn.$button;
 
 				buttonElement.addClass('bounce');
