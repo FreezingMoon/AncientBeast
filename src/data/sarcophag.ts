@@ -1,4 +1,4 @@
-import type { Unit } from '../data';
+import type { Unit } from '../types';
 
 export const sarcophag: Unit = {
 	id: '0gwbw6j',
@@ -9,15 +9,15 @@ export const sarcophag: Unit = {
 	size: 3,
 	set: 'α',
 	vitals: {
-		health: 217,
-		regrowth: 0,
-		endurance: 30,
-		energy: 90,
-		meditation: 0,
+		health: 313,
+		regrowth: -3,
+		endurance: 0,
+		energy: 99,
+		meditation: -3,
 		initiative: 10,
 		offense: 6,
 		defense: 8,
-		movement: 2,
+		movement: 3,
 	},
 	masteries: {
 		pierce: 45,
@@ -36,7 +36,7 @@ export const sarcophag: Unit = {
 	ability_info: [
 		{
 			title: 'Already Dead',
-			desc: 'Instead of getting fatigued, unit gains most of the energy used in the attack.',
+			desc: 'Always fatigued, but instead it gains most energy used when getting hits.',
 			info: "Restores 80% of the attack's energy.",
 			upgrade: 'Resists 1 fatal blow / round.',
 		},
@@ -50,19 +50,22 @@ export const sarcophag: Unit = {
 			},
 		},
 		{
-			title: 'Distant Grasp',
-			desc: 'Holds a unit in place for a round, only being able to escape by using abilities.',
-			info: 'range = 7 hexagons - target unit level.',
-			upgrade: 'Also does 16 pierce damage.',
+			title: 'Ghostly Grasp',
+			desc: 'Grabs and moves a target around the battlefield a few hexagons distance.',
+			info: 'power = 7 hexagons - target unit level.',
+			upgrade: 'Foes take 16 mental damage.',
 			costs: {
 				energy: 30,
 			},
 		},
 		{
-			title: 'Ivory Stakes',
-			desc: 'Creates a three hit obstacle within five range that can be used to attack foes.',
-			info: 'Can attack nearby enemy for 10 pierce.',
-			upgrade: '+5 pierce damage per combo.',
+			title: 'Vladimir Stakes',
+			desc: 'Launches ivory stakes at a 4 hexagons area, piercing all units that they fall on.',
+			info: 'Does 12 pierce damage / hexagon hit.',
+			upgrade: 'Fatigued units can not move.',
+			damages: {
+				pierce: 12,
+			},
 			costs: {
 				energy: 30,
 			},
