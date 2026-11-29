@@ -1117,14 +1117,12 @@ export class Hex {
 			if (this.overlayClasses.match(/\bhover\b/) && this.overlayClasses.match(/\bactive\b/)) {
 				loadTextureIfChanged(this.overlay, `hex_p${player}`);
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
-			} else if (
-				this.overlayClasses.match(/\btargetCursor\b/) &&
-				!this.overlayClasses.match(/\bhover\b/)
-			) {
+			} else if (this.overlayClasses.match(/\btargetCursor\b/)) {
 				targetAlpha = true;
 				loadTextureIfChanged(this.overlay, 'input');
 				this.overlay.setOrigin(0.5, 0.5);
 				alignIn(this.overlay, this.hitBox, ALIGN_CENTER);
+				this.isSpinning = false;
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else if (
 				this.overlayClasses.match(/\bhover\b/) &&
@@ -1210,9 +1208,7 @@ export class Hex {
 		// resolved alpha — rather than from the absence of a player class, which
 		// is also true of every plain hex — keeps the shared spin loop down to
 		// the one or two cursors the player can see.
-		const isStaticTargetCursor =
-			Boolean(this.overlayClasses.match(/\btargetCursor\b/)) &&
-			!Boolean(this.overlayClasses.match(/\bhover\b/));
+		const isStaticTargetCursor = Boolean(this.overlayClasses.match(/\btargetCursor\b/));
 		const overlayShowsCursor =
 			!isGlowControlled &&
 			!isStaticTargetCursor &&

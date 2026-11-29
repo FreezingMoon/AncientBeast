@@ -587,6 +587,7 @@ describe('Game multiplayer turn ownership guard', () => {
 		({
 			isOtherPlayersTurn: Game.prototype['isOtherPlayersTurn' as keyof Game],
 			isTurnActionUnavailable: Game.prototype['isTurnActionUnavailable' as keyof Game],
+			isSeatBotControlled: Game.prototype['isSeatBotControlled' as keyof Game],
 			multiplayer: true,
 			turnThrottle: false,
 			pauseTime: 0,
