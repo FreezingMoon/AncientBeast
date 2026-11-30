@@ -1233,6 +1233,12 @@ body.time-panic .close-button {
 	padding: 0;
 }
 
+/* Contributors view: when the avatars pill is too narrow relative to the
+   button (set in JS via .oc-cta-hidden), hide the CTA and let avatars fill. */
+.opencollective_banner_slot.oc-cta-hidden .opencollective_cta_wrapper {
+	display: none;
+}
+
 .opencollective_banner_slot[data-oc-view='cta-only'] .opencollective_inner {
 	justify-content: center;
 }
@@ -7153,22 +7159,96 @@ body.devvit-mode .scrim {
 	z-index: 2;
 }
 
+// Too narrow for the OC widget to fit without crowding the lists: hide it.
 @media screen and (max-width: 700px),
 	screen and (orientation: landscape) and (max-width: 1000px) and (max-height: 700px) {
 	#hotkeys .opencollective_banner_slot--hotkeys {
-		margin-right: 64px;
+		display: none;
+	}
+}
+
+// Cramped viewports: drop the div.png frame and the title so the hotkey lists
+// get the whole modal. The close button stays fixed top-right (see below).
+@media screen and (max-width: 600px),
+	screen and (orientation: landscape) and (max-height: 600px) {
+	.framed-modal--hotkeys {
+		border-width: 0;
+		border-image: none;
+		// Use the full width so the two columns sit side by side instead of
+		// wrapping into one tall column on narrow-but-tall screens (500x833).
+		width: calc(100% - 16px);
+	}
+
+	.hotkeys-inner {
+		padding: 12px 18px 18px;
+	}
+
+	.hotkeys-inner h2 {
+		display: none;
+	}
+}
+
+// Short viewports (e.g. 1444x300): compact the lists so every hotkey fits
+// without scrolling. The OC widget is already hidden at these sizes.
+@media screen and (max-height: 500px) {
+	.hotkeys-inner {
+		padding: 6px 18px 10px;
+	}
+
+	.hotkeys-column h3 {
+		margin: 6px 0 3px;
+		padding-bottom: 2px;
+		font-size: 14px;
+	}
+
+	.hotkeys-list li {
+		padding: 1px 0;
+		font-size: 12px;
+	}
+
+	.hotkeys-list .shortcut {
+		padding: 1px 6px;
+		font-size: 11px;
+		min-width: 52px;
 	}
 }
 
 @media screen and (min-width: 600px) {
 	.framed-modal--hotkeys {
+		box-sizing: border-box;
+		width: min(640px, calc(100% - 16px));
 		max-width: 700px;
-		width: 640px;
 	}
 
 	.hotkeys-inner {
 		max-height: none;
 		overflow-y: visible;
+	}
+}
+
+// Wide viewports: the hotkeys read better full-width without the OC widget.
+@media screen and (min-width: 1000px) {
+	#hotkeys .opencollective_banner_slot--hotkeys {
+		display: none;
+	}
+}
+
+/* Very wide: let the columns spread across a wider modal via flexbox instead
+   of clustering in the centre. */
+@media screen and (min-width: 1100px) {
+	.framed-modal--hotkeys {
+		width: min(920px, calc(100% - 40px));
+		max-width: 920px;
+	}
+
+	.hotkeys-columns {
+		flex-wrap: nowrap;
+		justify-content: space-between;
+		gap: 60px;
+	}
+
+	.hotkeys-column {
+		max-width: none;
 	}
 }
 
