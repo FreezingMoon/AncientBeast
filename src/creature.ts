@@ -4015,21 +4015,30 @@ class CreatureSprite {
 
 	/** Value shown in the health bubble right now, and the timer counting it (#539). */
 	private _shownHealth: { value: number; type: HealthBubbleType } | undefined;
+	private _healthCountTarget: number | undefined;
 	private _healthCountTimer: ReturnType<typeof setInterval> | undefined;
 
 	/**
 	 * Animated value transitions (#539): a numeric change of the same bubble
 	 * counts towards the new value one point at a time, in well under a second,
-	 * instead of jumping to it.
+	 * instead of jumping to it. Asking again for the value already being counted
+	 * to (several refreshes in a row, e.g. at turn start) lets the count go on.
 	 */
 	setHealth(number: number | string, type: HealthBubbleType) {
 		if (this._destroyed) return;
-		clearInterval(this._healthCountTimer);
-		this._healthCountTimer = undefined;
-
 		const target = typeof number === 'number' ? number : Number(number);
 		const shown = this._shownHealth;
-		this._shownHealth = Number.isFinite(target) ? { value: target, type } : undefined;
+
+		if (
+			this._healthCountTimer !== undefined &&
+			shown?.type === type &&
+			target === this._healthCountTarget
+		) {
+			return;
+		}
+		clearInterval(this._healthCountTimer);
+		this._healthCountTimer = undefined;
+		this._healthCountTarget = undefined;
 
 		const steps = shown ? Math.abs(target - shown.value) : 0;
 		if (!shown || shown.type !== type || !Number.isFinite(target) || steps === 0 || steps > 500) {
@@ -4040,18 +4049,22 @@ class CreatureSprite {
 		const direction = Math.sign(target - shown.value);
 		const stepMs = Math.max(8, Math.min(40, 600 / steps));
 		let value = shown.value;
+		this._healthCountTarget = target;
 		this._healthCountTimer = setInterval(() => {
 			value += direction;
 			this._writeHealth(value, type);
 			if (value === target || this._destroyed) {
 				clearInterval(this._healthCountTimer);
 				this._healthCountTimer = undefined;
+				this._healthCountTarget = undefined;
 			}
 		}, stepMs);
 	}
 
 	private _writeHealth(number: number | string, type: HealthBubbleType) {
 		if (this._destroyed) return;
+		const value = typeof number === 'number' ? number : Number(number);
+		this._shownHealth = Number.isFinite(value) ? { value, type } : undefined;
 		// Support both Phaser Text API and test doubles without setText()
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const textObj: any = (this as any)._healthIndicatorText;
