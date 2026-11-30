@@ -1780,6 +1780,8 @@ export class UI {
 			this.infiniteTurnBarInitialized = true;
 		}
 
+		document.body.classList.toggle('finite-time-pool', game.timePool > 0);
+
 		if (game.timePool >= 0) {
 			$j('.timepool').text(time.getTimer(game.timePool));
 			this.infinitePoolBarInitialized = false;
@@ -5763,6 +5765,8 @@ export class UI {
 		}
 
 		// TotalTimePool
+		document.body.classList.toggle('finite-time-pool', game.timePool > 0);
+
 		if (game.timePool >= 0) {
 			this.infinitePoolBarInitialized = false;
 			game.players.forEach((player) => {
