@@ -48,3 +48,7 @@ export const DEBUG_DISABLE_HOTKEYS = d && toBool(process.env.DEBUG_DISABLE_HOTKE
 
 export const DEBUG_ENABLE_FAST_WALKING = d && toBool(process.env.DEBUG_ENABLE_FAST_WALKING);
 export const DEBUG_WALK_SPEED_MS = d && Number(process.env.DEBUG_WALK_SPEED_MS);
+
+// Demo mode timings (#2976), in milliseconds
+export const DEMO_IDLE_MS = Number(process.env.DEMO_IDLE_MS) || 6000;
+export const DEMO_FUSE_MS = Number(process.env.DEMO_FUSE_MS) || 26000;

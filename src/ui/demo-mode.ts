@@ -1,10 +1,7 @@
 import $j from 'jquery';
 import type Game from '../game';
+import { DEMO_IDLE_MS, DEMO_FUSE_MS } from '../debug';
 
-/** Idle time on the main menu before the fuse shows up (#2976). */
-export const DEMO_IDLE_MS = 5000;
-/** How long the fuse burns, shrinking from both ends, before the demo starts. */
-export const DEMO_FUSE_MS = 25000;
 /** Time the end screen of a finished demo match stays up before the menu returns. */
 const DEMO_END_PAUSE_MS = 5000;
 
@@ -64,9 +61,11 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		!$j('body').hasClass('in-game') &&
 		$j('#gameSetupContainer').is(':visible');
 
+	const START_BUTTONS = '#start-btn, #start';
 	const putOutFuse = () => {
 		clearTimeout(fuseTimer);
 		$fuse.removeClass('burning');
+		$j(START_BUTTONS).removeClass('demo-fire');
 	};
 
 	const armIdleTimer = () => {
@@ -84,6 +83,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		$fuse.removeClass('burning');
 		void $fuse[0]?.offsetWidth;
 		$fuse.addClass('burning');
+		$j(START_BUTTONS).addClass('demo-fire');
 		fuseTimer = setTimeout(() => (isOnMenu() ? startDemo() : armIdleTimer()), fuseMs);
 	};
 
@@ -155,17 +155,44 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 				if (!running) {
 					return;
 				}
-				// The input only cancels the demo, it must not also act in the match
+				// Clicks on the confirmation itself belong to it, not to the demo
+				if ($j(event.target).closest('#demo-confirm').length) {
+					return;
+				}
+				// The input only asks, it must not also act in the match
 				event.preventDefault();
 				event.stopPropagation();
-				cancelRequested = true;
-				if (game.gameState === 'playing' || game.gameState === 'ended') {
-					stopDemo();
-				}
+				askToCancel();
 			},
 			{ capture: true },
 		),
 	);
+
+	const askToCancel = () => {
+		if (cancelRequested || $j('#demo-confirm').length) {
+			return;
+		}
+		const $box = $j(
+			`<div id="demo-confirm" role="dialog" aria-modal="true">
+				<p>Demo em andamento. Quer voltar ao menu?</p>
+				<div class="demo-confirm-actions">
+					<button type="button" data-answer="keep">Continuar assistindo</button>
+					<button type="button" data-answer="menu">Voltar ao menu</button>
+				</div>
+			</div>`,
+		);
+		$j('body').append($box);
+		$box.on('click', '[data-answer]', (event) => {
+			const answer = $j(event.currentTarget).attr('data-answer');
+			$box.remove();
+			if (answer === 'menu') {
+				cancelRequested = true;
+				if (game.gameState === 'playing' || game.gameState === 'ended') {
+					stopDemo();
+				}
+			}
+		});
+	};
 
 	armIdleTimer();
 }

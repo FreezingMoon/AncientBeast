@@ -604,6 +604,69 @@ body {
 	}
 }
 
+/* Fiery outline around both START buttons while the fuse burns (#2976) */
+#start-btn.demo-fire,
+#start.demo-fire {
+	position: relative;
+
+	&::after {
+		content: '';
+		position: absolute;
+		inset: -6px;
+		pointer-events: none;
+		border-radius: 14px;
+		box-shadow:
+			0 0 10px rgba(255, 120, 0, 0.9),
+			inset 0 0 8px rgba(255, 170, 40, 0.8);
+		border: 2px solid transparent;
+		background: linear-gradient(90deg, #ffb13b, #ff4a00, #ffd45a, #ff4a00, #ffb13b) border-box;
+		-webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+		-webkit-mask-composite: xor;
+		mask-composite: exclude;
+		animation: demo-fire-flicker 0.6s steps(3) infinite alternate;
+	}
+}
+
+@keyframes demo-fire-flicker {
+	from {
+		opacity: 0.55;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+/* Confirmation before a demo is cancelled (#2976) */
+#demo-confirm {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	background: rgba(0, 0, 0, 0.7);
+	color: #fff;
+	font-size: 18px;
+	text-align: center;
+
+	.demo-confirm-actions {
+		display: flex;
+		gap: 12px;
+	}
+
+	button {
+		cursor: pointer;
+		padding: 8px 16px;
+		font: inherit;
+		color: #fff;
+		background: #7a1010;
+		border: 2px solid #f5c542;
+		border-radius: 8px;
+	}
+}
+
 @keyframes demo-fuse-glow {
 	from {
 		opacity: 0.25;
