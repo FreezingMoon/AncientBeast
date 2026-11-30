@@ -837,9 +837,9 @@ div.section.info {
 	}
 }
 
-// Time panic (#700): with a finite time pool, the dash's close icon glows
-// (the icon only, as the dash has no frame around it).
-#dash.time-panic .close-button {
+// Time panic (#700): with a finite time pool, the close buttons of all views
+// (dash, scoreboard, hotkeys, music player, meta powers) glow, icon only.
+body.time-panic .close-button {
 	animation: time-panic-glow 0.8s ease-in-out infinite alternate;
 }
 
