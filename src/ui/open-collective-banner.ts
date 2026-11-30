@@ -138,6 +138,44 @@ export class OpenCollectiveBanner {
 		}
 	};
 
+	/** Re-evaluate the responsive CTA on every resize (re-render + visibility). */
+	private handleResize = () => {
+		this.handleCtaResize();
+		this.updateCtaVisibility();
+	};
+
+	/**
+	 * General rule for the contributors view: hide the CTA button when the
+	 * avatars pill is narrower than 1.5x the button's width. A thin sliver of
+	 * avatars beside a full-width button looks unbalanced, so drop the button
+	 * and let the avatars fill the widget. Re-evaluated on render and resize.
+	 */
+	private updateCtaVisibility = () => {
+		if (!this.initialized || !this.$banner.length) {
+			return;
+		}
+
+		if (this.$banner.attr('data-oc-view') !== 'contributors') {
+			this.$banner.removeClass('oc-cta-hidden');
+			return;
+		}
+
+		const $pill = this.$banner.find('.opencollective_pill');
+		const $cta = this.$banner.find('.opencollective_cta');
+		if (!$pill.length || !$cta.length) {
+			return;
+		}
+
+		// Measure with the CTA present so the pill reflects its natural width.
+		this.$banner.removeClass('oc-cta-hidden');
+		const buttonWidth = $cta.outerWidth(true) || 0;
+		const pillWidth = $pill.width() || 0;
+
+		if (buttonWidth > 0 && pillWidth < buttonWidth * 1.5) {
+			this.$banner.addClass('oc-cta-hidden');
+		}
+	};
+
 	init() {
 		if (this.initialized) {
 			return;
@@ -165,10 +203,9 @@ export class OpenCollectiveBanner {
 
 		this.bindInteractions();
 
-		// A predicate showCta (responsive CTA) needs to re-render on resize.
-		if (typeof this.showCta === 'function') {
-			$j(window).on('resize.opencollective', this.handleCtaResize);
-		}
+		// The responsive CTA visibility depends on layout, so re-evaluate on
+		// resize regardless of whether showCta is a predicate.
+		$j(window).on('resize.opencollective', this.handleResize);
 
 		// Show the CTA placeholder only — all host views (dash, scoreboard,
 		// music player) start hidden, so eagerly rendering contributor <img>
@@ -642,6 +679,7 @@ export class OpenCollectiveBanner {
 		this.$track = $track;
 		this.$members = $track.children('.opencollective_member');
 		this.applyMarqueeOffset();
+		this.updateCtaVisibility();
 
 		if (this.isViewOpen()) {
 			this.refreshMarqueeMetrics();
