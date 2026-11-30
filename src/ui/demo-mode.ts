@@ -43,14 +43,22 @@ const visibleStartButtons = () =>
  * the same on the desktop input and on the square button on phones.
  */
 const drawFuse = (button: HTMLElement, fuseMs: number) => {
+	const holder = button.offsetParent as HTMLElement | null;
+	if (!holder) {
+		return;
+	}
 	const PAD = 5;
+	// The menu is scaled as a whole, so place the outline in the button's own
+	// container, in its unscaled coordinates, and it scales along with the button.
+	const holderRect = holder.getBoundingClientRect();
 	const rect = button.getBoundingClientRect();
+	const scale = holderRect.width / holder.offsetWidth || 1;
+	const width = button.offsetWidth + PAD * 2;
+	const height = button.offsetHeight + PAD * 2;
 	const radius = Math.min(
 		parseFloat(getComputedStyle(button).borderTopLeftRadius) || 0,
-		rect.height / 2,
+		button.offsetHeight / 2,
 	);
-	const width = rect.width + PAD * 2;
-	const height = rect.height + PAD * 2;
 	const $svg = $j(
 		`<svg class="demo-fuse" aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 			<rect x="2" y="2" width="${width - 4}" height="${height - 4}" rx="${
@@ -59,11 +67,11 @@ const drawFuse = (button: HTMLElement, fuseMs: number) => {
 		</svg>`,
 	);
 	$svg.css({
-		left: rect.left - PAD + window.scrollX,
-		top: rect.top - PAD + window.scrollY,
+		left: (rect.left - holderRect.left) / scale - holder.clientLeft - PAD,
+		top: (rect.top - holderRect.top) / scale - holder.clientTop - PAD,
 	});
 	$svg[0].style.setProperty('--demo-fuse-ms', `${fuseMs}ms`);
-	$j('body').append($svg);
+	$j(holder).append($svg);
 };
 
 /**
