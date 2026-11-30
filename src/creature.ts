@@ -3317,8 +3317,10 @@ class CreatureSprite {
 			(this._dir === 1 ? originX : HEX_WIDTH_PX * this._creatureSize - width - originX) + width / 2;
 		this._sprite.y = this._frameInfo.originY + height;
 		// Hints (skip turn, no action possible, …) hang just above the cardboard.
-		const hintLocalX = this._hintGrp.x; // keep x
-		const worldPos = this._group.toGlobal({ x: 0.5 * HEX_WIDTH_PX * this._creatureSize, y: -height + 5 });
+		const worldPos = this._group.toGlobal({
+			x: 0.5 * HEX_WIDTH_PX * this._creatureSize,
+			y: -height + 5,
+		});
 		const layer = this._hintGrp.parent as GroupHandle | null;
 		if (layer && layer !== this._group) {
 			const layerPos = layer.toLocal(worldPos);
@@ -4355,10 +4357,10 @@ class CreatureSprite {
 				color: '#ffff00',
 				stroke: '#000000',
 			},
-creature_name: {
-			color: '#ffffff',
-			stroke: '#000000',
-		},
+			creature_name: {
+				color: '#ffffff',
+				stroke: '#000000',
+			},
 			no_action: {
 				color: '#ffffff',
 				stroke: '#000000',

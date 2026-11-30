@@ -1566,6 +1566,7 @@ body.time-panic .close-button {
 // filter:invert(1) on the button inverts everything; we compensate:
 //   - background-color pre-inverted so it reads as dark after the filter
 //   - ::before (frame) counter-inverted via double application = original colors
+//   - opacity moved to ::before so ::after (flash icon) stays at full brightness
 #abilities .button.disabled {
 	transform: none !important;
 	filter: invert(1);
@@ -1575,14 +1576,17 @@ body.time-panic .close-button {
 		255,
 		0.55
 	); // pre-inverted → appears as rgba(0,0,0,0.55) after filter
-	opacity: 0.5;
 
 	&::before {
 		filter: invert(1); // double-invert: child + parent = original frame colors
+		opacity: 0.5;
 	}
 
 	&:hover {
 		transform: none !important;
+	}
+
+	&:hover::before {
 		opacity: 0.75;
 	}
 }
