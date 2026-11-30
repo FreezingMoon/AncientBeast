@@ -315,7 +315,22 @@ export default (G: Game) => {
 			//range: 3,
 			isMovementAbility: 'safe',
 			require() {
-				return this.testRequirements();
+				if (!this.testRequirements()) {
+					return false;
+				}
+				// Populate hover preview range (area preview on icon hover).
+				let totalRange = 6;
+				if (this.isUpgraded()) {
+					totalRange += this.creature.accumulatedTeleportRange;
+				}
+				this._abilityRangeHexes = G.grid.getFlyingRange(
+					this.creature.x,
+					this.creature.y,
+					totalRange,
+					this.creature.size,
+					this.creature.id,
+				);
+				return true;
 			},
 
 			getAnimationData: function () {
@@ -417,7 +432,12 @@ export default (G: Game) => {
 			//	Type : Can be "onQuery", "onStartPhase", "onDamage"
 			trigger: 'onQuery',
 			require() {
-				return this.testRequirements();
+				if (!this.testRequirements()) {
+					return false;
+				}
+				// Populate hover preview range (area preview on icon hover).
+				this._abilityRangeHexes = this.creature.adjacentHexes(1);
+				return true;
 			},
 			query() {
 				const ability = this;
