@@ -402,15 +402,15 @@ describe('Hover cursor over occupied overlays', () => {
 		expect(hex.isSpinning).toBe(true);
 	});
 
-	test('renders a non-spinning centered cursor over a filled outline for targeted unit hexes', () => {
+	test('keeps a static cursor on an untouched target hex and spins it once hovered', () => {
 		const { hex, style, display, overlay, grid, addedSprites } = createHexStandIn();
-		grid.selectedHex = hex;
 		hex.displayClasses = 'creature player1';
 		overlay.originX = 0;
 		overlay.originY = 0;
 		overlay.angle = 72;
 
-		style(' reachable targetCursor selected h_player1 hover ');
+		// Untouched viable target spot: centered, non-spinning cursor hint.
+		style(' reachable targetCursor h_player1 ');
 
 		expect(display.key).toBe('hex_p1');
 		expect(overlay.key).toBe('input');
@@ -422,6 +422,46 @@ describe('Hover cursor over occupied overlays', () => {
 		expect(overlay.angle).toBe(0);
 		expect(hex.isSpinning).toBe(false);
 		expect(addedSprites).toHaveLength(0);
+
+		// Hovering the spot switches to the spinning player cursor, over the
+		// filled team outline rather than replacing it.
+		grid.selectedHex = hex;
+		style(' reachable targetCursor selected h_player1 hover ');
+
+		expect(display.key).toBe('hex_p1');
+		expect(overlay.key).toBe('hex_p1');
+		expect(addedSprites).toHaveLength(1);
+		expect(addedSprites[0].key).toBe('input');
+		expect(addedSprites[0].visible).toBe(true);
+		expect(hex.isSpinning).toBe(true);
+		// The outline itself must never accumulate the cursor's rotation.
+		expect(overlay.angle).toBe(0);
+
+		// Hovering off restores the static hint and hides the shared cursor.
+		style(' reachable targetCursor h_player1 ');
+
+		expect(overlay.key).toBe('input');
+		expect(overlay.angle).toBe(0);
+		expect(hex.isSpinning).toBe(false);
+		expect(addedSprites[0].visible).toBe(false);
+	});
+
+	test('rotates the hovered target cursor without rotating its outline', () => {
+		const frames: Array<(timestamp: number) => void> = [];
+		jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
+			frames.push(callback);
+			return frames.length;
+		});
+		const { hex, style, overlay, grid, addedSprites } = createHexStandIn();
+		grid.selectedHex = hex;
+		hex.displayClasses = 'creature player1';
+		style(' reachable targetCursor h_player1 ');
+		style(' reachable targetCursor h_player1 hover ');
+
+		frames[0](0);
+
+		expect(addedSprites[0].angle).toBe(2);
+		expect(overlay.angle).toBe(0);
 	});
 
 	test('keeps player filled outline on unaffected overflow hexes both idle and hovered', () => {
@@ -488,7 +528,7 @@ describe('Hover cursor over occupied overlays', () => {
 			fnOnConfirm: onConfirm,
 		});
 
-		// Affected hex gets filled outline + non-spinning cursor overlay
+		// Affected hex gets filled outline + static cursor hint until hovered
 		expect(first.display.key).toBe('hex_p1');
 		expect(first.overlay.key).toBe('input');
 		expect(first.hex.isSpinning).toBe(false);
@@ -499,17 +539,26 @@ describe('Hover cursor over occupied overlays', () => {
 		expect(second.hex.reachable).toBe(true);
 		expect(second.hex.overlayClasses).not.toMatch(/\btargetCursor\b/);
 
-		// Hovering the unaffected base hex highlights choice 0 while keeping otherUnit's outline intact
+		// Hovering the unaffected base hex highlights choice 0, keeps the filled
+		// outlines, and spins the cursor on the hex under the pointer.
 		grid.selectedHex = hexes[1];
 		hexes[1].onSelectFn(hexes[1]);
 		expect(first.display.key).toBe('hex_p1');
-		expect(first.overlay.key).toBe('input');
+		expect(first.overlay.key).toBe('hex_path');
 		expect(first.hex.isSpinning).toBe(false);
+		expect(second.hex.isSpinning).toBe(true);
+		// The cursor sprite is shared between hexes, so it may be created by the
+		// overflow hex rather than by `first`.
+		expect(
+			[...first.addedSprites, ...second.addedSprites, ...third.addedSprites].some(
+				(sprite) => sprite.visible,
+			),
+		).toBe(true);
 		expect(second.display.key).toBe('hex_p1');
 		expect(third.display.key).toBe('hex_p1');
 		expect(third.overlay.key).toBe('input');
 
-		// Hovering off restores both affected (cursor + outline) and overflow (outline only)
+		// Hovering off restores both affected (static cursor + outline) and overflow (outline only)
 		grid.clearTransientCreatureHoverVisual(multiUnit);
 		expect(first.display.key).toBe('hex_p1');
 		expect(first.overlay.key).toBe('input');
@@ -527,7 +576,7 @@ describe('Hover cursor over occupied overlays', () => {
 		);
 	});
 
-	test('queryCreature preserves targetCursor and overflow outline through hover and hover-off', () => {
+	test('queryCreature spins the hovered target cursor and restores it on hover-off', () => {
 		const { grid, hexes, first, second } = createQueryGrid();
 		(grid.game.UI.hoverPanel as unknown as { showCreature: jest.Mock }).showCreature = jest.fn();
 		const { Creature } = jest.requireActual('../../creature') as typeof import('../../creature');
@@ -561,22 +610,24 @@ describe('Hover cursor over occupied overlays', () => {
 			fnOnConfirm: onConfirm,
 		});
 
-		// Initial state: affected hex has cursor + outline; overflow hex has outline only
+		// Initial state: affected hex has a static cursor + outline; overflow hex has outline only
 		expect(first.display.key).toBe('hex_p1');
 		expect(first.overlay.key).toBe('input');
 		expect(first.hex.isSpinning).toBe(false);
 		expect(second.display.key).toBe('hex_p1');
 		expect(second.overlay.alpha).toBe(0);
 
-		// Hover affected hex: cursor stays non-spinning and is never clobbered by fillHexOnHover/tracePosition
+		// Hover the first hex of the target: the player cursor spins over the
+		// filled outline, without fillHexOnHover/tracePosition clobbering it.
 		grid.selectedHex = hexes[0];
 		hexes[0].onSelectFn(hexes[0]);
 		expect(first.display.key).toBe('hex_p1');
-		expect(first.overlay.key).toBe('input');
-		expect(first.hex.isSpinning).toBe(false);
+		expect(first.overlay.key).toBe('hex_path');
+		expect(first.addedSprites[0].visible).toBe(true);
+		expect(first.hex.isSpinning).toBe(true);
 		expect(second.display.key).toBe('hex_p1');
 
-		// Hover off: restores affected cursor and overflow outline cleanly
+		// Hover off: restores the static affected cursor and overflow outline cleanly
 		grid.clearTransientCreatureHoverVisual(targetUnit);
 		expect(first.display.key).toBe('hex_p1');
 		expect(first.overlay.key).toBe('input');

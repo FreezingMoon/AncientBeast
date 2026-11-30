@@ -1121,12 +1121,17 @@ export class Hex {
 			if (this.overlayClasses.match(/\bhover\b/) && this.overlayClasses.match(/\bactive\b/)) {
 				loadTextureIfChanged(this.overlay, `hex_p${player}`);
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
-			} else if (this.overlayClasses.match(/\btargetCursor\b/)) {
+			} else if (
+				this.overlayClasses.match(/\btargetCursor\b/) &&
+				!this.overlayClasses.match(/\bhover\b/)
+			) {
+				// Unhovered viable target spot: a static cursor says "press here".
+				// When hovered we fall through to the hover/reachable branches so
+				// the shared spinning player cursor is drawn on top instead.
 				targetAlpha = true;
 				loadTextureIfChanged(this.overlay, 'input');
 				this.overlay.setOrigin(0.5, 0.5);
 				alignIn(this.overlay, this.hitBox, ALIGN_CENTER);
-				this.isSpinning = false;
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else if (
 				this.overlayClasses.match(/\bhover\b/) &&
@@ -1212,7 +1217,14 @@ export class Hex {
 		// resolved alpha — rather than from the absence of a player class, which
 		// is also true of every plain hex — keeps the shared spin loop down to
 		// the one or two cursors the player can see.
-		const isStaticTargetCursor = Boolean(this.overlayClasses.match(/\btargetCursor\b/));
+		// A targetable hex keeps a static cursor as a hint while untouched, but
+		// hovering it must show the spinning player cursor: the motion is the
+		// accessibility cue that this is the spot currently under the pointer.
+		// Only the unhovered ones count as static here, so the shared hover
+		// cursor is allowed through for the hovered target.
+		const isStaticTargetCursor =
+			Boolean(this.overlayClasses.match(/\btargetCursor\b/)) &&
+			!Boolean(this.overlayClasses.match(/\bhover\b/));
 		const overlayShowsCursor =
 			!isGlowControlled &&
 			!isStaticTargetCursor &&

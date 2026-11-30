@@ -2215,7 +2215,8 @@ export class HexGrid {
 					hex.grid.displayHexesGroup.bringToTop(hex.display);
 				} else {
 					// Affected target unit hex: filled outline with an overlapped
-					// non-spinning cursor hexagon on top.
+					// cursor hexagon that stays still until hovered, then spins
+					// with the player's cursor.
 					hex.overlayVisualState('reachable targetCursor h_player' + hex.creature.team);
 					hex.displayVisualState('creature player' + hex.creature.team);
 					hex.grid.displayHexesGroup.bringToTop(hex.display);
