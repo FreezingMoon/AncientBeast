@@ -1156,8 +1156,6 @@ export class UI {
 							}
 						}
 
-						this.flashAbilityBtn(i);
-
 						if (this.selectedAbility != i) {
 							if (this.dashopen) {
 								return false;
@@ -5290,10 +5288,13 @@ export class UI {
 		const ab = this.game.activeCreature?.abilities[i];
 		const isNoTarget = ab?.message === this.game.msg.abilities.noTarget;
 
-		// On touch screens hover rarely fires, so the energy-bar preview
-		// (showAbilityCosts on mouseover) never shows how much extra energy is
-		// needed. Reuse the same cost flash the hotkey path uses so a tap on an
-		// unaffordable ability still draws the yellow "not enough" overlay.
+		this.game.activeCreature?.hint(
+			ab?.used
+				? this.game.msg.abilities.alreadyUsed
+				: ab?.message || this.game.msg.abilities.noTarget,
+			'msg_effects',
+		);
+
 		this.flashAbilityCosts(i);
 
 		$btn.removeClass('iconInvertFlash iconInvertFlashBg');

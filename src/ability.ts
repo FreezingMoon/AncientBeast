@@ -399,11 +399,13 @@ export class Ability {
 		const game = this.game;
 
 		if (this.getTrigger() !== 'onQuery' || !this.require()) {
+			game.activeCreature?.hint(this.message || game.msg.abilities.noTarget, 'msg_effects');
 			return;
 		}
 
 		if (this.used === true) {
 			game.log('Ability already used!');
+			game.activeCreature?.hint(game.msg.abilities.alreadyUsed, 'msg_effects');
 			return;
 		}
 
