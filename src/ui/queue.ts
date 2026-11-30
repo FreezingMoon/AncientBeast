@@ -222,7 +222,7 @@ export class Queue {
 				entry,
 				turnNumber,
 				eventHandlers,
-				isActive,
+				false,
 				isCurrentTurn,
 				isAlreadyShown,
 			);
@@ -269,16 +269,27 @@ export class Queue {
 		 * i.e., no delayed marker
 		 */
 
+		let currentTurnVignettes: Vignette[];
 		if (undelayedVsCurr.length === 0 && delayedVsCurr.length > 1) {
 			// NOTE: Special case 1
 			const firstV = [delayedVsCurr.shift()];
-			return [].concat(firstV, delayMarkerVCurr, delayedVsCurr, vsNext);
+			currentTurnVignettes = [].concat(firstV, delayMarkerVCurr, delayedVsCurr);
 		} else if (undelayedVsCurr.length === 0 && delayedVsCurr.length === 1) {
 			// NOTE: Special case 2
-			return [].concat(delayedVsCurr, vsNext);
+			currentTurnVignettes = [].concat(delayedVsCurr);
+		} else {
+			// NOTE: All other cases
+			currentTurnVignettes = [].concat(undelayedVsCurr, delayMarkerVCurr, delayedVsCurr);
 		}
-		// NOTE: All other cases
-		return [].concat(undelayedVsCurr, delayMarkerVCurr, delayedVsCurr, vsNext);
+
+		for (const v of currentTurnVignettes) {
+			if (CreatureVignette.is(v)) {
+				(v as CreatureVignette).isActiveCreature = true;
+				break;
+			}
+		}
+
+		return [].concat(currentTurnVignettes, vsNext);
 	}
 
 	private static reuseOldDomElements(oldVignettes: Vignette[], newVignettes: Vignette[]) {
