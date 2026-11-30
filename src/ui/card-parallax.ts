@@ -1,19 +1,18 @@
-/** Largest tilt of the unit card, in degrees, when the pointer is at an edge. */
-const MAX_TILT_DEG = 8;
 /** Largest shift of the artwork behind the card's margin, in pixels. */
-const MAX_ART_SHIFT_PX = 10;
-/** Device tilt, in degrees, that maps to a full card tilt on mobiles. */
-const DEVICE_TILT_RANGE_DEG = 30;
+const MAX_ART_SHIFT_PX = 5;
+/** Device tilt, in degrees, that maps to a full shift on mobiles (gentler than before). */
+const DEVICE_TILT_RANGE_DEG = 60;
 
 const clamp = (value: number) => Math.max(-1, Math.min(1, value));
 
 /**
- * Parallax for the unit cards in the dash (#1592): the card tilts towards the
- * pointer while the unit artwork drifts the other way behind the card margin,
- * giving it some depth. On mobiles, tilting the device does the same.
+ * Parallax for the unit cards in the dash (#1592): the unit artwork drifts a
+ * few pixels behind the card margin, opposite to the pointer, for some depth.
+ * On mobiles, tilting the device does the same.
  *
- * Only CSS variables are set here (`--card-tilt-x/y`, `--card-art-x/y`); the
- * transforms live in the stylesheet, so the card flip animation is untouched.
+ * The card itself is not tilted: a 3D tilt on the whole card flattened its
+ * flip animation and looked messy on desktop (review of #3272). Only a 2D shift
+ * of the artwork is set here, through `--card-art-x/y` in the stylesheet.
  */
 export function installCardParallax(card: HTMLElement | undefined) {
 	if (!card) {
@@ -22,8 +21,6 @@ export function installCardParallax(card: HTMLElement | undefined) {
 
 	// x and y are the pointer position on the card, from -1 to 1 on each axis
 	const apply = (x: number, y: number) => {
-		card.style.setProperty('--card-tilt-x', `${(-y * MAX_TILT_DEG).toFixed(2)}deg`);
-		card.style.setProperty('--card-tilt-y', `${(x * MAX_TILT_DEG).toFixed(2)}deg`);
 		card.style.setProperty('--card-art-x', `${(-x * MAX_ART_SHIFT_PX).toFixed(1)}px`);
 		card.style.setProperty('--card-art-y', `${(-y * MAX_ART_SHIFT_PX).toFixed(1)}px`);
 	};
