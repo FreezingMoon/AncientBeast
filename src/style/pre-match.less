@@ -581,78 +581,31 @@ body {
 	min-height: 100px;
 }
 
-/* Demo mode fuse (#2976): lights up after a few idle seconds on the menu and
-   burns down from both ends; when it is gone, a self playing demo starts. */
-#demo-fuse {
-	/* Sits on the seam between the settings box and the start button, above both */
-	position: relative;
-	z-index: 2;
-	width: 60%;
-	height: 5px;
-	margin: 0 auto -5px;
-	border-radius: 3px;
-	background: linear-gradient(90deg, transparent, #f5c542 15%, #ff6a00 50%, #f5c542 85%, transparent);
-	box-shadow: 0 0 8px rgba(255, 140, 0, 0.8);
-	opacity: 0;
-	transform: scaleX(1);
+/* Demo mode fuse (#2976): after a few idle seconds on the menu, a glowing
+   outline lights up around the START button(s) and burns down along the border;
+   when it is gone, a self playing demo starts. Drawn by ui/demo-mode.ts. */
+.demo-fuse {
+	position: absolute;
+	z-index: 50;
 	pointer-events: none;
+	overflow: visible;
+	filter: drop-shadow(0 0 4px rgba(255, 140, 0, 0.9)) drop-shadow(0 0 10px rgba(255, 90, 0, 0.6));
+	animation: demo-fuse-glow 1.2s ease-in-out infinite alternate;
 
-	&.burning {
-		animation:
-			demo-fuse-glow 1.2s ease-in-out infinite alternate,
-			demo-fuse-burn var(--demo-fuse-ms, 25s) linear forwards;
-	}
-}
-
-/* Fiery glow around the START button while the fuse burns (#2976). Applied to
-   the visible input itself, so it shows on phones too. */
-#startButton.demo-fire {
-	animation: demo-fire-glow-btn 0.6s steps(3) infinite alternate;
-}
-
-@keyframes demo-fire-glow-btn {
-	from {
-		box-shadow: 0 0 8px 2px rgba(255, 120, 0, 0.6);
-	}
-	to {
-		box-shadow: 0 0 22px 6px rgba(255, 170, 40, 0.95);
-	}
-}
-
-/* Confirmation before a demo is cancelled (#2976) */
-#demo-confirm {
-	position: fixed;
-	inset: 0;
-	z-index: 1000;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 16px;
-	background: rgba(0, 0, 0, 0.7);
-	color: #fff;
-	font-size: 18px;
-	text-align: center;
-
-	.demo-confirm-actions {
-		display: flex;
-		gap: 12px;
-	}
-
-	button {
-		cursor: pointer;
-		padding: 8px 16px;
-		font: inherit;
-		color: #fff;
-		background: #7a1010;
-		border: 2px solid #f5c542;
-		border-radius: 8px;
+	rect {
+		fill: none;
+		stroke: #ffb347;
+		stroke-width: 4px;
+		stroke-linecap: round;
+		stroke-dasharray: 100 100;
+		stroke-dashoffset: 0;
+		animation: demo-fuse-burn var(--demo-fuse-ms, 26s) linear forwards;
 	}
 }
 
 @keyframes demo-fuse-glow {
 	from {
-		opacity: 0.25;
+		opacity: 0.55;
 	}
 	to {
 		opacity: 1;
@@ -660,11 +613,42 @@ body {
 }
 
 @keyframes demo-fuse-burn {
-	from {
-		transform: scaleX(1);
-	}
 	to {
-		transform: scaleX(0);
+		stroke-dashoffset: 100;
+	}
+}
+
+/* Confirmation before a demo is cancelled (#2976), styled like the Ctrl+R prompt */
+#demo-confirm {
+	position: fixed;
+	inset: 0;
+	z-index: 999999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.88);
+
+	.framed-modal {
+		position: relative;
+		max-width: min(92vw, 560px);
+		padding: 28px 24px 22px;
+	}
+
+	.demo-confirm-title {
+		margin: 0 0 12px;
+		font-size: 24px;
+		line-height: 1.2;
+		text-align: center;
+	}
+
+	.demo-confirm-body {
+		margin: 0 0 20px;
+		text-align: center;
+		line-height: 1.45;
+	}
+
+	.dev-reload-button span {
+		text-decoration: underline;
 	}
 }
 

@@ -385,8 +385,22 @@ export class SoundSys {
 		}
 		source.connect(node);
 		source.start(0, 0, duration);
+		this._playingSources.add(source);
+		source.addEventListener('ended', () => this._playingSources.delete(source));
 
 		return source;
+	}
+
+	/** Sources started by the play methods that have not ended yet. */
+	private _playingSources = new Set<AudioBufferSourceNode>();
+
+	/**
+	 * Silence every sound effect, shout and heartbeat still playing (music is
+	 * left alone). Used when leaving a match, so nothing from it carries over.
+	 */
+	stopAllSFX() {
+		this._playingSources.forEach((source) => this.stopSFX(source));
+		this._playingSources.clear();
 	}
 
 	playSFX(relativePath: string, duration?: number): SoundSysAudioBufferSourceNode {

@@ -28,6 +28,56 @@ export function getRandomDemoSettings() {
 	};
 }
 
+/** START buttons on screen: the desktop input and the square one on phones. */
+const visibleStartButtons = () =>
+	$j('#startButton, #start')
+		.toArray()
+		.filter((el) => {
+			const rect = el.getBoundingClientRect();
+			return rect.width > 0 && rect.height > 0 && $j(el).is(':visible');
+		});
+
+/**
+ * Draws the fuse as a glowing outline around a START button that burns down
+ * along the border for `fuseMs`. It is an SVG laid over the button, so it looks
+ * the same on the desktop input and on the square button on phones.
+ */
+const drawFuse = (button: HTMLElement, fuseMs: number) => {
+	const PAD = 5;
+	const rect = button.getBoundingClientRect();
+	const radius = Math.min(
+		parseFloat(getComputedStyle(button).borderTopLeftRadius) || 0,
+		rect.height / 2,
+	);
+	const width = rect.width + PAD * 2;
+	const height = rect.height + PAD * 2;
+	const $svg = $j(
+		`<svg class="demo-fuse" aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+			<rect x="2" y="2" width="${width - 4}" height="${height - 4}" rx="${
+			radius + PAD - 2
+		}" pathLength="100"></rect>
+		</svg>`,
+	);
+	$svg.css({
+		left: rect.left - PAD + window.scrollX,
+		top: rect.top - PAD + window.scrollY,
+	});
+	$svg[0].style.setProperty('--demo-fuse-ms', `${fuseMs}ms`);
+	$j('body').append($svg);
+};
+
+/**
+ * Back to the main menu from a demo: nothing of the demo match may linger over
+ * the menu, neither its end screen nor a sound still playing from the battle.
+ */
+const leaveDemoMatch = (game: Game) => {
+	game.resetGame();
+	// resetGame() toggles the scoreboard, which opens it when the demo is left
+	// mid match (it is meant for leaving from the end screen), so close it after.
+	game.UI?.closeScoreboard();
+	game.soundsys?.stopAllSFX();
+};
+
 type DemoModeOptions = {
 	/** Starts the self playing match shown as the demo. */
 	startDemo: () => void;
@@ -37,8 +87,8 @@ type DemoModeOptions = {
 
 /**
  * Demo mode (#2976): after a few seconds without input on the main menu, a fuse
- * line lights up between the match settings and the start button and burns down
- * from both ends. If nobody interrupts it, a match where every seat is a bot
+ * lights up as a glowing outline around the START button(s) and burns down
+ * along it. If nobody interrupts it, a match where every seat is a bot
  * starts by itself, with random settings, showing the game's first round
  * tutorial in the log. Any interaction cancels the demo and goes straight back
  * to the main menu, and so does the end of the demo match.
@@ -46,7 +96,6 @@ type DemoModeOptions = {
 export function installDemoMode(game: Game, options: DemoModeOptions) {
 	const idleMs = options.idleMs ?? DEMO_IDLE_MS;
 	const fuseMs = options.fuseMs ?? DEMO_FUSE_MS;
-	const $fuse = $j('#demo-fuse');
 
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
 	let fuseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -61,12 +110,9 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		!$j('body').hasClass('in-game') &&
 		$j('#gameSetupContainer').is(':visible');
 
-	// The visible START is the input itself (on phones #start-btn is wider than the screen)
-	const START_BUTTONS = '#startButton';
 	const putOutFuse = () => {
 		clearTimeout(fuseTimer);
-		$fuse.removeClass('burning');
-		$j(START_BUTTONS).removeClass('demo-fire');
+		$j('.demo-fuse').remove();
 	};
 
 	const armIdleTimer = () => {
@@ -79,12 +125,8 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 	};
 
 	const lightFuse = () => {
-		$fuse.css('--demo-fuse-ms', `${fuseMs}ms`);
-		// Restart the CSS animation from a full length fuse
-		$fuse.removeClass('burning');
-		void $fuse[0]?.offsetWidth;
-		$fuse.addClass('burning');
-		$j(START_BUTTONS).addClass('demo-fire');
+		putOutFuse();
+		visibleStartButtons().forEach((button) => drawFuse(button, fuseMs));
 		fuseTimer = setTimeout(() => (isOnMenu() ? startDemo() : armIdleTimer()), fuseMs);
 	};
 
@@ -95,9 +137,10 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		running = false;
 		cancelRequested = false;
 		clearInterval(watchTimer);
+		$j('#demo-confirm').remove();
 		$j('body').removeClass('demo-mode');
 		game.UI?.chat?.hide();
-		game.resetGame();
+		leaveDemoMatch(game);
 		armIdleTimer();
 	};
 
@@ -173,27 +216,57 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		if (cancelRequested || $j('#demo-confirm').length) {
 			return;
 		}
+		// Same look as the game's Ctrl+R prompt (framed modal, round buttons, hotkeys)
 		const $box = $j(
-			`<div id="demo-confirm" role="dialog" aria-modal="true">
-				<p>Demo em andamento. Quer voltar ao menu?</p>
-				<div class="demo-confirm-actions">
-					<button type="button" data-answer="keep">Continuar assistindo</button>
-					<button type="button" data-answer="menu">Voltar ao menu</button>
+			`<div id="demo-confirm" role="dialog" aria-modal="true" aria-label="Demo in progress">
+				<div class="framed-modal framed-modal--fluid">
+					<p class="demo-confirm-title">A demo is in progress</p>
+					<p class="demo-confirm-body">Go back to the main menu?</p>
+					<div class="dev-reload-actions">
+						<button type="button" class="opencollective_cta dev-reload-button" data-answer="menu" aria-keyshortcuts="M"><span>M</span>enu</button>
+						<button type="button" class="opencollective_cta dev-reload-button dev-reload-button--secondary" data-answer="keep" aria-keyshortcuts="W"><span>W</span>atch</button>
+					</div>
 				</div>
 			</div>`,
 		);
 		$j('body').append($box);
-		$box.on('click', '[data-answer]', (event) => {
-			const answer = $j(event.currentTarget).attr('data-answer');
+
+		const answer = (choice: string | undefined) => {
 			$box.remove();
-			if (answer === 'menu') {
+			document.removeEventListener('keydown', onKey, true);
+			if (choice === 'menu') {
 				cancelRequested = true;
 				if (game.gameState === 'playing' || game.gameState === 'ended') {
 					stopDemo();
 				}
 			}
+		};
+		const onKey = (event: KeyboardEvent) => {
+			const key = event.key.toLowerCase();
+			const choice = key === 'm' ? 'menu' : key === 'w' || key === 'escape' ? 'keep' : '';
+			if (choice) {
+				event.preventDefault();
+				event.stopPropagation();
+				answer(choice);
+			}
+		};
+		document.addEventListener('keydown', onKey, true);
+		$box.on('click', '[data-answer]', (event) =>
+			answer($j(event.currentTarget).attr('data-answer')),
+		);
+		$box.on('click', (event) => {
+			if (event.target === $box[0]) {
+				answer('keep');
+			}
 		});
 	};
+
+	// The fuse is laid over the buttons, so a layout change relights it in place
+	window.addEventListener('resize', () => {
+		if ($j('.demo-fuse').length) {
+			armIdleTimer();
+		}
+	});
 
 	armIdleTimer();
 }
