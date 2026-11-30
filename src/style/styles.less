@@ -5149,14 +5149,12 @@ body.devvit-mode .scrim {
 	-webkit-backface-visibility: hidden !important;
 }
 
-/* Card parallax (#1592): the unit artwork drifts a little behind the margin,
-   opposite to the pointer. Variables come from ui/card-parallax.ts. The card
-   itself stays flat so its flip animation is untouched. */
-#dash.active #card .card.sideA {
-	transition: background-position 0.15s ease-out;
-	background-position:
-		center,
-		calc(50% + var(--card-art-x, 0px)) calc(50% + var(--card-art-y, 0px)) !important;
+/* Card parallax (#1592): the card tilts gently in 3D towards the pointer.
+   Variables come from ui/card-parallax.ts. preserve-3d keeps the flip working. */
+#dash.active #card {
+	transform-style: preserve-3d;
+	transform: perspective(900px) rotateX(var(--card-tilt-x, 0deg)) rotateY(var(--card-tilt-y, 0deg));
+	transition: transform 0.15s ease-out;
 }
 
 #dash.active #card .card.sideA.flipping,

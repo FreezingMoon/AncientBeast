@@ -1,18 +1,15 @@
-/** Largest shift of the artwork behind the card's margin, in pixels. */
-const MAX_ART_SHIFT_PX = 5;
+/** Largest tilt of the card, in degrees, when the pointer is at an edge. */
+const MAX_TILT_DEG = 6;
 /** Device tilt, in degrees, that maps to a full shift on mobiles (gentler than before). */
 const DEVICE_TILT_RANGE_DEG = 60;
 
 const clamp = (value: number) => Math.max(-1, Math.min(1, value));
 
 /**
- * Parallax for the unit cards in the dash (#1592): the unit artwork drifts a
- * few pixels behind the card margin, opposite to the pointer, for some depth.
- * On mobiles, tilting the device does the same.
- *
- * The card itself is not tilted: a 3D tilt on the whole card flattened its
- * flip animation and looked messy on desktop (review of #3272). Only a 2D shift
- * of the artwork is set here, through `--card-art-x/y` in the stylesheet.
+ * Parallax for the unit cards in the dash (#1592): the card tilts in 3D
+ * towards the pointer, gently, for some depth. On mobiles, tilting the device
+ * does the same. Only CSS variables are set here (`--card-tilt-x/y`); the
+ * transform lives in the stylesheet, with preserve-3d so the flip still works.
  */
 export function installCardParallax(card: HTMLElement | undefined) {
 	if (!card) {
@@ -21,8 +18,8 @@ export function installCardParallax(card: HTMLElement | undefined) {
 
 	// x and y are the pointer position on the card, from -1 to 1 on each axis
 	const apply = (x: number, y: number) => {
-		card.style.setProperty('--card-art-x', `${(-x * MAX_ART_SHIFT_PX).toFixed(1)}px`);
-		card.style.setProperty('--card-art-y', `${(-y * MAX_ART_SHIFT_PX).toFixed(1)}px`);
+		card.style.setProperty('--card-tilt-x', `${(-y * MAX_TILT_DEG).toFixed(2)}deg`);
+		card.style.setProperty('--card-tilt-y', `${(x * MAX_TILT_DEG).toFixed(2)}deg`);
 	};
 
 	card.addEventListener('pointermove', (event) => {
