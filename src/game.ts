@@ -1346,6 +1346,10 @@ export default class Game {
 			this,
 		); // Create UI (not before because some functions require creatures to already exist)
 
+		// Time panic (#700): with a finite time pool, every view's close button
+		// glows, as a reminder that the clock keeps running while browsing them
+		$j('body').toggleClass('time-panic', this.timePool > 0);
+
 		if (this._pendingReplayFastForward) {
 			this.setReplayFastForwardUI?.(false);
 			this._pendingReplayFastForward = false;
@@ -3092,6 +3096,7 @@ export default class Game {
 	}
 
 	resetGame() {
+		$j('body').removeClass('time-panic');
 		this.stopEndGameSound();
 		this.UI?.metaPowers?._clearPowers();
 		this.UI.showGameSetup();
