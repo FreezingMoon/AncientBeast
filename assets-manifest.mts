@@ -80,9 +80,9 @@ export default function phaserAssetManifestPlugin({
 		name: 'phaser-asset-manifest',
 		// apply: undefined, // Run in both serve and build modes
 		async buildStart() {
-			const manifest = {};
-			const assetPaths = {};
-			const preload = [];
+			const manifest: Record<string, string> = {};
+			const assetPaths: Record<string, string> = {};
+			const preload: string[] = [];
 			for (const dir of assetDirs) {
 				preload.push(...(await listFiles(dir)));
 			}
@@ -96,7 +96,7 @@ export default function phaserAssetManifestPlugin({
 				assetPaths[relPath] = relPath;
 			}
 			// Gather all sound files and add short keys
-			const soundPaths = [];
+			const soundPaths: string[] = [];
 			for (const dir of soundDirs) {
 				for (const relPath of await listFiles(dir)) {
 					if (/\.(ogg|mp3|wav)$/i.test(relPath)) {
@@ -114,12 +114,15 @@ export default function phaserAssetManifestPlugin({
 					assetPaths[relPath] = relPath;
 				}
 			}
-			// Gather location paths (matching webpack behavior: assets/locations/*.jpg -> basename without extension)
-			const locationPaths = [];
+			// Gather location paths (assets/locations/*.jpg|png -> basename without
+			// extension; the extension is resolved later via assets.getUrl()).
+			const locationPaths: string[] = [];
 			for (const dir of locationDirs) {
 				for (const relPath of await listFiles(dir)) {
-					if (/\.jpg$/i.test(relPath)) {
-						const shortKey = relPath.replace(/^assets\/locations\//, '').replace(/\.jpg$/i, '');
+					if (/\.(jpe?g|png)$/i.test(relPath)) {
+						const shortKey = relPath
+							.replace(/^assets\/locations\//, '')
+							.replace(/\.(jpe?g|png)$/i, '');
 						locationPaths.push(shortKey);
 					}
 				}
@@ -142,7 +145,7 @@ export default function phaserAssetManifestPlugin({
 	};
 }
 
-async function exists(relPath) {
+async function exists(relPath: string): Promise<boolean> {
 	try {
 		await fs.stat(resolve(process.cwd(), relPath));
 		return true;
@@ -154,8 +157,8 @@ async function exists(relPath) {
 // Recursively list the files under `dir` as cwd-relative, slash-separated paths.
 // A missing directory yields an empty list so a stale config entry never breaks
 // the build.
-async function listFiles(dir) {
-	let files = [];
+async function listFiles(dir: string): Promise<string[]> {
+	let files: string[] = [];
 	let entries;
 	try {
 		entries = await fs.readdir(resolve(process.cwd(), dir), { withFileTypes: true });
