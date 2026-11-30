@@ -604,35 +604,18 @@ body {
 	}
 }
 
-/* Fiery outline around both START buttons while the fuse burns (#2976) */
-#start-btn.demo-fire,
-#start.demo-fire {
-	position: relative;
-
-	&::after {
-		content: '';
-		position: absolute;
-		inset: -6px;
-		pointer-events: none;
-		border-radius: 14px;
-		box-shadow:
-			0 0 10px rgba(255, 120, 0, 0.9),
-			inset 0 0 8px rgba(255, 170, 40, 0.8);
-		border: 2px solid transparent;
-		background: linear-gradient(90deg, #ffb13b, #ff4a00, #ffd45a, #ff4a00, #ffb13b) border-box;
-		-webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
-		-webkit-mask-composite: xor;
-		mask-composite: exclude;
-		animation: demo-fire-flicker 0.6s steps(3) infinite alternate;
-	}
+/* Fiery glow around the START button while the fuse burns (#2976). Applied to
+   the visible input itself, so it shows on phones too. */
+#startButton.demo-fire {
+	animation: demo-fire-glow-btn 0.6s steps(3) infinite alternate;
 }
 
-@keyframes demo-fire-flicker {
+@keyframes demo-fire-glow-btn {
 	from {
-		opacity: 0.55;
+		box-shadow: 0 0 8px 2px rgba(255, 120, 0, 0.6);
 	}
 	to {
-		opacity: 1;
+		box-shadow: 0 0 22px 6px rgba(255, 170, 40, 0.95);
 	}
 }
 

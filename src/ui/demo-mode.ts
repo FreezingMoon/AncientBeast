@@ -61,7 +61,8 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		!$j('body').hasClass('in-game') &&
 		$j('#gameSetupContainer').is(':visible');
 
-	const START_BUTTONS = '#start-btn, #start';
+	// The visible START is the input itself (on phones #start-btn is wider than the screen)
+	const START_BUTTONS = '#startButton';
 	const putOutFuse = () => {
 		clearTimeout(fuseTimer);
 		$fuse.removeClass('burning');
