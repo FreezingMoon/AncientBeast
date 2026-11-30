@@ -910,6 +910,38 @@ describe('HexGrid xray hover behavior', () => {
 		expect(active.xray).toHaveBeenLastCalledWith(false);
 	});
 
+	test('ability target overlapping active creature stays opaque during hover xray', () => {
+		const active = makeCreature(1, { left: 0, top: 0, right: 40, bottom: 40 }, 2);
+		// Target stands in front of and overlaps the active creature, so the
+		// default ghostOverlap(active) pass would otherwise xray it and fade its
+		// health indicator.
+		const target = makeCreature(2, { left: 10, top: 10, right: 42, bottom: 42 }, 2);
+
+		const gridMock = {
+			creatureGroup: { id: 'creature-group' },
+			abilityTargetCreatures: new Set([target]),
+			game: {
+				activeCreature: active,
+				creatures: [active, target],
+				UI: { selectedAbility: 1 },
+				traps: [],
+			},
+		};
+
+		const hoverHex = {
+			x: 1,
+			y: 1,
+			reachable: true,
+			creature: null,
+			ghostOverlap: jest.fn(),
+		};
+
+		HexGrid.prototype.xray.call(gridMock, hoverHex as never);
+
+		expect(target.xray).not.toHaveBeenCalledWith(true, expect.anything());
+		expect(target.xray).toHaveBeenLastCalledWith(false);
+	});
+
 	test('moving off exception hover restores active-creature default xray path', () => {
 		const active = makeCreature(1, { left: 0, top: 0, right: 10, bottom: 10 }, 2);
 		const hovered = makeCreature(2, { left: 20, top: 20, right: 40, bottom: 40 }, 2);

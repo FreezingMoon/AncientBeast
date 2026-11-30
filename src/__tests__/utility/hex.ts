@@ -576,3 +576,57 @@ describe('Swampler Natural Habitat marker', () => {
 		});
 	});
 });
+
+describe('ghostOverlap ability target protection', () => {
+	const makeCreature = (id: number, bounds: any, z: number) => {
+		const creature: any = Object.create(Creature.prototype);
+		Object.defineProperties(creature, {
+			grp: { value: { id }, configurable: true },
+			id: { value: id, configurable: true },
+			xray: { value: jest.fn(), configurable: true },
+			sprite: { value: { getBounds: () => bounds }, configurable: true },
+			__z: { value: z, configurable: true },
+		});
+		return creature;
+	};
+
+	test('does not xray a valid ability target overlapping the reference', () => {
+		const reference = makeCreature(1, { x: 0, y: 0, width: 40, height: 40 }, 0);
+		const target = makeCreature(2, { x: 10, y: 10, width: 42, height: 42 }, 1);
+
+		const creatureGroup = {
+			getIndex: (grp: { id: number }) => (grp.id === 1 ? 0 : 1),
+		};
+		const grid = {
+			creatureGroup,
+			abilityTargetCreatures: new Set([target]),
+			game: { creatures: [reference, target] },
+		};
+
+		const hexMock = { grid, x: 1, y: 1 };
+
+		Hex.prototype.ghostOverlap.call(hexMock as any, reference as any);
+
+		expect(target.xray).not.toHaveBeenCalled();
+	});
+
+	test('still xrays a non-target obstructor overlapping the reference', () => {
+		const reference = makeCreature(1, { x: 0, y: 0, width: 40, height: 40 }, 0);
+		const blocker = makeCreature(2, { x: 10, y: 10, width: 42, height: 42 }, 1);
+
+		const creatureGroup = {
+			getIndex: (grp: { id: number }) => (grp.id === 1 ? 0 : 1),
+		};
+		const grid = {
+			creatureGroup,
+			abilityTargetCreatures: new Set(),
+			game: { creatures: [reference, blocker] },
+		};
+
+		const hexMock = { grid, x: 1, y: 1 };
+
+		Hex.prototype.ghostOverlap.call(hexMock as any, reference as any);
+
+		expect(blocker.xray).toHaveBeenCalledWith(true, reference);
+	});
+});

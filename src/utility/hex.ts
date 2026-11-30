@@ -614,6 +614,9 @@ export class Hex {
 	ghostOverlap(referenceCreature?: Creature) {
 		const grid = this.grid || this.game.grid;
 		const seen = new Set<number>();
+		// Valid ability targets must stay fully opaque (and keep a solid health
+		// indicator), so they are never treated as obstructors here.
+		const targets = grid.abilityTargetCreatures;
 
 		if (!referenceCreature) {
 			// Legacy: no reference, so scan standard pattern
@@ -624,7 +627,7 @@ export class Hex {
 					const ny = this.y + dy;
 					if (!grid.hexExists({ y: ny, x: nx })) continue;
 					const c = grid.hexes[ny][nx].creature;
-					if (c instanceof Creature) {
+					if (c instanceof Creature && !targets?.has(c)) {
 						c.xray(true, referenceCreature);
 					}
 				}
@@ -634,7 +637,7 @@ export class Hex {
 				if (dx === 0) continue;
 				if (!grid.hexExists({ y: this.y, x: this.x + dx })) continue;
 				const c = grid.hexes[this.y][this.x + dx].creature;
-				if (c instanceof Creature) {
+				if (c instanceof Creature && !targets?.has(c)) {
 					c.xray(true, referenceCreature);
 				}
 			}
@@ -665,6 +668,7 @@ export class Hex {
 			if (!(candidate instanceof Creature)) return;
 			if (candidate === referenceCreature) return;
 			if (seen.has(candidate.id)) return;
+			if (targets?.has(candidate)) return;
 
 			const candZ = creatureGroup.getIndex(candidate.grp);
 			if (candZ === -1) {

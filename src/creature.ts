@@ -3201,7 +3201,20 @@ class CreatureSprite {
 		//
 		// This is the only place the badge's opacity is written. Anything else
 		// that sets it fights this fade: see `_finalizeXrayOff`.
-		const hiAlpha = 1.0 - (1.0 - 0.2) * this._xrayAlpha;
+		let hiAlpha = 1.0 - (1.0 - 0.2) * this._xrayAlpha;
+		// Units x-rayed only to keep the active creature visible through them
+		// (its nearby obstructors) keep a solid health indicator. The active
+		// unit's badge is elevated above every sprite (see `startBounce`), so
+		// fading these neighbours' badges would hide information for no gain.
+		const activeCreature = this._creature.game?.activeCreature;
+		if (
+			hiAlpha < 1.0 &&
+			activeCreature &&
+			this._xrayRefCreatures.length > 0 &&
+			this._xrayRefCreatures.every((ref) => ref === activeCreature)
+		) {
+			hiAlpha = 1.0;
+		}
 		this._healthIndicatorGroup.alpha = hiAlpha;
 		if (this._xrayBmd && this._xrayRefCreatures.length > 0) {
 			if (this._xrayAlpha <= 0 && this._xrayTargetAlpha === 0) {

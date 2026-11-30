@@ -676,6 +676,51 @@ describe('Creature', () => {
 		});
 	});
 
+	describe('health indicator opacity during xray', () => {
+		const makeSprite = (game: ReturnType<typeof getGameMock>) => {
+			const obj = getCreatureObjMock();
+			// @ts-ignore
+			const creature = new Creature(obj, game);
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			const sprite: any = (creature as any).creatureSprite;
+			// Avoid the bitmap redraw branch in tickXray.
+			sprite._xrayBmd = null;
+			sprite._healthIndicatorGroup = { alpha: 0 };
+			return sprite;
+		};
+
+		test('nearby obstructor of the active creature keeps an opaque badge', () => {
+			const game = getGameMock();
+			const active = { id: 999 };
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			(game as any).activeCreature = active;
+			const sprite = makeSprite(game);
+
+			sprite._xrayAlpha = 1;
+			sprite._xrayTargetAlpha = 1;
+			sprite._xrayRefCreatures = [active];
+
+			sprite.tickXray();
+
+			expect(sprite._healthIndicatorGroup.alpha).toBe(1);
+		});
+
+		test('obstructor of a non-active reference still fades its badge', () => {
+			const game = getGameMock();
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			(game as any).activeCreature = { id: 999 };
+			const sprite = makeSprite(game);
+
+			sprite._xrayAlpha = 1;
+			sprite._xrayTargetAlpha = 1;
+			sprite._xrayRefCreatures = [{ id: 1 }];
+
+			sprite.tickXray();
+
+			expect(sprite._healthIndicatorGroup.alpha).toBeCloseTo(0.2);
+		});
+	});
+
 	describe('xray bitmap orientation', () => {
 		// The xray bitmap replaces the cardboard *texture*, so it is written in
 		// the sprite's own texture space and the renderer mirrors it through

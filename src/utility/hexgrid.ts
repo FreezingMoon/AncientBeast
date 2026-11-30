@@ -261,6 +261,14 @@ export class HexGrid {
 	lastXrayHex: Hex | null = null;
 
 	/**
+	 * Creatures that are valid targets of the currently active ability query.
+	 * They must never be x-rayed (which would ghost their health indicator),
+	 * even when they visually overlap the active creature and would otherwise
+	 * be picked up as obstructors by `ghostOverlap()` during a hover.
+	 */
+	abilityTargetCreatures: Set<Creature> = new Set();
+
+	/**
 	 * The hex the physical mouse pointer is currently over, updated before any
 	 * freezedInput guard so it remains accurate during ability animations.
 	 * Distinct from selectedHex which the keyboard cursor and queryHexes() reset.
@@ -1445,6 +1453,18 @@ export class HexGrid {
 
 		o = { ...defaultOpt, ...o };
 
+		// Track valid ability targets so the hover xray pass never ghosts them.
+		// Movement/path queries carry empty or creature-less hexes, so this
+		// resolves to an empty set for them.
+		this.abilityTargetCreatures = new Set(
+			o.hexes
+				.map((hex) => hex.creature)
+				.filter(
+					(creature): creature is Creature =>
+						creature instanceof Creature && creature !== game.activeCreature,
+				),
+		);
+
 		this.lastClickedHex = undefined;
 
 		// Save the last Query
@@ -1992,6 +2012,7 @@ export class HexGrid {
 
 		const { activeCreature } = this.game;
 		if (!(activeCreature instanceof Creature)) {
+			this.keepAbilityTargetsOpaque?.();
 			return;
 		}
 
@@ -2023,6 +2044,7 @@ export class HexGrid {
 				hoveredHex.ghostOverlap(hoveredNonActiveCreature),
 			);
 			hoveredNonActiveCreature.xray(false);
+			this.keepAbilityTargetsOpaque?.();
 			return;
 		}
 
@@ -2037,6 +2059,7 @@ export class HexGrid {
 
 			if (hoveredRevealSprites.length === 0) {
 				hex.ghostOverlap();
+				this.keepAbilityTargetsOpaque?.();
 				return;
 			}
 
@@ -2055,6 +2078,9 @@ export class HexGrid {
 					return;
 				}
 				if (candidate === hoveredRevealCreature || candidate === activeCreature) {
+					return;
+				}
+				if (this.abilityTargetCreatures?.has(candidate)) {
 					return;
 				}
 				if (!candidate.sprite || typeof candidate.sprite.getBounds !== 'function') {
@@ -2093,12 +2119,14 @@ export class HexGrid {
 					revealReferences.length === 1 ? revealReferences[0] : revealReferences,
 				);
 			});
+			this.keepAbilityTargetsOpaque?.();
 			return;
 		}
 
 		// Default: keep active creature visible through obstructions.
 		activeCreature.hexagons.forEach((activeHex) => activeHex.ghostOverlap(activeCreature));
 		activeCreature.xray(false);
+		this.keepAbilityTargetsOpaque?.();
 	}
 
 	/**
@@ -2792,6 +2820,7 @@ export class HexGrid {
 	 */
 	clearAllXray(immediate = false) {
 		this.lastXrayHex = null;
+		this.abilityTargetCreatures?.clear();
 		this.game.creatures.forEach((c) => {
 			if (!(c instanceof Creature)) {
 				return;
@@ -2801,6 +2830,20 @@ export class HexGrid {
 				return;
 			}
 			c.xray(false);
+		});
+	}
+
+	/**
+	 * Force every valid ability target back to fully opaque. The hover xray pass
+	 * can pick up a target that overlaps the active creature as an obstructor;
+	 * this keeps its cardboard and health indicator solid so the unit the player
+	 * is aiming at stays clearly visible.
+	 */
+	private keepAbilityTargetsOpaque() {
+		this.abilityTargetCreatures?.forEach((creature) => {
+			if (creature instanceof Creature) {
+				creature.xray(false);
+			}
 		});
 	}
 
