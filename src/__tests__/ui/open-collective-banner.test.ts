@@ -7,6 +7,7 @@ describe('OpenCollectiveBanner', () => {
 		'opencollective_banner',
 		'opencollective_banner_scoreboard',
 		'opencollective_banner_musicplayer',
+		'opencollective_banner_hotkeys',
 	])('uses a CrazyGames banner instead of OpenCollective in %s', (id) => {
 		const previousTarget = process.env.VITE_CRAZYGAMES_TARGET;
 		process.env.VITE_CRAZYGAMES_TARGET = 'true';

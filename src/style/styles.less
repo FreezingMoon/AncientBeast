@@ -7145,6 +7145,21 @@ body.devvit-mode .scrim {
 	}
 }
 
+#hotkeys .opencollective_banner_slot--hotkeys {
+	position: relative;
+	width: auto;
+	max-width: none;
+	margin: 0 100px 0 0;
+	z-index: 2;
+}
+
+@media screen and (max-width: 700px),
+	screen and (orientation: landscape) and (max-width: 1000px) and (max-height: 700px) {
+	#hotkeys .opencollective_banner_slot--hotkeys {
+		margin-right: 64px;
+	}
+}
+
 @media screen and (min-width: 600px) {
 	.framed-modal--hotkeys {
 		max-width: 700px;

@@ -656,6 +656,7 @@ export class UI {
 	dashOpenCollectiveBanner: OpenCollectiveBanner;
 	scoreboardOpenCollectiveBanner: OpenCollectiveBanner;
 	musicPlayerOpenCollectiveBanner: OpenCollectiveBanner;
+	hotkeysOpenCollectiveBanner: OpenCollectiveBanner;
 	selectedCreatureObj: Creature | undefined;
 	activeAbility: boolean;
 	hoveredAbilityIndex: number;
@@ -765,9 +766,18 @@ export class UI {
 			isViewOpen: () => !$j('#musicplayerwrapper').hasClass('hide'),
 			hidden: isThirdPartyContentBlocked(),
 		});
+		this.hotkeysOpenCollectiveBanner = new OpenCollectiveBanner({
+			bannerSelector: '#opencollective_banner_hotkeys',
+			onCloseView: () => {
+				this.closeHotkeysScreen();
+			},
+			isViewOpen: () => !this.$hotkeys.hasClass('hide'),
+			hidden: isThirdPartyContentBlocked(),
+		});
 		this.dashOpenCollectiveBanner.init();
 		this.scoreboardOpenCollectiveBanner.init();
 		this.musicPlayerOpenCollectiveBanner.init();
+		this.hotkeysOpenCollectiveBanner.init();
 
 		// Last clicked creature in Godlet Printer for the current turn
 		this.lastViewedCreature = '';
@@ -4902,10 +4912,12 @@ export class UI {
 		}
 		this.closeOpenInterfaceViews();
 		this.$hotkeys.removeClass('hide');
+		this.hotkeysOpenCollectiveBanner.onViewOpen();
 	}
 
 	closeHotkeysScreen() {
 		this.$hotkeys.addClass('hide');
+		this.hotkeysOpenCollectiveBanner.onViewClose();
 	}
 
 	/**
