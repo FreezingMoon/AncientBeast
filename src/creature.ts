@@ -3052,6 +3052,18 @@ class CreatureSprite {
 		const estimatedHeight = size === 1 ? 160 : 220;
 		hintGrp.y = -estimatedHeight + 5;
 
+		// Decouple the hint group from the materializing creature group's alpha so
+		// unit-name tooltips stay fully visible during the fade-in.
+		const hintLayer = group.parent as GroupHandle | null;
+		if (hintLayer) {
+			const worldPos = group.toGlobal({ x: hintGrp.x, y: hintGrp.y });
+			const layerPos = hintLayer.toLocal(worldPos);
+			group.remove(hintGrp, false);
+			hintLayer.add(hintGrp);
+			hintGrp.setPosition(layerPos.x, layerPos.y);
+			hintGrp.depth = group.depth + 1000;
+		}
+
 		const healthIndicatorGroup = gameEngine.add.group(group, 'creatureHealthGrp_' + id);
 
 		const healthIndicatorX = player.flipped ? 19 : 19 + HEX_WIDTH_PX * (size - 1);
@@ -3305,7 +3317,16 @@ class CreatureSprite {
 			(this._dir === 1 ? originX : HEX_WIDTH_PX * this._creatureSize - width - originX) + width / 2;
 		this._sprite.y = this._frameInfo.originY + height;
 		// Hints (skip turn, no action possible, …) hang just above the cardboard.
-		this._hintGrp.y = -height + 5;
+		const hintLocalX = this._hintGrp.x; // keep x
+		const worldPos = this._group.toGlobal({ x: 0.5 * HEX_WIDTH_PX * this._creatureSize, y: -height + 5 });
+		const layer = this._hintGrp.parent as GroupHandle | null;
+		if (layer && layer !== this._group) {
+			const layerPos = layer.toLocal(worldPos);
+			this._hintGrp.setPosition(layerPos.x, layerPos.y);
+		} else {
+			this._hintGrp.x = 0.5 * HEX_WIDTH_PX * this._creatureSize;
+			this._hintGrp.y = -height + 5;
+		}
 	}
 
 	/**
@@ -4334,10 +4355,10 @@ class CreatureSprite {
 				color: '#ffff00',
 				stroke: '#000000',
 			},
-			creature_name: {
-				color: '#ffffff',
-				stroke: '#AAAAAA',
-			},
+creature_name: {
+			color: '#ffffff',
+			stroke: '#000000',
+		},
 			no_action: {
 				color: '#ffffff',
 				stroke: '#000000',
