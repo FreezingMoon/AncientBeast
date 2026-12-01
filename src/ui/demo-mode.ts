@@ -48,8 +48,6 @@ const drawFuse = (button: HTMLElement, fuseMs: number) => {
 		return;
 	}
 	const PAD = 5;
-	// The menu is scaled as a whole, so place the outline in the button's own
-	// container, in its unscaled coordinates, and it scales along with the button.
 	const holderRect = holder.getBoundingClientRect();
 	const rect = button.getBoundingClientRect();
 	const scale = holderRect.width / holder.offsetWidth || 1;
@@ -61,9 +59,7 @@ const drawFuse = (button: HTMLElement, fuseMs: number) => {
 	);
 	const $svg = $j(
 		`<svg class="demo-fuse" aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-			<rect x="2" y="2" width="${width - 4}" height="${height - 4}" rx="${
-			radius + PAD - 2
-		}" pathLength="100"></rect>
+			<rect x="2" y="2" width="${width - 4}" height="${height - 4}" rx="${radius + PAD - 2}" pathLength="100"></rect>
 		</svg>`,
 	);
 	$svg.css({
@@ -80,27 +76,17 @@ const drawFuse = (button: HTMLElement, fuseMs: number) => {
  */
 const leaveDemoMatch = (game: Game) => {
 	game.resetGame();
-	// resetGame() toggles the scoreboard, which opens it when the demo is left
-	// mid match (it is meant for leaving from the end screen), so close it after.
 	game.UI?.closeScoreboard();
 	game.soundsys?.stopAllSFX();
+	game.soundsys?.stopMusic();
 };
 
 type DemoModeOptions = {
-	/** Starts the self playing match shown as the demo. */
 	startDemo: () => void;
 	idleMs?: number;
 	fuseMs?: number;
 };
 
-/**
- * Demo mode (#2976): after a few seconds without input on the main menu, a fuse
- * lights up as a glowing outline around the START button(s) and burns down
- * along it. If nobody interrupts it, a match where every seat is a bot
- * starts by itself, with random settings, showing the game's first round
- * tutorial in the log. Any interaction cancels the demo and goes straight back
- * to the main menu, and so does the end of the demo match.
- */
 export function installDemoMode(game: Game, options: DemoModeOptions) {
 	const idleMs = options.idleMs ?? DEMO_IDLE_MS;
 	const fuseMs = options.fuseMs ?? DEMO_FUSE_MS;
@@ -120,11 +106,13 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 
 	const putOutFuse = () => {
 		clearTimeout(fuseTimer);
+		fuseTimer = undefined;
 		$j('.demo-fuse').remove();
 	};
 
 	const armIdleTimer = () => {
 		clearTimeout(idleTimer);
+		idleTimer = undefined;
 		putOutFuse();
 		if (running) {
 			return;
@@ -145,6 +133,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		running = false;
 		cancelRequested = false;
 		clearInterval(watchTimer);
+		watchTimer = undefined;
 		$j('#demo-confirm').remove();
 		$j('body').removeClass('demo-mode');
 		game.UI?.chat?.hide();
@@ -162,8 +151,6 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		let endedAt = 0;
 		let tutorialShown = false;
 		watchTimer = setInterval(() => {
-			// "How to play": keep the log open through the first round, where the
-			// game prints its mini tutorial for each player, then let the battle show.
 			if (game.gameState === 'playing' && !cancelRequested) {
 				if (game.turn === 1 && !tutorialShown) {
 					tutorialShown = true;
@@ -173,8 +160,6 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 					game.UI?.chat?.hide();
 				}
 			}
-			// A cancel during loading waits for the match to be up, as tearing it
-			// down half built is not something resetGame() is meant for.
 			if (cancelRequested && (game.gameState === 'playing' || game.gameState === 'ended')) {
 				stopDemo();
 				return;
@@ -207,11 +192,12 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 				if (!running) {
 					return;
 				}
-				// Clicks on the confirmation itself belong to it, not to the demo
 				if ($j(event.target).closest('#demo-confirm').length) {
 					return;
 				}
-				// The input only asks, it must not also act in the match
+				if (event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey)) {
+					return;
+				}
 				event.preventDefault();
 				event.stopPropagation();
 				askToCancel();
@@ -224,10 +210,10 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		if (cancelRequested || $j('#demo-confirm').length) {
 			return;
 		}
-		// Same look as the game's Ctrl+R prompt (framed modal, round buttons, hotkeys)
 		const $box = $j(
 			`<div id="demo-confirm" role="dialog" aria-modal="true" aria-label="Demo in progress">
 				<div class="framed-modal framed-modal--fluid">
+					<button type="button" class="demo-confirm-close" aria-label="Close" title="Close">&times;</button>
 					<p class="demo-confirm-title">A demo is in progress</p>
 					<p class="demo-confirm-body">Go back to the main menu?</p>
 					<div class="dev-reload-actions">
@@ -262,6 +248,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		$box.on('click', '[data-answer]', (event) =>
 			answer($j(event.currentTarget).attr('data-answer')),
 		);
+		$box.on('click', '.demo-confirm-close', () => answer('keep'));
 		$box.on('click', (event) => {
 			if (event.target === $box[0]) {
 				answer('keep');
@@ -269,7 +256,6 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		});
 	};
 
-	// The fuse is laid over the buttons, so a layout change relights it in place
 	window.addEventListener('resize', () => {
 		if ($j('.demo-fuse').length) {
 			armIdleTimer();
