@@ -175,6 +175,12 @@ const confirmUnload = (event: BeforeUnloadEvent) => {
 		return;
 	}
 
+	// Nobody started a self playing demo match (#2976), so leaving must not ask
+	if (document.body.classList.contains('demo-mode')) {
+		clearBeforeUnloadReturnValue(event);
+		return;
+	}
+
 	const activeConfirmUnloadState = getActiveConfirmUnloadState();
 	if (!activeConfirmUnloadState) {
 		return;
@@ -201,6 +207,14 @@ const confirmUnload = (event: BeforeUnloadEvent) => {
  * Used by the dev-only vite reload guard in `script.ts`.
  */
 export const isMatchRunning = () => Boolean(getActiveConfirmUnloadState());
+
+/**
+ * Disarm the "game in progress" guards (the Ctrl+R prompt and the leave page
+ * confirmation) once the match is left; the next match arms them again.
+ */
+export const releaseConfirmWindowUnload = () => {
+	getActiveConfirmUnloadState = () => null;
+};
 
 const closeRefreshPrompt = () => {
 	if (!reloadPromptOverlay) {

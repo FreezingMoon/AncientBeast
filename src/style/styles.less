@@ -1261,7 +1261,8 @@ body.time-panic .close-button {
 	text-shadow: 2px 2px black;
 }
 
-#ab-dev-reload-prompt .dev-reload-button {
+#ab-dev-reload-prompt .dev-reload-button,
+#demo-confirm .dev-reload-button {
 	flex: 1 1 0;
 	min-width: 0;
 	height: var(--reload-actions-height, 68px);
@@ -1283,7 +1284,8 @@ body.time-panic .close-button {
 	text-shadow: 2px 2px black;
 }
 
-#ab-dev-reload-prompt .dev-reload-actions {
+#ab-dev-reload-prompt .dev-reload-actions,
+#demo-confirm .dev-reload-actions {
 	display: flex;
 	flex-wrap: nowrap;
 	gap: var(--reload-actions-gap, 10px);
@@ -1306,11 +1308,13 @@ body.time-panic .close-button {
 	}
 }
 
-#ab-dev-reload-prompt .dev-reload-button:hover {
+#ab-dev-reload-prompt .dev-reload-button:hover,
+#demo-confirm .dev-reload-button:hover {
 	filter: brightness(135%);
 }
 
-#ab-dev-reload-prompt .dev-reload-button--secondary {
+#ab-dev-reload-prompt .dev-reload-button--secondary,
+#demo-confirm .dev-reload-button--secondary {
 	filter: brightness(0.92);
 }
 
@@ -7237,7 +7241,8 @@ body.devvit-mode .scrim {
 
 @media screen and (max-width: 700px),
 	screen and (orientation: landscape) and (max-width: 1000px) and (max-height: 700px) {
-	#ab-dev-reload-prompt .framed-modal__return {
+	#ab-dev-reload-prompt .framed-modal__return,
+	#demo-confirm .framed-modal__return {
 		position: fixed !important;
 		inset: 0 0 auto auto !important;
 		width: 64px !important;
@@ -7249,7 +7254,8 @@ body.devvit-mode .scrim {
 		z-index: 100000 !important;
 	}
 
-	#ab-dev-reload-prompt .close-button {
+	#ab-dev-reload-prompt .close-button,
+	#demo-confirm .close-button {
 		position: fixed !important;
 		inset: 0 0 auto auto !important;
 		width: 64px !important;
@@ -7268,7 +7274,9 @@ body.devvit-mode .scrim {
 	}
 
 	#ab-dev-reload-prompt .close-button::before,
-	#ab-dev-reload-prompt .close-button::after {
+	#ab-dev-reload-prompt .close-button::after,
+	#demo-confirm .close-button::before,
+	#demo-confirm .close-button::after {
 		content: none !important;
 		display: none !important;
 	}

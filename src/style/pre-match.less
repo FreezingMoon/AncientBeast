@@ -588,6 +588,92 @@ body {
 	min-height: 100px;
 }
 
+/* Demo mode fuse (#2976): after a few idle seconds on the menu, a glowing
+   outline lights up around the START button(s) and burns down along the border;
+   when it is gone, a self playing demo starts. Drawn by ui/demo-mode.ts. */
+.demo-fuse {
+	/* Laid over the button inside its own container, so it scales with the menu */
+	position: absolute;
+	z-index: 5;
+	pointer-events: none;
+	overflow: visible;
+	filter: drop-shadow(0 0 4px rgba(255, 140, 0, 0.9)) drop-shadow(0 0 10px rgba(255, 90, 0, 0.6));
+	animation: demo-fuse-glow 1.2s ease-in-out infinite alternate;
+
+	rect {
+		fill: none;
+		stroke: #ffb347;
+		stroke-width: 4px;
+		stroke-linecap: round;
+		stroke-dasharray: 100 100;
+		stroke-dashoffset: 0;
+		animation: demo-fuse-burn var(--demo-fuse-ms, 26s) linear forwards;
+	}
+}
+
+@keyframes demo-fuse-glow {
+	from {
+		opacity: 0.55;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes demo-fuse-burn {
+	to {
+		stroke-dashoffset: 100;
+	}
+}
+
+/* Confirmation before a demo is cancelled (#2976), styled like the Ctrl+R prompt */
+#demo-confirm {
+	position: fixed;
+	inset: 0;
+	z-index: 999999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.88);
+
+	.framed-modal {
+		position: relative;
+		max-width: min(92vw, 560px);
+		padding: 28px 24px 22px;
+	}
+
+	.demo-confirm-title {
+		margin: 0 0 12px;
+		font-size: 24px;
+		line-height: 1.2;
+		text-align: center;
+	}
+
+	.demo-confirm-body {
+		margin: 0 0 20px;
+		text-align: center;
+		line-height: 1.45;
+	}
+
+	/* Two buttons at the size the Ctrl+R prompt gives each of its three (the
+	   shared rules make the row 568px wide, wider than this box), so they keep
+	   the button art's proportions and stay inside the frame */
+	.dev-reload-actions {
+		width: auto;
+		max-width: 100%;
+	}
+
+	.dev-reload-actions .dev-reload-button {
+		flex: 0 1 183px;
+		height: auto;
+		aspect-ratio: 183 / 68;
+	}
+
+	.dev-reload-button span {
+		text-decoration: underline;
+	}
+}
+
 #start-btn input {
 	position: absolute;
 	top: 50%;
