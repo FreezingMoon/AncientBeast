@@ -79,7 +79,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(NUTCASE_HAMMERED_EFFECT, (effect, data) =>
 		bindHammeredEffect(G, effect, data),
 	);
-	G.abilities[40] = [
+	G.abilities['gdkfgp8'] = [
 		/**
 		 * First Ability: Tentacle Bush
 		 *

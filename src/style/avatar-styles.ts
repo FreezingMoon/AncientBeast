@@ -1,6 +1,6 @@
 import { getUrl } from '../assets';
-import type { CreatureType } from '../data/types';
-import { unitData } from '../data/units';
+import type { CreatureType } from '../data';
+import { unitData } from '../units';
 
 type AvatarMetadata = {
 	name: string;

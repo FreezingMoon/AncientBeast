@@ -332,7 +332,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(STOMPER_EARTH_SHAKER_EFFECT, (effect, data) =>
 		bindStomperEarthShakerEffect(G, effect, data),
 	);
-	G.abilities[28] = [
+	G.abilities['ufuqc66'] = [
 		//  First Ability: Tankish Build
 		{
 			// Type : Can be "onQuery", "onStartPhase", "onDamage"

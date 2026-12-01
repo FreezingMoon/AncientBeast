@@ -49,7 +49,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(UNCLE_FUNGUS_OFFENSE_BONUS_EFFECT, (effect, data) =>
 		bindUncleFungusOffenseBonusEffect(G, effect, data),
 	);
-	G.abilities[3] = [
+	G.abilities['esh0arl'] = [
 		// First Ability: Toxic Spores
 		{
 			// Type : Can be "onQuery", "onStartPhase", "onDamage"

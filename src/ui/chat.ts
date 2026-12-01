@@ -1,12 +1,6 @@
 import $j from 'jquery';
 import * as str from '../utility/string';
-import { VITALS, MASTERIES } from '../utility/const';
-import { Creature } from '../creature';
 import Game from '../game';
-import type { Drop } from '../drop';
-import type { Ability } from '../ability';
-import { getUrl } from '../assets';
-import { getPlayerColor } from '../player';
 
 type Message = {
 	message: string;
@@ -21,23 +15,6 @@ type MessageToSupress = {
 	times: number;
 };
 
-type HoverableCreature = Creature & {
-	hideUnitStatsOnHover?: boolean;
-	/** Ability that created this unit (e.g. an Acrylic Wall from Riot Shield). */
-	sourceAbility?: Partial<Ability>;
-};
-
-/** A Bad Breath cloud, as recorded in `game.badBreathClouds` (vfx/bad-breath.ts). */
-type HoverableCloud = {
-	hex: { x: number; y: number };
-	owner: Creature;
-	sourceAbility?: Partial<Ability>;
-};
-
-function escapeHtml(text: string): string {
-	return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
 /**
  * Slack allowed when deciding whether the log rests at its newest message.
  * Layout is fractional, so an untouched bottom rarely lands on a whole pixel.
@@ -48,12 +25,8 @@ export class Chat {
 	game: Game;
 	$chat: JQuery<HTMLElement>; //eslint-disable-line no-undef
 	$content: JQuery<HTMLElement>; //eslint-disable-line no-undef
-	$expandedContent: JQuery<HTMLElement>; //eslint-disable-line no-undef
 	isOpen: boolean;
 	messages: Message[];
-	isExpanded: boolean;
-	isOverCreature: boolean;
-	currentExpandedCreature: Creature;
 	messagesToSuppress: MessageToSupress[];
 	/**
 	 * True once the player has opened or closed the log themselves. Automatic
@@ -92,9 +65,6 @@ export class Chat {
 
 		this.messages = [];
 		this.isOpen = false;
-		this.isOverCreature = false;
-		this.isExpanded = false;
-		this.currentExpandedCreature = null;
 		this.messagesToSuppress = [];
 
 		this.messagesToSuppress = [];
@@ -109,7 +79,6 @@ export class Chat {
 		this.game.channels.metaPowers.on('toggleInfiniteEnergy', () => this.updateMetaPowersEffect());
 		this.updateMetaPowersEffect();
 
-		this.$expandedContent = $j('#unit-hover-panel');
 		$j('#combatwrapper, #bottompanel, #dash, #endscreen').on('click', () => {
 			this.hide();
 		});
@@ -229,7 +198,7 @@ export class Chat {
 		this.syncOpenState();
 		this.scrollToLatest();
 		if (!this.isOpen) {
-			this.hideExpanded();
+			this.game.UI?.hoverPanel?.hide();
 		}
 	}
 
@@ -244,216 +213,7 @@ export class Chat {
 	peekClose() {
 		this.$chat.removeClass('peek');
 		this.syncOpenState();
-		this.hideExpanded();
-	}
-
-	showExpanded(creature: Creature) {
-		if (!creature || creature === this.currentExpandedCreature) {
-			return;
-		}
-
-		// Traps and clouds under the unit get their own row below its stats (#2206)
-		const extras = this._createHexExtras(creature.hexagons ?? []);
-		const hoverable = creature as HoverableCreature;
-		let rows: string[][];
-		if (hoverable.hideUnitStatsOnHover) {
-			// Units without stats on hover (e.g. Acrylic Walls) show the ability
-			// that made them instead, when known.
-			const widgets = [
-				this._createAbilityContent(hoverable.sourceAbility, creature.player?.id),
-				...extras,
-			].filter(Boolean);
-			if (widgets.length === 0) {
-				return;
-			}
-			rows = [widgets];
-		} else {
-			rows = [[this._createStatsContent(creature), this._createMasteriesContent(creature)]];
-			if (extras.length > 0) {
-				rows.push(extras);
-			}
-		}
-
-		this.isOverCreature = true;
-		this.currentExpandedCreature = creature;
-		this.isExpanded = true;
-
-		const expandedHTML = this._createPanelHTML(rows);
-
-		if (this.$expandedContent.children().length > 0) {
-			const statValues = this.$expandedContent.find('.stat-value');
-			statValues.stop().animate({ opacity: 0 }, 200, () => {
-				this.$expandedContent.html(expandedHTML);
-				this.$expandedContent.find('.stat-value').animate({ opacity: 1 }, 200);
-			});
-			this.$expandedContent.stop().animate({ opacity: 1 }, 200);
-		} else {
-			this.$expandedContent.html(expandedHTML);
-			this.$expandedContent.css({ opacity: 0 }).animate({ opacity: 1 }, 300);
-		}
-	}
-
-	hideExpanded() {
-		this.isOverCreature = false;
-		setTimeout(() => {
-			if (!this.isExpanded || this.isOverCreature) {
-				return;
-			}
-			this.isExpanded = false;
-			this.currentExpandedCreature = null;
-			this.$expandedContent.stop().animate({ opacity: 0 }, 200, () => {
-				this.$expandedContent.empty();
-			});
-		}, 20);
-	}
-
-	/**
-	 * Hover panel for an empty hexagon holding a drop, traps or Bad Breath clouds
-	 * (#2206). A drop shows the stats it changes as icons with signed, green or
-	 * red values; traps and clouds show the ability that made them.
-	 */
-	showHexDetails(hex: { x: number; y: number }) {
-		const drop = this.game.drops?.find(({ pos }) => pos.x === hex.x && pos.y === hex.y);
-		const widgets = [
-			drop ? this._createDropContent(drop) : '',
-			...this._createHexExtras([hex]),
-		].filter(Boolean);
-
-		if (widgets.length === 0) {
-			return;
-		}
-
-		this.currentExpandedCreature = null;
-		this.isOverCreature = true;
-		this.isExpanded = true;
-
-		this.$expandedContent
-			.stop()
-			.html(this._createPanelHTML([widgets]))
-			.css({ opacity: 0 })
-			.animate({ opacity: 1 }, 200);
-	}
-
-	/** One `.hover-panel-rows` line per row of widgets. */
-	_createPanelHTML(rows: string[][]) {
-		this.$expandedContent.toggleClass('multi-row', rows.length > 1);
-		return rows
-			.map(
-				(row) => `
-				<div class="hover-panel-rows">
-					${row.map((widget) => `<div class="hover-panel-row">${widget}</div>`).join('')}
-				</div>
-			`,
-			)
-			.join('');
-	}
-
-	/**
-	 * Widgets for the traps and Bad Breath clouds on the given hexagons, one per
-	 * ability (a multi-hex trap or a unit standing on several of them is shown once).
-	 */
-	_createHexExtras(points: { x: number; y: number }[]): string[] {
-		const isAt = ({ x, y }: { x: number; y: number }) =>
-			points.some((point) => point.x === x && point.y === y);
-		const clouds =
-			(this.game as unknown as { badBreathClouds?: HoverableCloud[] }).badBreathClouds ?? [];
-
-		const widgets = [
-			...(this.game.traps ?? [])
-				.filter((trap) => isAt(trap))
-				.map((trap) => this._createAbilityContent(trap.sourceAbility, trap.owner?.id)),
-			...clouds
-				.filter((cloud) => isAt(cloud.hex))
-				.map((cloud) => this._createAbilityContent(cloud.sourceAbility, cloud.owner?.player?.id)),
-		];
-		return [...new Set(widgets.filter(Boolean))];
-	}
-
-	_createDropContent(drop: Drop) {
-		return Object.entries(drop.alterations)
-			.filter(([, value]) => typeof value === 'number' && value !== 0)
-			.map(([stat, value]: [string, number]) => {
-				const sign = value > 0 ? '+' : '-';
-				const change = value > 0 ? 'gain' : 'loss';
-				return `
-					<div class="stat-item">
-						<div class="icon ${stat}"></div>
-						<div class="stat-value ${change}">${sign}${Math.abs(value)}</div>
-					</div>
-				`;
-			})
-			.join('');
-	}
-
-	/**
-	 * The icon of `ability`, framed in the player's color, next to its description
-	 * and info as worded on card B. Empty when the ability or its art is unknown.
-	 */
-	_createAbilityContent(ability: Partial<Ability> | undefined, playerId: number | undefined) {
-		if (!ability?.creature || playerId === undefined) {
-			return '';
-		}
-
-		let iconUrl: string;
-		let frameUrl: string;
-		try {
-			iconUrl = getUrl(`units/abilities/${ability.creature.name} ${ability.id}`);
-			frameUrl = getUrl(`interface/frame_${getPlayerColor(playerId as 0 | 1 | 2 | 3)}`);
-		} catch {
-			return '';
-		}
-
-		const lines = [ability.desc, ability.info]
-			.filter(Boolean)
-			.map((line) => `<div>${escapeHtml(line)}</div>`)
-			.join('');
-
-		return `
-			<div class="trap-item">
-				<div class="trap-icon" style="background-image: url('${frameUrl}'), url('${iconUrl}')"></div>
-				<div class="trap-desc">${lines}</div>
-			</div>
-		`;
-	}
-
-	_createStatsContent(creature: Creature) {
-		const stats = VITALS;
-		return stats
-			.map((stat) => {
-				const value =
-					stat === 'health'
-						? `${creature.health}/${creature.stats[stat]}`
-						: stat === 'energy'
-						? `${creature.energy}/${creature.stats[stat]}`
-						: stat === 'endurance'
-						? `${creature.endurance}/${creature.stats[stat]}`
-						: stat === 'movement'
-						? `${creature.remainingMove}/${creature.maxMovement}`
-						: creature.stats[stat];
-
-				return `
-					<div class="stat-item">
-						<div class="icon ${stat}"></div>
-						<div class="stat-value">${value}</div>
-					</div>
-				`;
-			})
-			.join('');
-	}
-
-	_createMasteriesContent(creature: Creature) {
-		const masteries = MASTERIES;
-		return masteries
-			.map((mastery) => {
-				const value = creature.stats[mastery];
-				return `
-					<div class="stat-item">
-						<div class="icon ${mastery}"></div>
-						<div class="stat-value">${value}</div>
-					</div>
-				`;
-			})
-			.join('');
+		this.game.UI?.hoverPanel?.hide();
 	}
 
 	getCurrentTime() {

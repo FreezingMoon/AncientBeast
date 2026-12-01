@@ -88,7 +88,7 @@ export default (G: Game) => {
 	 *	Scavenger abilities
 	 *
 	 */
-	G.abilities[44] = [
+	G.abilities['jx0zj68'] = [
 		// 	First Ability: Wing Feathers
 		{
 			/**

@@ -303,7 +303,7 @@ export async function createHeadlessGame(
 
 	for (const loader of abilities) loader(game);
 
-	const unitsModule = await import('../../src/data/units');
+	const unitsModule = await import('../units');
 	game.loadUnitData(unitsModule.unitData);
 
 	// `setup()` builds the real `Animations` on top of the real scene. Movement

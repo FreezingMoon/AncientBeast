@@ -61,7 +61,7 @@ export default (G: Game) => {
 	 *	Swine Thug abilities
 	 *
 	 */
-	G.abilities[37] = [
+	G.abilities['33uwxa3'] = [
 		// 	First Ability: Spa Goggles
 		{
 			//	Type : Can be "onQuery", "onStartPhase", "onDamage"

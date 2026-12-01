@@ -29,7 +29,7 @@ import {
 	expireBadBreathClouds,
 	ageBadBreathClouds,
 } from './vfx/bad-breath';
-import { unitData } from './data/units';
+import { unitData } from './units';
 import type { GameChannels, MetaPowersState } from './events/channels.types';
 import { createGameChannels } from './events/factory';
 import { resetClock, setClockScene } from './timing/clock';
@@ -57,7 +57,7 @@ import { Effect } from './effect';
 import { GameConfig } from './script';
 import { Trap } from './utility/trap';
 import { Drop } from './drop';
-import { CreatureType, Realm, UnitData } from './data/types';
+import { CreatureType, Realm, UnitData } from './data';
 import { setAudioMode, getAudioMode, loadAudioSettings } from './sound/soundsys';
 import BotController from './bot';
 import { locationPaths } from '../assets/index';
@@ -182,7 +182,7 @@ export default class Game {
 	 * creatureData :       Array :     Array containing all data for the creatures
 	 *
 	 */
-	abilities: Array<Partial<Ability>[]>;
+	abilities: Record<string, Partial<Ability>[]>;
 	players: Player[];
 	creatures: Creature[];
 	traps: Trap[];
@@ -195,7 +195,7 @@ export default class Game {
 	preventSetup: boolean;
 	animations: Animations;
 	queue: EventQueue;
-	creatureData: typeof unitData | [];
+	creatureData: readonly (typeof unitData)[number][] | [];
 	pause: boolean;
 	private readonly gameStateMachine = new GameStateMachine();
 	get gameState(): GameState {
@@ -211,7 +211,7 @@ export default class Game {
 	pauseTime: number;
 	unitDrops: number;
 	minimumTurnBeforeFleeing: number;
-	availableCreatures: CreatureType[];
+	availableCreatures: Record<string, CreatureType>;
 	lastSummonedType: CreatureType | null;
 	animationQueue: (Animation | AnimationID)[];
 	checkTimeFrequency: number;
@@ -241,6 +241,12 @@ export default class Game {
 	bloodCount: number;
 	freezedInput: boolean;
 	isReplayInProgress: boolean;
+	/**
+	 * Dev-only hotseat takeover: when true (toggled with Shift+P in dev builds),
+	 * human-controlled seats are driven by the bot until toggled back off.
+	 * Only ever set in non-multiplayer (hotseat) matches.
+	 */
+	devAutoPlayHotseat = false;
 	/** Replay playback mode; `load` fast-forwards the same recorded actions. */
 	replayMode: ReplayMode | null;
 	_replayInterval: ReturnType<typeof setInterval> | null = null;
@@ -657,7 +663,7 @@ export default class Game {
 	}
 	isAcceptingInput: () => boolean;
 	constructor() {
-		this.abilities = [];
+		this.abilities = {} as Record<string, Partial<Ability>[]>;
 		this.players = [];
 		this.creatures = [];
 		this.traps = [];
@@ -679,7 +685,7 @@ export default class Game {
 		this.pauseTime = 0;
 		this.unitDrops = 0;
 		this.minimumTurnBeforeFleeing = 12;
-		this.availableCreatures = [];
+		this.availableCreatures = {};
 		this.lastSummonedType = null;
 		this.animationQueue = [];
 		this.checkTimeFrequency = 1000;
@@ -714,6 +720,7 @@ export default class Game {
 		this.bloodCount = 0;
 		this.freezedInput = false;
 		this.isReplayInProgress = false;
+		this.devAutoPlayHotseat = false;
 		this.replayMode = null;
 		this.turnThrottle = false;
 		this.turn = 0;
@@ -1338,6 +1345,10 @@ export default class Game {
 			},
 			this,
 		); // Create UI (not before because some functions require creatures to already exist)
+
+		// Time panic (#700): with a finite time pool, every view's close button
+		// glows, as a reminder that the clock keeps running while browsing them
+		$j('body').toggleClass('time-panic', this.timePool > 0);
 
 		if (this._pendingReplayFastForward) {
 			this.setReplayFastForwardUI?.(false);
@@ -2146,7 +2157,52 @@ export default class Game {
 	}
 
 	private isTurnActionUnavailable(): boolean {
-		return this.activeCreature?.player?.controller !== 'human' || this.isOtherPlayersTurn();
+		return this.isSeatBotControlled(this.activeCreature?.player) || this.isOtherPlayersTurn();
+	}
+
+	/**
+	 * Whether the given seat should be driven by the bot.
+	 *
+	 * Normally this is just `controller === 'bot'`, but the dev hotseat takeover
+	 * (Shift+P) temporarily treats human seats as bots so a hotseat match can be
+	 * auto-played. Never applies in multiplayer, where seats are owned by
+	 * separate clients.
+	 */
+	isSeatBotControlled(player?: Player): boolean {
+		if (!player) {
+			return false;
+		}
+		if (player.controller === 'bot') {
+			return true;
+		}
+		return this.devAutoPlayHotseat && !this.multiplayer && player.controller === 'human';
+	}
+
+	/**
+	 * Toggle the dev-only hotseat takeover (Shift+P in dev builds).
+	 *
+	 * When enabled, the active human seat is handed to the bot immediately and
+	 * every subsequent human seat is auto-played until the toggle is turned off
+	 * again. No-op in multiplayer.
+	 */
+	toggleDevAutoPlay(): void {
+		if (this.multiplayer || this.gameState !== 'playing') {
+			return;
+		}
+		this.devAutoPlayHotseat = !this.devAutoPlayHotseat;
+		if (this.devAutoPlayHotseat) {
+			this.log('Dev: hotseat auto-play enabled', 'roundmarker', true);
+			if (this.activeCreature) {
+				this.botController.startTurn(this.activeCreature);
+			}
+		} else {
+			this.log('Dev: hotseat auto-play disabled', 'roundmarker', true);
+			this.botController.stop();
+		}
+		// Resync the side panel: the Skip/Delay buttons and the bot-turn cursor
+		// classes are only recomputed here, so without this the Skip Turn button
+		// stays disabled after the bot is stopped mid-turn.
+		this.UI?.updateActivebox();
 	}
 
 	/**
@@ -3040,6 +3096,7 @@ export default class Game {
 	}
 
 	resetGame() {
+		$j('body').removeClass('time-panic');
 		this.stopEndGameSound();
 		this.UI?.metaPowers?._clearPowers();
 		this.UI.showGameSetup();
@@ -3059,7 +3116,7 @@ export default class Game {
 		this.creatureData = [];
 		this.pause = false;
 		this.gameState = 'initialized';
-		this.availableCreatures = [];
+		this.availableCreatures = {};
 		this.lastSummonedType = null;
 		this.animationQueue = [];
 		this.configData = {};
@@ -3075,6 +3132,7 @@ export default class Game {
 		this.bloodCount = 0;
 		this.freezedInput = false;
 		this.isReplayInProgress = false;
+		this.devAutoPlayHotseat = false;
 		this.replayMode = null;
 		if (this._replayInterval) {
 			clearInterval(this._replayInterval);

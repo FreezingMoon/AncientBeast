@@ -13,7 +13,7 @@ import { shakeBoard } from '../display/camera';
  * @return {void}
  */
 export default (G: Game) => {
-	G.abilities[31] = [
+	G.abilities['ys8rbht'] = [
 		//	First Ability: Bad Doggie
 		{
 			triggerFunc: function () {
@@ -119,13 +119,14 @@ export default (G: Game) => {
 					[], // Effects
 					G,
 				);
-				target.takeDamage(damage);
+				const damageResult = target.takeDamage(damage);
 
-				// If upgrade, also steal up to 8 energy
+				// If upgrade, steal energy equal to shock damage given, up to target's energy
 				if (this.isUpgraded()) {
-					const energySteal = Math.min(8, target.energy);
+					const shockDamage = damageResult.damages?.shock ?? 0;
+					const energySteal = Math.min(shockDamage, target.energy);
 					target.energy -= energySteal;
-					this.creature.recharge(energySteal);
+					this.creature.recharge(energySteal, false);
 					G.log(
 						'%CreatureName' +
 							this.creature.id +

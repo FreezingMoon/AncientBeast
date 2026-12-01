@@ -24,7 +24,7 @@ export default (G: Game) => {
 	 *	Bounty Hunter abilities
 	 * NOTICE: Abilities 3 and 4 are placeholders from Swine-Thug, they are there so the game doesn't break during testing
 	 */
-	G.abilities[1] = [
+	G.abilities['y5r215d'] = [
 		/** First Ability:
 		 * Passive:
 		 * Personal Space:

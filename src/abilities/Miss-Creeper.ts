@@ -138,7 +138,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(MISS_CREEPER_UPGRADE_SILENCE_EFFECT, (effect, data) =>
 		bindUpgradeSilenceEffect(G, effect, data),
 	);
-	G.abilities[19] = [
+	G.abilities['wc9nayx'] = [
 		// First Ability: Muscous Pillar
 		{
 			// Reacts to any *other* unit dying, ally or foe, as long as it

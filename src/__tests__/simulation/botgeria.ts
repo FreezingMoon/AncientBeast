@@ -129,6 +129,12 @@ function makeUiStub() {
 			addMsg: deepNoop(),
 			suppressMessage: deepNoop(),
 		},
+		hoverPanel: {
+			isOverCreature: false,
+			showCreature: deepNoop(),
+			showHex: deepNoop(),
+			hide: deepNoop(),
+		},
 		cardWrapper: { find: () => ({ hide: deepNoop(), show: deepNoop() }) },
 	};
 
@@ -232,7 +238,7 @@ export async function createGame(abilities: Array<(G: any) => void>): Promise<an
 	// Load unit data (normally done in loadGame which we bypass)
 	// eslint-disable-next-line @typescript-eslint/no-var-requires
 
-	const unitsModule = await import('../../data/units');
+	const unitsModule = await import('../../units');
 	const unitData = unitsModule.unitData;
 	(game as any).loadUnitData(unitData);
 

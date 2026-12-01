@@ -3,7 +3,7 @@ import { getUrl } from './assets';
 import { Creature } from './creature';
 import Game from './game';
 import { AbilitySlot } from './ability';
-import { CreatureType } from './data/types';
+import { CreatureType } from './data';
 import { Point } from './utility/pointfacade';
 
 /**
@@ -111,7 +111,7 @@ export class Player {
 	score: ScoreEvent[];
 	plasma: number;
 	flipped: boolean;
-	availableCreatures: CreatureType[];
+	availableCreatures: Record<string, CreatureType>;
 	hasLost: boolean;
 	hasFled: boolean;
 	bonusTimePool: number;

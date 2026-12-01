@@ -177,7 +177,7 @@ describe('Knightmare Frigid Tower', () => {
 		creature = createCreature();
 		upgraded = false;
 
-		const abilityDef = (game.abilities[9] as Array<Record<string, unknown>>)[0];
+		const abilityDef = (game.abilities['dh4ayfa'] as Array<Record<string, unknown>>)[0];
 		frigidTower = {
 			...(abilityDef as object),
 			creature,
@@ -285,7 +285,7 @@ describe('Knightmare Icy Talons', () => {
 		};
 
 		const icyTalons = {
-			...((game.abilities[9] as Array<Record<string, unknown>>)[1] as object),
+			...((game.abilities['dh4ayfa'] as Array<Record<string, unknown>>)[1] as object),
 			creature: attacker,
 			damages: {
 				frost: 10,
@@ -424,7 +424,7 @@ describe('Knightmare Icicle Spear', () => {
 		});
 
 		const icicleSpear = {
-			...((game.abilities[9] as Array<Record<string, unknown>>)[3] as object),
+			...((game.abilities['dh4ayfa'] as Array<Record<string, unknown>>)[3] as object),
 			creature: {
 				id: 9,
 				legacyProjectileEmissionPoint: {

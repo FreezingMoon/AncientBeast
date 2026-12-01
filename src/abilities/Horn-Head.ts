@@ -830,7 +830,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(HORN_HEAD_MEAT_SICKLE_MOVEMENT_DRAIN_EFFECT, (effect, data) =>
 		bindHornHeadMeatSickleMovementDrainEffect(G, effect, data),
 	);
-	G.abilities[8] = [
+	G.abilities['ohtnanm'] = [
 		{
 			trigger: 'onUnderAttack',
 			showHoverPreviewRange: true,
@@ -979,8 +979,9 @@ export default (G: Game) => {
 					},
 					fnOnSelect: function (target: Creature) {
 						clearPreview();
-						target.tracePosition({
-							overlayClass: 'creature selected player' + target.team,
+						target.hexagons.forEach((unitHex) => {
+							unitHex.displayVisualState('creature selected player' + target.team);
+							unitHex.grid.displayHexesGroup.bringToTop(unitHex.display);
 						});
 
 						if (!ability.isUpgraded()) {

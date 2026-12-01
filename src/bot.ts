@@ -1,6 +1,6 @@
 import type Game from './game';
 import { Creature } from './creature';
-import { CreatureType } from './data/types';
+import { CreatureType } from './data';
 import { Hex } from './utility/hex';
 import { getPointFacade } from './utility/pointfacade';
 import type { Trap } from './utility/trap';
@@ -500,9 +500,21 @@ export default class BotController {
 		const activeCreature = this.game.activeCreature;
 		return Boolean(
 			activeCreature &&
-				activeCreature.player.controller === 'bot' &&
+				this.game.isSeatBotControlled(activeCreature.player) &&
 				this.game.gameState === 'playing',
 		);
+	}
+
+	/**
+	 * Stop acting on the current turn. Used by the dev hotseat takeover
+	 * (Shift+P) to hand control back to the human mid-turn: any queued decision
+	 * is cancelled and pending resolution state is cleared.
+	 */
+	stop() {
+		this.clearDecisionTimeout();
+		this.clearPendingAction();
+		this.isResolvingQuery = false;
+		this.activeCreatureId = null;
 	}
 
 	/**

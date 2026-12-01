@@ -12,7 +12,8 @@ test('snapshot round-trips supported game state', async () => {
 	const { Drop } = await import('../drop');
 	const { Effect } = await import('../effect');
 	const { Trap } = await import('../utility/trap');
-	const g1: any = await createGame([]);
+	const { default: loadSwamplerAbilities } = await import('../abilities/Swampler');
+	const g1: any = await createGame([loadSwamplerAbilities]);
 	const effect = new Effect(
 		'Snapshot effect',
 		g1.creatures[0],
@@ -310,7 +311,7 @@ test('snapshot rehydrates Swampler Natural Habitat bonuses and home hex', async 
 	expect(swampler).toBeDefined();
 	const homeHex = game.hexAt(4, 3);
 
-	game.abilities[13][0].activate.call({
+	game.abilities['8fzygrp'][0].activate.call({
 		creature: swampler,
 		isUpgraded: () => true,
 	});

@@ -26,7 +26,7 @@ import {
 	hashOffsetCoords,
 	offsetNeighbors,
 } from './utility/const';
-import { CreatureType, Level, Realm, Unit, UnitName } from './data/types';
+import { CreatureType, Level, Realm, Unit, UnitName } from './data';
 import { PlasmaField, detectWeakHardware, detectVeryWeakHardware } from './vfx/plasma/field';
 import type {
 	GameEngine,
@@ -122,7 +122,7 @@ function applyStatExpression(base: number, expression: string): number {
 	const operand = Number(match[3]);
 	return match[2] === '*' ? base * operand : base / operand;
 }
-import { UnitDisplayInfo, UnitSize } from './data/units';
+import { UnitDisplayInfo, UnitSize } from './data';
 
 // To fix @ts-expect-error 2554: properly type the arguments for the trigger functions in `game.ts`
 
@@ -1187,8 +1187,11 @@ export class Creature {
 		const select = o.noPath || this.movementType() === 'flying' ? selectFlying : selectNormal;
 
 		if (this.noActionPossible) {
-			// Bots handle their own skip turn — don't show the human-facing hint/UI
-			if (this.player.controller !== 'bot') {
+			// Bots handle their own skip turn — don't show the human-facing hint/UI.
+			// Dev hotseat auto-play (Shift+Space) drives human seats with the bot, so
+			// treat those as bots too; otherwise a "Skip turn" marker is spawned per
+			// auto-played unit and never faded (the bot skips with noTooltip).
+			if (!game.isSeatBotControlled(this.player)) {
 				const buttonElement = game.UI.btnSkipTurn.$button;
 
 				buttonElement.addClass('bounce');
@@ -1865,6 +1868,13 @@ export class Creature {
 			// Unfreeze if taking non-zero damage and not a Cryostasis freeze.
 			if (dmgAmount > 0 && !this.isInCryostasis()) {
 				this.status.frozen = false;
+			}
+
+			// Burn hit effect (#1125): an explosion when burn is the main kind of damage
+			if ((dmg.burn ?? 0) > 0 && (dmg.burn ?? 0) * 2 >= dmgAmount) {
+				(
+					game as unknown as { animations: { burnExplosion?: (c: Creature) => void } }
+				).animations.burnExplosion?.(this);
 			}
 
 			// Health display Update
@@ -4019,8 +4029,58 @@ class CreatureSprite {
 		return true;
 	}
 
+	/** Value shown in the health bubble right now, and the timer counting it (#539). */
+	private _shownHealth: { value: number; type: HealthBubbleType } | undefined;
+	private _healthCountTarget: number | undefined;
+	private _healthCountTimer: ReturnType<typeof setInterval> | undefined;
+
+	/**
+	 * Animated value transitions (#539): a numeric change of the same bubble
+	 * counts towards the new value one point at a time, in well under a second,
+	 * instead of jumping to it. Asking again for the value already being counted
+	 * to (several refreshes in a row, e.g. at turn start) lets the count go on.
+	 */
 	setHealth(number: number | string, type: HealthBubbleType) {
 		if (this._destroyed) return;
+		const target = typeof number === 'number' ? number : Number(number);
+		const shown = this._shownHealth;
+
+		if (
+			this._healthCountTimer !== undefined &&
+			shown?.type === type &&
+			target === this._healthCountTarget
+		) {
+			return;
+		}
+		clearInterval(this._healthCountTimer);
+		this._healthCountTimer = undefined;
+		this._healthCountTarget = undefined;
+
+		const steps = shown ? Math.abs(target - shown.value) : 0;
+		if (!shown || shown.type !== type || !Number.isFinite(target) || steps === 0 || steps > 500) {
+			this._writeHealth(number, type);
+			return;
+		}
+
+		const direction = Math.sign(target - shown.value);
+		const stepMs = Math.max(8, Math.min(40, 600 / steps));
+		let value = shown.value;
+		this._healthCountTarget = target;
+		this._healthCountTimer = setInterval(() => {
+			value += direction;
+			this._writeHealth(value, type);
+			if (value === target || this._destroyed) {
+				clearInterval(this._healthCountTimer);
+				this._healthCountTimer = undefined;
+				this._healthCountTarget = undefined;
+			}
+		}, stepMs);
+	}
+
+	private _writeHealth(number: number | string, type: HealthBubbleType) {
+		if (this._destroyed) return;
+		const value = typeof number === 'number' ? number : Number(number);
+		this._shownHealth = Number.isFinite(value) ? { value, type } : undefined;
 		// Support both Phaser Text API and test doubles without setText()
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const textObj: any = (this as any)._healthIndicatorText;
@@ -4844,6 +4904,7 @@ class CreatureSprite {
 	destroy() {
 		if (this._destroyed) return;
 		this._destroyed = true;
+		clearInterval(this._healthCountTimer);
 		this._freeXrayState();
 		this._creature.game.animations.disposeInfernalCardboardEffect(this._creature);
 		this._healthIndicatorTween?.stop();

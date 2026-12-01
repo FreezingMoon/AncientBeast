@@ -128,7 +128,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(IMPALER_POISON_VINE_CLEANUP_EFFECT, (effect, data) =>
 		bindPoisonVineCleanupEffect(G, effect, data),
 	);
-	G.abilities[5] = [
+	G.abilities['6mmg2ty'] = [
 		// 	First Ability: Electrified Hair
 		{
 			trigger: 'onUnderAttack',

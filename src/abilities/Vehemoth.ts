@@ -17,7 +17,7 @@ import { shakeBoard } from '../display/camera';
  * @return {void}
  */
 export default (G: Game) => {
-	G.abilities[6] = [
+	G.abilities['7o5zinc'] = [
 		// 	First Ability: Lamellar Body
 		{
 			//  Type : Can be "onQuery", "onStartPhase", "onDamage"

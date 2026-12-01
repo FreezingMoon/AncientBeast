@@ -230,7 +230,7 @@ describe('Horn Head Life Support passive revamp', () => {
 
 		hornHead = createHornHead();
 		ability = {
-			...game.abilities[8][0],
+			...game.abilities['ohtnanm'][0],
 			creature: hornHead,
 			title: 'Life Support',
 			isUpgraded: () => false,
@@ -402,7 +402,7 @@ describe('Horn Head Meat Sickle landing validation', () => {
 		globalThis.G = game as never;
 		loadHornHeadAbilities(game as never);
 
-		const baseAbility = (game.abilities[8] as Record<string, unknown>[]).find(
+		const baseAbility = (game.abilities['ohtnanm'] as Record<string, unknown>[]).find(
 			(ability) => typeof ability._getMaxDistance === 'function',
 		) as {
 			activate: (path: unknown[], args: { direction: Direction }) => void;
@@ -492,7 +492,7 @@ describe('Horn Head Meat Sickle landing validation', () => {
 		globalThis.G = game as never;
 		loadHornHeadAbilities(game as never);
 
-		const baseAbility = (game.abilities[8] as Record<string, unknown>[]).find(
+		const baseAbility = (game.abilities['ohtnanm'] as Record<string, unknown>[]).find(
 			(ability) => typeof ability._getMaxDistance === 'function',
 		) as {
 			activate: (path: unknown[], args: { direction: Direction }) => void;
@@ -583,7 +583,7 @@ describe('Horn Head Meat Sickle landing validation', () => {
 		globalThis.G = game as never;
 		loadHornHeadAbilities(game as never);
 
-		const baseAbility = (game.abilities[8] as Record<string, unknown>[]).find(
+		const baseAbility = (game.abilities['ohtnanm'] as Record<string, unknown>[]).find(
 			(ability) => typeof ability._getMaxDistance === 'function',
 		) as {
 			activate: (path: unknown[], args: { direction: Direction }) => void;
@@ -687,7 +687,7 @@ describe('Horn Head Meat Sickle landing validation', () => {
 		globalThis.G = game as never;
 		loadHornHeadAbilities(game as never);
 
-		const baseAbility = (game.abilities[8] as Record<string, unknown>[]).find(
+		const baseAbility = (game.abilities['ohtnanm'] as Record<string, unknown>[]).find(
 			(ability) => typeof ability._getMaxDistance === 'function',
 		) as {
 			activate: (path: unknown[], args: { direction: Direction }) => void;
@@ -802,7 +802,7 @@ describe('Meat Sickle clicking the first hexagon of a path', () => {
 	});
 
 	const buildAbility = (creature: any): any => {
-		const defs = game.abilities[8] as any[] as Array<Record<string, any>>;
+		const defs = game.abilities['ohtnanm'] as any[] as Array<Record<string, any>>;
 		const meatSickleDef = defs.find(
 			(d) =>
 				typeof d.query === 'function' &&
@@ -823,7 +823,7 @@ describe('Meat Sickle clicking the first hexagon of a path', () => {
 	};
 
 	const buildBaseAbility = (creature: any): any => {
-		const defs = game.abilities[8] as any[] as Array<Record<string, any>>;
+		const defs = game.abilities['ohtnanm'] as any[] as Array<Record<string, any>>;
 		const meatSickleDef = defs.find(
 			(d) =>
 				typeof d.query === 'function' &&
