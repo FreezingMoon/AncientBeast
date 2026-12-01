@@ -38,6 +38,7 @@ export class PeerTransport implements ITransport {
 			{ urls: 'stun:stun2.l.google.com:19302' },
 			{ urls: 'stun:stun3.l.google.com:19302' },
 			{ urls: 'stun:stun4.l.google.com:19302' },
+			{ urls: 'stun:stun.cloudflare.com:3478' },
 		];
 
 		// Add TURN servers for NAT traversal when direct P2P fails (e.g., same NAT, symmetric NAT)
