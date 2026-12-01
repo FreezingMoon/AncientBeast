@@ -216,7 +216,7 @@ const makeAbility = (
 	overrides: AbilityRecord = {},
 ) => {
 	const ability: AbilityRecord = {
-		...(game.abilities[19][slot] as AbilityRecord),
+		...(game.abilities['wc9nayx'][slot] as AbilityRecord),
 		creature,
 		testRequirements: jest.fn(() => true),
 		atLeastOneTarget: jest.fn(() => true),

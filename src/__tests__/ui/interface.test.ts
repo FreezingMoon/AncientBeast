@@ -15,6 +15,9 @@ const gameWithTurn = ({
 		activeCreature: { player: { controller } },
 		multiplayer,
 		lobby: { isMyTurn: jest.fn(() => isMyTurn) },
+		isSeatBotControlled: (player: { controller?: string } | undefined) =>
+			player?.controller === 'bot',
+		isReplayInProgress: false,
 	} as unknown as Game);
 
 describe('turn action button availability', () => {

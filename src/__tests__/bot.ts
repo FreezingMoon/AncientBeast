@@ -137,6 +137,8 @@ const makeGame = (activeCreature: ReturnType<typeof makeCreature>, otherCreature
 		channels: createGameChannels(),
 		skipTurn: jest.fn(),
 		retrieveCreatureStats: () => ({ size: 1 }),
+		isSeatBotControlled: (player: { controller?: string } | undefined) =>
+			player?.controller === 'bot',
 	} as unknown as Game);
 
 // Helper to create minimal Hex mock for testing

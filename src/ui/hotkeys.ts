@@ -1,3 +1,4 @@
+import { DEBUG } from '../debug';
 import { UI } from './interface';
 
 export class Hotkeys {
@@ -336,12 +337,24 @@ export class Hotkeys {
 	}
 
 	pressSpace(event: KeyboardEvent) {
+		// jQuery re-wraps the native KeyboardEvent and drops most of its
+		// properties (including `repeat`), so read it off the original event.
+		const isRepeat = (event as unknown as { originalEvent?: { repeat?: boolean } }).originalEvent
+			?.repeat;
+
+		// Shift+Space (dev builds only): toggle hotseat auto-play, letting the
+		// bot drive human seats until pressed again.
+		if (event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+			if (DEBUG && !isRepeat) {
+				this.ui.game.toggleDevAutoPlay();
+			}
+			return;
+		}
+
 		// Browsers repeat `keydown` while a key is held, and again after any
 		// cooldown expires, so a single held Spacebar would otherwise confirm
 		// (and shout) the hovered unit over and over. Skip the synthetic repeats.
-		// jQuery re-wraps the native KeyboardEvent and drops most of its
-		// properties (including `repeat`), so read it off the original event.
-		if ((event as unknown as { originalEvent?: { repeat?: boolean } }).originalEvent?.repeat) {
+		if (isRepeat) {
 			return;
 		}
 

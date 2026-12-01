@@ -231,7 +231,7 @@ describe('Vehemoth Falling Arrow damage fallback', () => {
 			}),
 		};
 
-		const baseAbility = game.abilities[6][3] as typeof ability;
+		const baseAbility = game.abilities['7o5zinc'][3] as typeof ability;
 		ability = {
 			...baseAbility,
 			creature: {
@@ -378,7 +378,7 @@ describe('Vehemoth Flat Frons deferred query resume', () => {
 	});
 
 	test('resumes query when knockback target is unmoveable', () => {
-		const ability = game.abilities[6][1] as {
+		const ability = game.abilities['7o5zinc'][1] as {
 			activate: (path: unknown[], args: { direction: number }) => void;
 			_damageTarget: (target: unknown) => { kill: boolean };
 			_getHexes: () => unknown[];
@@ -436,7 +436,7 @@ describe('Vehemoth Flat Frons deferred query resume', () => {
 	});
 
 	test('resumes query after successful knockback movement callback', () => {
-		const ability = game.abilities[6][1] as {
+		const ability = game.abilities['7o5zinc'][1] as {
 			activate: (path: unknown[], args: { direction: number }) => void;
 			_damageTarget: (target: unknown) => { kill: boolean };
 			_getHexes: () => unknown[];
@@ -495,7 +495,7 @@ describe('Vehemoth Flat Frons deferred query resume', () => {
 	});
 
 	test('releases deferred freeze when active creature is dead during resume', () => {
-		const ability = game.abilities[6][1] as {
+		const ability = game.abilities['7o5zinc'][1] as {
 			activate: (path: unknown[], args: { direction: number }) => void;
 			_damageTarget: (target: unknown) => { kill: boolean };
 			_getHexes: () => unknown[];
@@ -557,7 +557,7 @@ describe('Vehemoth Flat Frons deferred query resume', () => {
 	});
 
 	test('resumes query when charge destination has no path', () => {
-		const ability = game.abilities[6][1] as {
+		const ability = game.abilities['7o5zinc'][1] as {
 			activate: (path: unknown[], args: { direction: number }) => void;
 			_damageTarget: (target: unknown) => { kill: boolean };
 			_getHexes: () => unknown[];

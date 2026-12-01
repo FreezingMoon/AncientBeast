@@ -1,5 +1,5 @@
 import type Game from '../game';
-import type { CreatureType } from '../data/types';
+import type { CreatureType } from '../data';
 
 type SummonCandidatesOptions = {
 	excludeTypes?: readonly CreatureType[] | ReadonlySet<CreatureType>;
@@ -22,13 +22,17 @@ function toExcludeSet(excludeTypes?: readonly CreatureType[] | ReadonlySet<Creat
 
 export function getSummonCandidates(
 	game: Game,
-	availableCreatures: readonly CreatureType[],
+	availableCreatures: readonly CreatureType[] | Record<string, CreatureType>,
 	options: SummonCandidatesOptions = {},
 ) {
+	// Normalize to array
+	const creaturesArray = Array.isArray(availableCreatures)
+		? availableCreatures
+		: Object.values(availableCreatures);
 	const excludeTypes = toExcludeSet(options.excludeTypes);
 	const includeSecret = options.includeSecret === true;
 
-	return availableCreatures.filter((type) => {
+	return creaturesArray.filter((type) => {
 		if (excludeTypes.has(type)) {
 			return false;
 		}

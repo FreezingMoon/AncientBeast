@@ -53,7 +53,7 @@ import {
 import { Creature } from '../../creature';
 import { Damage } from '../../damage';
 import { isQueueEvent } from '../../event_queue';
-import { unitData } from '../../data/units';
+import { unitData } from '../../units';
 import { GameSnapshotSerializer } from '../../engine/GameSnapshot';
 
 const CONFIG: Partial<HeadlessConfig> = { players: [0, 1], plasma_amount: 50 };

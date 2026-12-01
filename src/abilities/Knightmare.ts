@@ -133,7 +133,7 @@ const getIcicleHexCenterPoint = (hex: Hex) => {
  * @return {void}
  */
 export default (G: Game) => {
-	G.abilities[9] = [
+	G.abilities['dh4ayfa'] = [
 		// 	First Ability: Frigid Tower
 		{
 			//	Type : Can be "onQuery", "onStartPhase", "onDamage"

@@ -123,7 +123,7 @@ describe('Dark Priest materialize query preview guards', () => {
 		globalThis.G = game as never;
 		loadDarkPriestAbilities(game as never);
 
-		const baseAbility = game.abilities[0][3] as unknown;
+		const baseAbility = game.abilities['71hfe86'][3] as unknown;
 		ability = {
 			...(baseAbility as object),
 			materialize:
@@ -204,7 +204,7 @@ describe('Godlet Printer activation leading to the dash view', () => {
 		globalThis.G = game as never;
 		loadDarkPriestAbilities(game as never);
 
-		const godletPrinter = game.abilities[0][3] as unknown as { query: () => void };
+		const godletPrinter = game.abilities['71hfe86'][3] as unknown as { query: () => void };
 
 		// First activation of the round.
 		godletPrinter.query();
@@ -266,7 +266,7 @@ describe('Dark Priest Plasma Field reactions', () => {
 			loadDarkPriestAbilities(game as never);
 
 			type AbilityHook = (this: unknown, ...args: unknown[]) => unknown;
-			const baseAbility = game.abilities[0][0] as {
+			const baseAbility = game.abilities['71hfe86'][0] as {
 				require: AbilityHook;
 				activate: AbilityHook;
 			};
@@ -314,7 +314,7 @@ describe('Dark Priest Disruptor Beam activation', () => {
 		loadDarkPriestAbilities(game as never);
 
 		type AbilityHook = (this: unknown, ...args: unknown[]) => unknown;
-		const baseAbility = game.abilities[0][2] as { require: AbilityHook };
+		const baseAbility = game.abilities['71hfe86'][2] as { require: AbilityHook };
 		const ability = {
 			...baseAbility,
 			creature: caster,
@@ -353,7 +353,7 @@ describe('Dark Priest Disruptor Beam activation', () => {
 		globalThis.G = game as never;
 		loadDarkPriestAbilities(game as never);
 
-		const baseAbility = game.abilities[0][2] as {
+		const baseAbility = game.abilities['71hfe86'][2] as {
 			activate: (target: unknown) => void;
 		};
 		const end = jest.fn();
@@ -410,7 +410,7 @@ describe('Dark Priest Disruptor Beam activation', () => {
 		globalThis.G = game as never;
 		loadDarkPriestAbilities(game as never);
 
-		const baseAbility = game.abilities[0][2] as {
+		const baseAbility = game.abilities['71hfe86'][2] as {
 			activate: (target: unknown) => void;
 		};
 		const ability = {

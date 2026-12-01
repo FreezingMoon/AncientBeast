@@ -4,7 +4,7 @@ import { Team } from '../utility/team';
 import * as arrayUtils from '../utility/arrayUtils';
 import { Hex } from '../utility/hex';
 import { Creature } from '../creature';
-import { CreatureType } from '../data/types';
+import { CreatureType } from '../data';
 import Game from '../game';
 import { getSummonCandidates } from '../utility/summon-candidates';
 import { shakeBoard } from '../display/camera';
@@ -19,7 +19,7 @@ import { spawnDisruptorBeam } from '../vfx/disruptor';
  * @return {void}
  */
 export default (G: Game) => {
-	G.abilities[0] = [
+	G.abilities['71hfe86'] = [
 		// 	First Ability: Plasma Field
 		{
 			//	Type : Can be "onQuery", "onStartPhase", "onDamage"

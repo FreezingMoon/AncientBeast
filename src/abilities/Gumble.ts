@@ -131,7 +131,7 @@ export default (G: Game) => {
 		trap.onDestroyFn = (destroyer) => creature.onBRBTrapDestroyed(destroyer);
 	});
 
-	G.abilities[14] = [
+	G.abilities['ne8wv53'] = [
 		// First Ability: Gooey Body
 		{
 			// Trigger when Gumble dies

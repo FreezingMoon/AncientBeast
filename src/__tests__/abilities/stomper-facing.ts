@@ -77,7 +77,7 @@ describe('Stomper Earth Shaker facing', () => {
 		};
 		loadStomperAbilities(game);
 
-		const base = game.abilities[28][3];
+		const base = game.abilities['ufuqc66'][3];
 		const creature = {
 			id: 28,
 			level: 3,

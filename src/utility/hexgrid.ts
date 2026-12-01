@@ -648,26 +648,47 @@ export class HexGrid {
 				continue;
 			}
 
-			let hexesDashed = [];
-			dir.forEach((item) => {
-				item.direction = options.flipped ? 5 - direction : direction;
+			const originalDir = dir.slice(); // Keep original for hexesDashed (dashedHexesAfterCreatureStop)
 
-				if (options.stopOnCreature && options.dashedHexesAfterCreatureStop) {
-					hexesDashed.push(item);
+			const inRangeHexes = new Set<Hex>(dir);
+
+			// Track the first creature hex encountered (the actual hit).
+			let firstHitHex: Hex | null = null;
+			if (options.stopOnCreature && options.includeCreature) {
+				for (const h of dir) {
+					if (h.creature instanceof Creature && h.creature.id !== options.id) {
+						firstHitHex = h;
+						break;
+					}
 				}
-			});
+			}
 
-			arrayUtils.filterCreature(
-				dir,
-				options.includeCreature,
-				options.stopOnCreature,
-				options.id,
-				options.sourceCreature,
-				options.pierceNumber,
-				options.pierceThroughBehavior as PierceThroughBehavior,
-				options.team,
-				options.ignoreCreatureTest,
-			);
+			// For diagonal directions with stopOnCreature, we only want the hit hex,
+			// not all hexes of the creature. filterCreature appends all creature hexes,
+			// so handle diagonals manually.
+			const isDiagonal =
+				direction === Direction.UpRight ||
+				direction === Direction.DownRight ||
+				direction === Direction.DownLeft ||
+				direction === Direction.UpLeft;
+
+			if (isDiagonal && options.stopOnCreature && options.includeCreature && firstHitHex) {
+				// Manual filtering for diagonals: keep only the hit hex, discard rest.
+				const hitIndex = dir.indexOf(firstHitHex);
+				dir = dir.slice(0, hitIndex + 1);
+			} else {
+				arrayUtils.filterCreature(
+					dir,
+					options.includeCreature,
+					options.stopOnCreature,
+					options.id,
+					options.sourceCreature,
+					options.pierceNumber,
+					options.pierceThroughBehavior as PierceThroughBehavior,
+					options.team,
+					options.ignoreCreatureTest,
+				);
+			}
 
 			if (dir.length === 0) {
 				continue;
@@ -677,16 +698,45 @@ export class HexGrid {
 				continue;
 			}
 
+			// Build hexesDashed from ORIGINAL dir (before diagonal slice) so
+			// dashedHexesAfterCreatureStop shows continuation past the creature.
+			let hexesDashed = [];
+			originalDir.forEach((item) => {
+				item.direction = options.flipped ? 5 - direction : direction;
+
+				if (options.stopOnCreature && options.dashedHexesAfterCreatureStop) {
+					hexesDashed.push(item);
+				}
+			});
+
+			// For diagonals, remove other hexes of the hit creature from dashed
+			// so they don't show ellipses under the full unit.
+			if (isDiagonal && options.stopOnCreature && firstHitHex) {
+				const hitCreature = firstHitHex.creature;
+				if (hitCreature instanceof Creature) {
+					hexesDashed = hexesDashed.filter(
+						(h) => !(h.creature instanceof Creature && h.creature === hitCreature),
+					);
+				}
+			}
+
 			if (
 				options.stopOnCreature &&
 				options.includeCreature &&
-				// Only straight direction.
-				(direction === Direction.Right || direction === Direction.Left)
+				// Straight or diagonal direction.
+				(direction === Direction.Right ||
+					direction === Direction.Left ||
+					direction === Direction.UpRight ||
+					direction === Direction.DownRight ||
+					direction === Direction.DownLeft ||
+					direction === Direction.UpLeft)
 			) {
-				if (arrayUtils.last(dir).creature instanceof Creature) {
-					// Add all creature hexes.
-					const creature = arrayUtils.last(dir).creature;
-					dir.pop();
+				if (firstHitHex && firstHitHex.creature instanceof Creature) {
+					// Only include creature hexes that are actually on the line path (in dir).
+					// Do NOT include all in-range hexes of the creature — that shows ellipses
+					// under the entire unit even for hexes not on the targeting line.
+					const creature = firstHitHex.creature;
+					const inRangeCreatureHexes = creature.hexagons.filter((h) => dir.some((d) => d === h));
 					// Sort along the direction the line actually travels on screen.
 					// `dir` was built with `options.flipped` applied to `getHexLine`, so
 					// the mirrored direction (5 - direction) must be used when the player
@@ -694,7 +744,15 @@ export class HexGrid {
 					// end of the line, putting the full-damage hexes at the far end and
 					// the reduced-effect (shrunken) hexes near the caster.
 					const sortDirection = options.flipped ? 5 - direction : direction;
-					dir = arrayUtils.sortByDirection(dir.concat(creature.hexagons), sortDirection);
+					if (sortDirection === Direction.Right || sortDirection === Direction.Left) {
+						dir = arrayUtils.sortByDirection(dir.concat(inRangeCreatureHexes), sortDirection);
+					} else {
+						// For diagonal directions, sort by the original line order.
+						dir = arrayUtils.sortByLineOrder(
+							dir.concat(inRangeCreatureHexes),
+							Array.from(inRangeHexes),
+						);
+					}
 				}
 			}
 
@@ -819,10 +877,22 @@ export class HexGrid {
 				}
 				// Normal behavior
 				else {
-					// Reset all choices to base state so only the hovered one is emphasised.
+					// Reset all choices to base state so only the hovered one is emphasised,
+					// while preserving filled outlines on targeted unit hexes.
 					o.choices.forEach((otherChoice) => {
 						otherChoice.forEach((item) => {
-							item.cleanDisplayVisualState('adj creature player0 player1 player2 player3');
+							if (
+								o.targeting !== false &&
+								item.creature instanceof Creature &&
+								item.creature.id !== game.activeCreature?.id
+							) {
+								item.cleanDisplayVisualState('adj selected');
+								item.displayVisualState('creature player' + item.creature.team);
+							} else {
+								item.cleanDisplayVisualState(
+									'adj creature selected player0 player1 player2 player3',
+								);
+							}
 						});
 					});
 					(o.hexesDeadZone || []).forEach((hex) => {
@@ -841,10 +911,20 @@ export class HexGrid {
 				game.activeCreature?.queryMove();
 			},
 			fnOnHoverOutside: (() => {
-				// Restore all choices to base/light state when pointer leaves the valid area.
+				// Restore all choices to base/light state when pointer leaves the valid area,
+				// preserving filled outlines on targeted unit hexes.
 				o.choices.forEach((choice) => {
 					choice.forEach((item) => {
-						item.cleanDisplayVisualState('adj creature player0 player1 player2 player3');
+						if (
+							o.targeting !== false &&
+							item.creature instanceof Creature &&
+							item.creature.id !== game.activeCreature?.id
+						) {
+							item.cleanDisplayVisualState('adj selected');
+							item.displayVisualState('creature player' + item.creature.team);
+						} else {
+							item.cleanDisplayVisualState('adj creature selected player0 player1 player2 player3');
+						}
 					});
 				});
 				(o.hexesDeadZone || []).forEach((hex) => {
@@ -870,6 +950,14 @@ export class HexGrid {
 		o = { ...defaultOpt, ...o };
 
 		let hexes = [];
+		const validChoiceIndices: number[] = [];
+		const directChoiceHexes = new Set<Hex>();
+		const choiceByExtendedHex = new Map<
+			Hex,
+			{ choiceIndex: number; anchorHex: Hex; distance: number }
+		>();
+		const targetUnitOverflowHexes = new Set<Hex>();
+
 		for (let i = 0, len = o.choices.length; i < len; i++) {
 			let validChoice = true;
 
@@ -889,7 +977,9 @@ export class HexGrid {
 			}
 
 			if (validChoice) {
+				validChoiceIndices.push(i);
 				hexes = hexes.concat(o.choices[i]);
+				o.choices[i].forEach((hex) => directChoiceHexes.add(hex));
 				if (!(o as any).preserveDashedHexesInChoices) {
 					o.choices[i].forEach((hex) => {
 						arrayUtils.removePos(o.hexesDashed, hex);
@@ -904,26 +994,80 @@ export class HexGrid {
 			}
 		}
 
-		o.hexesDashed = o.dashedHexesUnderCreature
-			? o.hexesDashed
-			: o.hexesDashed.filter((hexDash) => !hexDash.creature);
+		// Extend clickable area across the remaining base hexes of any multi-hex
+		// target unit partially covered by a valid choice, so clicking anywhere on
+		// the unit selects its corresponding path while keeping visual distinction
+		// between affected hexes (cursor + outline) and unaffected hexes (outline).
+		const creaSource = game.creatures?.[o.id];
+		for (const i of validChoiceIndices) {
+			for (let j = 0; j < o.choices[i].length; j++) {
+				const anchorHex = o.choices[i][j];
+				const targetCreature = anchorHex.creature;
+				if (
+					!(targetCreature instanceof Creature) ||
+					targetCreature.id === o.id ||
+					targetCreature.id === game.activeCreature?.id
+				) {
+					continue;
+				}
+				if (creaSource && o.team !== undefined && !isTeam(creaSource, targetCreature, o.team)) {
+					continue;
+				}
+				// For direction queries with stopOnCreature, only include hexes that are
+				// actually in the direction line path, not all hexes of the creature.
+				// This prevents showing ellipses under the entire unit when hitting it diagonally.
+				const unitHexes: Hex[] =
+					o.isDirectionsQuery && o.stopOnCreature
+						? o.choices[i].filter((h) => h.creature === targetCreature)
+						: targetCreature.hexagons || [];
+				for (const unitHex of unitHexes) {
+					if (directChoiceHexes.has(unitHex)) {
+						continue;
+					}
+					const dist = Math.abs(unitHex.x - anchorHex.x) + Math.abs(unitHex.y - anchorHex.y);
+					const existing = choiceByExtendedHex.get(unitHex);
+					if (!existing) {
+						choiceByExtendedHex.set(unitHex, { choiceIndex: i, anchorHex, distance: dist });
+						targetUnitOverflowHexes.add(unitHex);
+						hexes.push(unitHex);
+					} else if (dist < existing.distance) {
+						choiceByExtendedHex.set(unitHex, { choiceIndex: i, anchorHex, distance: dist });
+					}
+				}
+			}
+		}
+
+		// For direction queries with stopOnCreature, never show dashed on creature hexes
+		// (ellipses under the full unit). Only the hit hex should show targeting visuals.
+		o.hexesDashed = o.hexesDashed.filter((hexDash) => !hexDash.creature);
 
 		this.queryHexes({
 			fnOnConfirm: (hex, args) => {
 				// Determine which set of hexes (choice) the hex is part of
-				for (let i = 0, len = args.opt.choices.length; i < len; i++) {
+				for (const i of validChoiceIndices) {
 					for (let j = 0, lenj = args.opt.choices[i].length; j < lenj; j++) {
 						if (hex.pos == args.opt.choices[i][j].pos) {
 							args.opt.args.direction = hex.direction;
+							args.opt.args.hex = hex;
+							args.opt.args.choiceIndex = i;
 							args.opt.fnOnConfirm(args.opt.choices[i], args.opt.args, { queryOptions: o });
 							return;
 						}
 					}
 				}
+				const extended = choiceByExtendedHex.get(hex);
+				if (extended) {
+					args.opt.args.direction = extended.anchorHex.direction;
+					args.opt.args.hex = extended.anchorHex;
+					args.opt.args.choiceIndex = extended.choiceIndex;
+					args.opt.fnOnConfirm(args.opt.choices[extended.choiceIndex], args.opt.args, {
+						queryOptions: o,
+					});
+				}
 			},
 			fnOnSelect: (hex, args) => {
 				// Determine which set of hexes (choice) the hex is part of
-				for (let i = 0, len = args.opt.choices.length; i < len; i++) {
+				for (const i of validChoiceIndices) {
 					for (let j = 0, lenj = args.opt.choices[i].length; j < lenj; j++) {
 						if (hex.pos == args.opt.choices[i][j].pos) {
 							args.opt.args.direction = hex.direction;
@@ -933,6 +1077,15 @@ export class HexGrid {
 							return;
 						}
 					}
+				}
+				const extended = choiceByExtendedHex.get(hex);
+				if (extended) {
+					args.opt.args.direction = extended.anchorHex.direction;
+					args.opt.args.hex = extended.anchorHex;
+					args.opt.args.choiceIndex = extended.choiceIndex;
+					args.opt.fnOnSelect(args.opt.choices[extended.choiceIndex], args.opt.args, {
+						queryOptions: o,
+					});
 				}
 			},
 			fnOnCancel: o.fnOnCancel,
@@ -944,6 +1097,7 @@ export class HexGrid {
 			hexesDashed: o.hexesDashed,
 			shrunkenHexes: o.shrunkenHexes,
 			hexesDeadZone: o.hexesDeadZone,
+			targetUnitOverflowHexes,
 			flipped: o.flipped,
 			hideNonTarget: o.hideNonTarget,
 			id: o.id,
@@ -971,8 +1125,9 @@ export class HexGrid {
 				game.activeCreature?.queryMove();
 			},
 			fnOnSelect: (creature) => {
-				creature.tracePosition({
-					overlayClass: 'creature selected player' + creature.team,
+				creature.hexagons.forEach((unitHex) => {
+					unitHex.displayVisualState('creature selected player' + creature.team);
+					unitHex.grid.displayHexesGroup.bringToTop(unitHex.display);
 				});
 			},
 			fnOnCancel: () => {
@@ -1043,11 +1198,20 @@ export class HexGrid {
 			o.hexesDashed = emptyHexes;
 		}
 
-		let extended = [];
+		const directlyTargetedHexes = new Set<Hex>(o.hexes);
+		const targetUnitOverflowHexes = new Set<Hex>();
+		const extended = [];
 		/* Add creature hexes that extend out of the range of the source hexes, so the
-		entire creature can be highlighted. */
+		entire creature can be highlighted and clicked. */
 		o.hexes.forEach((hex) => {
-			extended = extended.concat(hex.creature.hexagons);
+			hex.creature.hexagons.forEach((unitHex) => {
+				if (!extended.includes(unitHex)) {
+					extended.push(unitHex);
+				}
+				if (!directlyTargetedHexes.has(unitHex)) {
+					targetUnitOverflowHexes.add(unitHex);
+				}
+			});
 		});
 
 		o.hexes = extended;
@@ -1089,8 +1253,10 @@ export class HexGrid {
 			hexes: o.hexes,
 			hexesDashed: o.hexesDashed,
 			hexesDeadZone: o.hexesDeadZone,
+			targetUnitOverflowHexes,
 			flipped: o.flipped,
 			hideNonTarget: true,
+			fillHexOnHover: false,
 			id: o.id,
 		});
 	}
@@ -1243,7 +1409,15 @@ export class HexGrid {
 			},
 			fnOnSelect: (hex: Hex) => {
 				game.activeCreature.faceHex(hex);
-				hex.overlayVisualState('creature selected player' + game.activeCreature.team);
+				if (
+					!(
+						o.targeting &&
+						hex.creature instanceof Creature &&
+						hex.creature.id !== game.activeCreature?.id
+					)
+				) {
+					hex.overlayVisualState('creature selected player' + game.activeCreature.team);
+				}
 			},
 			fnOnCancel: () => {
 				game.activeCreature?.queryMove();
@@ -1258,6 +1432,7 @@ export class HexGrid {
 			hexesDashed: [],
 			shrunkenHexes: [],
 			hexesDeadZone: [],
+			targetUnitOverflowHexes: new Set<Hex>(),
 			size: 0,
 			id: 0,
 			flipped: false,
@@ -1318,6 +1493,11 @@ export class HexGrid {
 		}
 
 		this.updateDisplay();
+		// Nuclear: ensure hexesDashed NEVER contains creature hexes for direction queries.
+		// This prevents ellipses under multi-hex units.
+		if (o.isDirectionsQuery && o.stopOnCreature) {
+			o.hexesDashed = o.hexesDashed.filter((h) => !(h.creature instanceof Creature));
+		}
 		// Block all hexes
 		this.forEachHex((hex) => {
 			hex.unsetReachable();
@@ -1328,7 +1508,10 @@ export class HexGrid {
 				hex.unsetNotTarget();
 			}
 
-			if (o.hexesDashed.indexOf(hex) !== -1) {
+			// Don't apply 'dashed' to creature hexes here — they get their visual
+			// state from applyTargetingHexVisual / onCreatureHover to avoid showing
+			// ellipses under multi-hex units not on the targeting path.
+			if (o.hexesDashed.indexOf(hex) !== -1 && !(hex.creature instanceof Creature)) {
 				hex.displayVisualState('dashed');
 			} else {
 				hex.cleanDisplayVisualState('dashed');
@@ -1403,21 +1586,7 @@ export class HexGrid {
 				hex.unsetNotTarget();
 			}
 			if (o.targeting) {
-				if (hex.creature instanceof Creature) {
-					if (hex.creature.id != this.game.activeCreature?.id) {
-						hex.overlayVisualState('reachable h_player' + hex.creature.team);
-						// Add dashed hexagons under targets for ranged abilities with team color
-						hex.displayVisualState('dashed player' + hex.creature.team);
-						// Ensure dashed hexagons are on top for better visibility
-						hex.grid.displayHexesGroup.bringToTop(hex.display);
-					}
-				} else {
-					if (o.fillOnlyHoveredCreature && !emptyHexBeforeCreature(hex)) {
-						hex.displayVisualState('dashed');
-					} else if (this.game.activeCreature) {
-						hex.overlayVisualState('reachable h_player' + this.game.activeCreature.team);
-					}
-				}
+				this.applyTargetingHexVisual(hex, o, emptyHexBeforeCreature);
 			}
 		});
 
@@ -1436,11 +1605,20 @@ export class HexGrid {
 					creature.displayHealthStats();
 				}
 			}
-			creature.hexagons.forEach((h) => {
+			// For direction queries with stopOnCreature (e.g. Boom Box diagonals),
+			// only apply hover visuals to the specific hex that was hovered,
+			// not all hexes of the multi-hex creature.
+			const isDirectionQuery = o.isDirectionsQuery && o.stopOnCreature;
+			const hexesToHover = isDirectionQuery ? [hex] : creature.hexagons;
+			hexesToHover.forEach((h) => {
 				// Flashing outline
 				h.overlayVisualState('hover h_player' + creature.team);
-				// Keep the dashed hexagons visible under targets with team color
-				if (h.displayClasses.indexOf('dashed') === -1) {
+				// Keep the dashed hexagons visible under targets with team color,
+				// without overriding filled outlines on targeted unit hexes.
+				if (
+					h.displayClasses.indexOf('dashed') === -1 &&
+					h.displayClasses.indexOf('creature') === -1
+				) {
 					h.displayVisualState('dashed player' + creature.team);
 				}
 				// Make sure the display hexagon is brought to the top for better visibility
@@ -1600,7 +1778,7 @@ export class HexGrid {
 				}
 			}
 			if (window.innerWidth > 600 || window.innerHeight > 700) {
-				game.UI.chat.hideExpanded();
+				game.UI.hoverPanel.hide();
 			}
 			$j('canvas').css('cursor', this.getCursorForMultiplayer('default'));
 		};
@@ -1633,7 +1811,7 @@ export class HexGrid {
 
 			if (hex.creature instanceof Creature) {
 				if (!game.botController?.isBotTurn()) {
-					game.UI.chat.showExpanded(hex.creature);
+					game.UI.hoverPanel.showCreature(hex.creature);
 				}
 				// Keep reference
 				onCreatureHover(hex.creature, game.UI.xrayQueue.bind(game.UI), hex);
@@ -1647,10 +1825,10 @@ export class HexGrid {
 					// Show "Skip Turn" icon
 					hex.creature.hint('Skip turn', 'no_action');
 				}
-				game.UI.chat.isOverCreature = true;
+				game.UI.hoverPanel.isOverCreature = true;
 			} else if (!game.botController?.isBotTurn()) {
 				// Drops, traps and clouds get a hover panel of their own (#2206)
-				game.UI.chat.showHexDetails?.(hex);
+				game.UI.hoverPanel.showHex(hex);
 			}
 
 			if (hex.reachable) {
@@ -1674,7 +1852,14 @@ export class HexGrid {
 					}
 				}
 
-				if (o.fillHexOnHover) {
+				if (
+					o.fillHexOnHover &&
+					!(
+						o.targeting &&
+						hex.creature instanceof Creature &&
+						hex.creature.id !== this.game.activeCreature?.id
+					)
+				) {
 					this.cleanHex(hex);
 					hex.displayVisualState('creature player' + this.game.activeCreature.team);
 				}
@@ -1959,7 +2144,7 @@ export class HexGrid {
 			// hover preview or path cleanup cannot restart the glow state.
 			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden');
 			hex.cleanOverlayVisualState(
-				'reachable weakDmg moveto selected hover ownCreatureHexShade h_player0 h_player1 h_player2 h_player3 p0 p1 p2 p3',
+				'reachable targetCursor targetOverflow weakDmg moveto selected hover ownCreatureHexShade h_player0 h_player1 h_player2 h_player3 p0 p1 p2 p3',
 			);
 			if (preserveDeadzone) {
 				hex.displayVisualState('deadzone');
@@ -1985,13 +2170,49 @@ export class HexGrid {
 		}
 	}
 
+	private applyTargetingHexVisual(
+		hex: Hex,
+		queryOpt: any,
+		emptyHexBeforeCreature?: (h: Hex) => boolean | undefined,
+	) {
+		if (hex.creature instanceof Creature) {
+			if (hex.creature.id != this.game.activeCreature?.id) {
+				// Clean 'dashed' that may have been applied from hexesDashed
+				hex.cleanDisplayVisualState('dashed');
+				if (queryOpt?.targetUnitOverflowHexes?.has(hex)) {
+					// Unaffected base hex of a partially targeted multi-hex unit:
+					// show player color-coded filled outline without the cursor overlay.
+					hex.overlayVisualState('targetOverflow h_player' + hex.creature.team);
+					hex.displayVisualState('creature player' + hex.creature.team);
+					hex.grid.displayHexesGroup.bringToTop(hex.display);
+				} else {
+					// Affected target unit hex: filled outline with an overlapped
+					// non-spinning cursor hexagon on top.
+					hex.overlayVisualState('reachable targetCursor h_player' + hex.creature.team);
+					hex.displayVisualState('creature player' + hex.creature.team);
+					hex.grid.displayHexesGroup.bringToTop(hex.display);
+				}
+			}
+		} else {
+			if (
+				queryOpt?.fillOnlyHoveredCreature &&
+				emptyHexBeforeCreature &&
+				!emptyHexBeforeCreature(hex)
+			) {
+				hex.displayVisualState('dashed');
+			} else if (this.game.activeCreature) {
+				hex.overlayVisualState('reachable h_player' + this.game.activeCreature.team);
+			}
+		}
+	}
+
 	restoreReachableHexVisual(hex: Hex) {
 		if (!hex.reachable || !this.game.activeCreature) {
 			return;
 		}
 
 		if (this.lastQueryOpt?.targeting) {
-			hex.overlayVisualState('reachable h_player' + this.game.activeCreature.team);
+			this.applyTargetingHexVisual(hex, this.lastQueryOpt);
 		}
 	}
 
@@ -2092,7 +2313,7 @@ export class HexGrid {
 					'adj hover dashed shrunken moveRange deadzone hidden player0 player1 player2 player3',
 				);
 				hex.cleanOverlayVisualState(
-					'hover selected reachable weakDmg moveto ownCreatureHexShade h_player0 h_player1 h_player2 h_player3',
+					'hover selected reachable targetCursor targetOverflow weakDmg moveto ownCreatureHexShade h_player0 h_player1 h_player2 h_player3',
 				);
 				const stalePlayerClasses = [0, 1, 2, 3]
 					.filter((team) => team !== activeCreature.team)

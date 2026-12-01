@@ -260,7 +260,7 @@ describe('Gumble abilities', () => {
 			hexagons: [{ x: 5, y: 3 }],
 		});
 
-		const abilityDef = game.abilities[14][1];
+		const abilityDef = game.abilities['ne8wv53'][1];
 		const mallet = {
 			...abilityDef,
 			creature: gumble,
@@ -319,7 +319,7 @@ describe('Gumble abilities', () => {
 		enemyA.takeDamage = jest.fn(() => ({ kill: true }));
 		enemyB.takeDamage = jest.fn(() => ({ kill: true }));
 
-		const abilityDef = game.abilities[14][1];
+		const abilityDef = game.abilities['ne8wv53'][1];
 		const mallet = {
 			...abilityDef,
 			creature: gumble,
@@ -357,7 +357,7 @@ describe('Gumble abilities', () => {
 			hexagons: [{ x: 4, y: 3 }],
 		});
 
-		const abilityDef = game.abilities[14][2];
+		const abilityDef = game.abilities['ne8wv53'][2];
 		const ribbon = {
 			...abilityDef,
 			title: 'Pretty Ribbon',
@@ -394,7 +394,7 @@ describe('Gumble abilities', () => {
 			hexagons: [{ x: 5, y: 3 }],
 		});
 
-		const abilityDef = game.abilities[14][2];
+		const abilityDef = game.abilities['ne8wv53'][2];
 		const ribbon = {
 			...abilityDef,
 			title: 'Pretty Ribbon',
@@ -436,7 +436,7 @@ describe('Gumble abilities', () => {
 		darkPriest.isDarkPriest = jest.fn(() => true);
 		darkPriest.hasCreaturePlayerGotPlasma = jest.fn(() => true);
 
-		const abilityDef = game.abilities[14][2];
+		const abilityDef = game.abilities['ne8wv53'][2];
 		const ribbon = {
 			...abilityDef,
 			title: 'Pretty Ribbon',
@@ -476,7 +476,7 @@ describe('Gumble abilities', () => {
 			{ x: 5, y: 3, creature: undefined, isWalkable: jest.fn(() => false) },
 		]);
 
-		const abilityDef = game.abilities[14][3];
+		const abilityDef = game.abilities['ne8wv53'][3];
 		const boomBox = {
 			...abilityDef,
 			creature: gumble,
@@ -517,7 +517,7 @@ describe('Gumble abilities', () => {
 			{ x: 5, y: 3, creature: undefined, isWalkable: jest.fn(() => false) },
 		]);
 
-		const abilityDef = game.abilities[14][3];
+		const abilityDef = game.abilities['ne8wv53'][3];
 		const boomBox = {
 			...abilityDef,
 			creature: gumble,
@@ -559,7 +559,7 @@ describe('Gumble abilities', () => {
 			hexagons: [{ x: 4, y: 4 }],
 		});
 
-		const abilityDef = game.abilities[14][0];
+		const abilityDef = game.abilities['ne8wv53'][0];
 		const gooey = {
 			...abilityDef,
 			creature: gumble,
@@ -600,7 +600,7 @@ describe('Gumble abilities', () => {
 			hexagons: [{ x: 4, y: 4 }],
 		});
 
-		const abilityDef = game.abilities[14][0];
+		const abilityDef = game.abilities['ne8wv53'][0];
 		const gooey = {
 			...abilityDef,
 			creature: gumble,

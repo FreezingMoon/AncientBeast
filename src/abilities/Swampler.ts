@@ -153,7 +153,7 @@ export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(SWAMPLER_LEAVE_HABITAT_EFFECT, (effect, data) =>
 		bindLeaveHabitatEffect(G, effect, data),
 	);
-	G.abilities[13] = [
+	G.abilities['8fzygrp'] = [
 		// First Ability: Natural Habitat
 		{
 			trigger: 'onEndPhase',

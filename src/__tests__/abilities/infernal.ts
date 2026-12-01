@@ -296,7 +296,7 @@ describe('Infernal Molten Hurl movement safety', () => {
 		globalThis.G = game as never;
 		loadInfernalAbilities(game as never);
 
-		const abilityDef = (game.abilities[4] as Array<Record<string, unknown>>)[3];
+		const abilityDef = (game.abilities['h9dl65o'] as Array<Record<string, unknown>>)[3];
 		const moltenHurl = {
 			...(abilityDef as object),
 			creature: crea,
@@ -431,7 +431,7 @@ describe('Infernal Molten Hurl movement safety', () => {
 		globalThis.G = game as never;
 		loadInfernalAbilities(game as never);
 
-		const abilityDef = (game.abilities[4] as Array<Record<string, unknown>>)[3];
+		const abilityDef = (game.abilities['h9dl65o'] as Array<Record<string, unknown>>)[3];
 		const moltenHurl = {
 			...(abilityDef as object),
 			creature: crea,
@@ -576,7 +576,7 @@ describe('Infernal Molten Hurl movement safety', () => {
 		globalThis.G = game as never;
 		loadInfernalAbilities(game as never);
 
-		const abilityDef = (game.abilities[4] as Array<Record<string, unknown>>)[3];
+		const abilityDef = (game.abilities['h9dl65o'] as Array<Record<string, unknown>>)[3];
 		const moltenHurl = {
 			...(abilityDef as object),
 			creature: crea,
@@ -687,7 +687,7 @@ describe('Infernal trap damage safety', () => {
 		globalThis.G = game as never;
 		loadInfernalAbilities(game as never);
 
-		const abilityDef = (game.abilities[4] as Array<Record<string, unknown>>)[0];
+		const abilityDef = (game.abilities['h9dl65o'] as Array<Record<string, unknown>>)[0];
 		const infernalAbility = {
 			...(abilityDef as object),
 			creature: {

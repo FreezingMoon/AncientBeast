@@ -171,7 +171,7 @@ describe('Chimera Disturbing Sound', () => {
 		(globalThis as any).G = game as any;
 		createChimeraAbilities(game as any);
 
-		const ability = (game.abilities as any[])[45][2];
+		const ability = game.abilities['g76z9hi'][2];
 		const target = {
 			x: 8,
 			y: 3,
@@ -220,7 +220,7 @@ describe('Chimera Disturbing Sound', () => {
 		(globalThis as any).G = game as any;
 		createChimeraAbilities(game as any);
 
-		const ability = (game.abilities as any[])[45][2];
+		const ability = game.abilities['g76z9hi'][2];
 		const target = { x: 8, y: 3, flipped: false, takeDamage: jest.fn(() => ({ kill: false })) };
 		const context = {
 			creature: { id: 45, creatureSprite },
@@ -245,7 +245,7 @@ describe('Chimera Disturbing Sound', () => {
 		(globalThis as any).G = game as any;
 		createChimeraAbilities(game as any);
 
-		const ability = (game.abilities as any[])[45][2];
+		const ability = game.abilities['g76z9hi'][2];
 		const target = { x: 2, y: 3, flipped: false, takeDamage: jest.fn(() => ({ kill: false })) };
 		const context = {
 			creature: { id: 45, creatureSprite },
@@ -271,7 +271,7 @@ describe('Chimera Disturbing Sound', () => {
 		(globalThis as any).G = game as any;
 		createChimeraAbilities(game as any);
 
-		const ability = (game.abilities as any[])[45][2];
+		const ability = game.abilities['g76z9hi'][2];
 		const first = {
 			x: 8,
 			y: 3,

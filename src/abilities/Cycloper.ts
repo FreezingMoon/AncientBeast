@@ -12,11 +12,11 @@ import { getFrameSize } from '../display/texture';
 import { GHOST_PREVIEW_ALPHA, HEX_WIDTH_PX } from '../utility/const';
 import Game from '../game';
 import type { Ability } from '../ability';
-import type { UnitData } from '../data/types';
+import type { UnitData } from '../data';
 import type { SpriteHandle } from '../engine/types';
 
-const CYCLOPER_UNIT_ID = 15;
-const ACRYLIC_WALL_UNIT_ID = 999;
+const CYCLOPER_UNIT_ID = '79ar4oo';
+const ACRYLIC_WALL_UNIT_ID = 'acrylic-wall';
 const ACRYLIC_WALL_TYPE = 'O0';
 const ALL_DIRECTIONS: [1, 1, 1, 1, 1, 1] = [1, 1, 1, 1, 1, 1];
 const APERTURE_NO_ENERGY_MESSAGE = 'Not enough energy for targets in range.';

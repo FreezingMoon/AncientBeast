@@ -326,7 +326,7 @@ describe('Cycloper abilities', () => {
 		game.creatures = [];
 
 		const riotShield = {
-			...game.abilities[15][2],
+			...game.abilities['79ar4oo'][2],
 			creature: cycloper,
 			isUpgraded: () => true,
 			end: jest.fn(),
@@ -390,7 +390,7 @@ describe('Cycloper abilities', () => {
 
 		cycloper.queryMove = jest.fn();
 
-		const abilityDef = game.abilities[15][1];
+		const abilityDef = game.abilities['79ar4oo'][1];
 		const opticBurst = {
 			...abilityDef,
 			creature: cycloper,
@@ -449,7 +449,7 @@ describe('Cycloper abilities', () => {
 			{ x: 5, y: 3, creature: enemy },
 		]);
 
-		const abilityDef = game.abilities[15][1];
+		const abilityDef = game.abilities['79ar4oo'][1];
 		const opticBurst = {
 			...abilityDef,
 			creature: cycloper,
@@ -497,7 +497,7 @@ describe('Cycloper abilities', () => {
 			{ x: 4, y: 3, creature: wall },
 		]);
 
-		const abilityDef = game.abilities[15][1];
+		const abilityDef = game.abilities['79ar4oo'][1];
 		const opticBurst = {
 			...abilityDef,
 			creature: cycloper,
@@ -541,7 +541,7 @@ describe('Cycloper abilities', () => {
 			{ x: 4, y: 3, creature: ally },
 		]);
 
-		const abilityDef = game.abilities[15][1];
+		const abilityDef = game.abilities['79ar4oo'][1];
 		const opticBurst = {
 			...abilityDef,
 			creature: cycloper,
@@ -596,7 +596,7 @@ describe('Cycloper abilities', () => {
 			{ x: 5, y: 3, creature: enemy },
 		]);
 
-		const abilityDef = game.abilities[15][1];
+		const abilityDef = game.abilities['79ar4oo'][1];
 		const opticBurst = {
 			...abilityDef,
 			creature: cycloper,
@@ -657,7 +657,7 @@ describe('Cycloper abilities', () => {
 			hexesDashed: [],
 		});
 
-		const abilityDef = game.abilities[15][1];
+		const abilityDef = game.abilities['79ar4oo'][1];
 		const opticBurst = {
 			...abilityDef,
 			creature: cycloper,
@@ -706,7 +706,7 @@ describe('Cycloper abilities', () => {
 			{ x: 5, y: 3, creature: priceyEnemy },
 		]);
 
-		const abilityDef = game.abilities[15][3];
+		const abilityDef = game.abilities['79ar4oo'][3];
 		const powerAperture = {
 			...abilityDef,
 			creature: cycloper,
@@ -777,7 +777,7 @@ describe('Cycloper abilities', () => {
 		game.activeCreature = cycloper;
 
 		const powerAperture = {
-			...game.abilities[15][3],
+			...game.abilities['79ar4oo'][3],
 			creature: cycloper,
 			isUpgraded: () => false,
 			testRequirements: () => true,
@@ -831,7 +831,7 @@ describe('Cycloper abilities', () => {
 			{ x: 5, y: 3, creature: target },
 		]);
 
-		const abilityDef = game.abilities[15][3];
+		const abilityDef = game.abilities['79ar4oo'][3];
 		const powerAperture = {
 			...abilityDef,
 			creature: cycloper,
@@ -888,7 +888,7 @@ describe('Cycloper abilities', () => {
 			{ x: 5, y: 3, creature: damagedEnemy },
 		]);
 
-		const abilityDef = game.abilities[15][3];
+		const abilityDef = game.abilities['79ar4oo'][3];
 
 		const defaultPowerAperture = {
 			...abilityDef,
@@ -946,7 +946,7 @@ describe('Cycloper abilities', () => {
 		target.sprite.visible = false;
 		target.sprite.renderable = false;
 
-		const abilityDef = game.abilities[15][3];
+		const abilityDef = game.abilities['79ar4oo'][3];
 		const powerAperture = {
 			...abilityDef,
 			creature: cycloper,
@@ -999,7 +999,7 @@ describe('Cycloper abilities', () => {
 		target.sprite.visible = false;
 		target.sprite.renderable = false;
 
-		const abilityDef = game.abilities[15][3];
+		const abilityDef = game.abilities['79ar4oo'][3];
 		const powerAperture = {
 			...abilityDef,
 			creature: cycloper,
@@ -1085,7 +1085,7 @@ describe('Cycloper abilities', () => {
 			],
 		];
 
-		const abilityDef = game.abilities[15][3];
+		const abilityDef = game.abilities['79ar4oo'][3];
 		const powerAperture = {
 			...abilityDef,
 			creature: cycloper,
@@ -1173,7 +1173,7 @@ describe('Cycloper abilities', () => {
 		}
 
 		const powerAperture = {
-			...game.abilities[15][3],
+			...game.abilities['79ar4oo'][3],
 			creature: cycloper,
 			isUpgraded: () => false,
 			testRequirements: () => true,
@@ -1334,7 +1334,7 @@ describe('Cycloper abilities', () => {
 		];
 
 		const powerAperture = {
-			...game.abilities[15][3],
+			...game.abilities['79ar4oo'][3],
 			creature: cycloper,
 			_energySelfUpgraded: 20,
 			costs: { energy: 1 },

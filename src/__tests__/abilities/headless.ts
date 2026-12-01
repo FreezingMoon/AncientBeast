@@ -97,7 +97,7 @@ import loadHeadlessAbilities from '../../abilities/Headless';
 import { Ability } from '../../ability';
 import { Creature } from '../../creature';
 import { Damage } from '../../damage';
-import { unitData } from '../../data/units';
+import { unitData } from '../../units';
 import $j from 'jquery';
 import { animateBoomerang } from '../../phaser/boomerang';
 
@@ -189,7 +189,7 @@ describe('Headless abilities', () => {
 		const enemy = new (Creature as any)({ id: 200, team: 1, stats: { health: 80, endurance: 10 } });
 
 		const infest = {
-			...game.abilities[39][0],
+			...game.abilities['7f25qxk'][0],
 			creature: headless,
 			game: game,
 			title: 'Larva Infest',
@@ -219,7 +219,7 @@ describe('Headless abilities', () => {
 		const enemy = new (Creature as any)({ id: 201, team: 1, stats: { health: 80, endurance: 3 } });
 
 		const infest = {
-			...game.abilities[39][0],
+			...game.abilities['7f25qxk'][0],
 			creature: headless,
 			game: game,
 			title: 'Larva Infest',
@@ -247,7 +247,7 @@ describe('Headless abilities', () => {
 		const enemy = new (Creature as any)({ id: 202, team: 1, stats: { health: 80, endurance: 1 } });
 
 		const infest = {
-			...game.abilities[39][0],
+			...game.abilities['7f25qxk'][0],
 			creature: headless,
 			game: game,
 			title: 'Larva Infest',
@@ -279,7 +279,7 @@ describe('Headless abilities', () => {
 		});
 
 		const infest = {
-			...game.abilities[39][0],
+			...game.abilities['7f25qxk'][0],
 			creature: headless,
 			game: game,
 			title: 'Larva Infest',
@@ -307,7 +307,7 @@ describe('Headless abilities', () => {
 		});
 
 		const dagger = {
-			...game.abilities[39][1],
+			...game.abilities['7f25qxk'][1],
 			creature: headless,
 			isUpgraded: () => false,
 			end: jest.fn(),
@@ -331,7 +331,7 @@ describe('Headless abilities', () => {
 		});
 
 		const dagger = {
-			...game.abilities[39][1],
+			...game.abilities['7f25qxk'][1],
 			creature: headless,
 			isUpgraded: () => false,
 			end: jest.fn(),
@@ -355,7 +355,7 @@ describe('Headless abilities', () => {
 		});
 
 		const dagger = {
-			...game.abilities[39][1],
+			...game.abilities['7f25qxk'][1],
 			creature: headless,
 			isUpgraded: () => true,
 			end: jest.fn(),
@@ -380,7 +380,7 @@ describe('Headless abilities', () => {
 		});
 
 		const dagger = {
-			...game.abilities[39][1],
+			...game.abilities['7f25qxk'][1],
 			creature: headless,
 			isUpgraded: () => true,
 			end: jest.fn(),
@@ -408,7 +408,7 @@ describe('Headless abilities', () => {
 		});
 
 		const whip = {
-			...game.abilities[39][2],
+			...game.abilities['7f25qxk'][2],
 			creature: headless,
 			isUpgraded: () => false,
 			end: jest.fn(),
@@ -437,7 +437,7 @@ describe('Headless abilities', () => {
 		});
 
 		const whip = {
-			...game.abilities[39][2],
+			...game.abilities['7f25qxk'][2],
 			creature: headless,
 			isUpgraded: () => false,
 			end: jest.fn(),
@@ -467,7 +467,7 @@ describe('Headless abilities', () => {
 		});
 
 		const whip = {
-			...game.abilities[39][2],
+			...game.abilities['7f25qxk'][2],
 			creature: headless,
 			isUpgraded: () => false,
 			end: jest.fn(),
@@ -499,7 +499,7 @@ describe('Headless abilities', () => {
 		priest.hasCreaturePlayerGotPlasma = jest.fn(() => true);
 
 		const whip = {
-			...game.abilities[39][2],
+			...game.abilities['7f25qxk'][2],
 			creature: headless,
 			isUpgraded: () => false,
 			end: jest.fn(),
@@ -523,7 +523,7 @@ describe('Headless abilities', () => {
 		const enemy = new (Creature as any)({ id: 212, team: 1, stats: { health: 80, endurance: 5 } });
 
 		const boomerang = {
-			...game.abilities[39][3],
+			...game.abilities['7f25qxk'][3],
 			creature: headless,
 			game: game,
 			isUpgraded: () => false,
@@ -555,7 +555,7 @@ describe('Headless abilities', () => {
 				player: { id: 0, flipped, creatures: [] },
 			});
 			return {
-				...game.abilities[39][3],
+				...game.abilities['7f25qxk'][3],
 				creature: headless,
 				game,
 				isUpgraded: () => upgraded,
@@ -613,7 +613,7 @@ describe('Headless abilities', () => {
 			'calculates finite damage for a three-hex target with merged card metadata, upgraded=%s',
 			(upgraded) => {
 				const boomerang = createBoomerang(7, 4, false, upgraded);
-				const metadata = unitData.find((unit) => unit.id === 39).ability_info[3];
+				const metadata = unitData.find((unit) => unit.id === '7f25qxk').ability_info[3];
 				$j.extend(true, boomerang, metadata);
 				expect(boomerang.damages.special).toBe(metadata.damages.special);
 				boomerang.creature.stats = { offense: 0, slash: 0 };
