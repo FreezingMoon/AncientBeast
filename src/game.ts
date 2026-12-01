@@ -15,7 +15,7 @@ import {
 	getDarkPriestCardboardKey,
 	getPlayerColor,
 } from './player';
-import { UI } from './ui/interface';
+import { UI, releaseConfirmWindowUnload } from './ui/interface';
 import {
 	GameSnapshotSerializer,
 	SNAPSHOT_VERSION,
@@ -3040,6 +3040,8 @@ export default class Game {
 	}
 
 	resetGame() {
+		// Back on the menu, no match is in progress anymore (Ctrl+R, leaving the page)
+		releaseConfirmWindowUnload();
 		this.stopEndGameSound();
 		this.UI?.metaPowers?._clearPowers();
 		this.UI.showGameSetup();

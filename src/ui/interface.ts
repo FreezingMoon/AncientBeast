@@ -198,6 +198,14 @@ const confirmUnload = (event: BeforeUnloadEvent) => {
  */
 export const isMatchRunning = () => Boolean(getActiveConfirmUnloadState());
 
+/**
+ * Disarm the "game in progress" guards (the Ctrl+R prompt and the leave page
+ * confirmation) once the match is left; the next match arms them again.
+ */
+export const releaseConfirmWindowUnload = () => {
+	getActiveConfirmUnloadState = () => null;
+};
+
 const closeRefreshPrompt = () => {
 	if (!reloadPromptOverlay) {
 		return;
