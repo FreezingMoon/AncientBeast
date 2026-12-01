@@ -284,8 +284,11 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 	};
 
 	// The fuse is laid over the buttons, so a layout change relights it in place
-	window.addEventListener('resize', () => {
-		if ($j('.demo-fuse').length) {
+	// Only a real resize counts: after a match, script.ts keeps dispatching
+	// synthetic resize events (applyPortraitMode re-triggers itself every
+	// 250ms), which would put the fuse out over and over.
+	window.addEventListener('resize', (event) => {
+		if (event.isTrusted && $j('.demo-fuse').length) {
 			armIdleTimer();
 		}
 	});
