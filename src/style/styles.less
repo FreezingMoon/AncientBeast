@@ -7241,7 +7241,8 @@ body.devvit-mode .scrim {
 
 @media screen and (max-width: 700px),
 	screen and (orientation: landscape) and (max-width: 1000px) and (max-height: 700px) {
-	#ab-dev-reload-prompt .framed-modal__return {
+	#ab-dev-reload-prompt .framed-modal__return,
+	#demo-confirm .framed-modal__return {
 		position: fixed !important;
 		inset: 0 0 auto auto !important;
 		width: 64px !important;
@@ -7253,7 +7254,8 @@ body.devvit-mode .scrim {
 		z-index: 100000 !important;
 	}
 
-	#ab-dev-reload-prompt .close-button {
+	#ab-dev-reload-prompt .close-button,
+	#demo-confirm .close-button {
 		position: fixed !important;
 		inset: 0 0 auto auto !important;
 		width: 64px !important;
@@ -7272,7 +7274,9 @@ body.devvit-mode .scrim {
 	}
 
 	#ab-dev-reload-prompt .close-button::before,
-	#ab-dev-reload-prompt .close-button::after {
+	#ab-dev-reload-prompt .close-button::after,
+	#demo-confirm .close-button::before,
+	#demo-confirm .close-button::after {
 		content: none !important;
 		display: none !important;
 	}

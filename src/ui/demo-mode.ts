@@ -28,9 +28,12 @@ export function getRandomDemoSettings() {
 	};
 }
 
-/** START buttons on screen: the desktop input and the square one on phones. */
+/**
+ * START buttons on screen: the desktop input and the square one on phones (the
+ * button inside the fixed `#start` box, so the fuse is placed inside that box).
+ */
 const visibleStartButtons = () =>
-	$j('#startButton, #start')
+	$j('#startButton, #start > button')
 		.toArray()
 		.filter((el) => {
 			const rect = el.getBoundingClientRect();
@@ -38,41 +41,43 @@ const visibleStartButtons = () =>
 		});
 
 /**
- * Draws the fuse as a glowing outline around a START button that burns down
- * along the border for `fuseMs`. It is an SVG laid over the button, so it looks
- * the same on the desktop input and on the square button on phones.
+ * Draws the fuse as a glowing outline on top of a START button's own border,
+ * burning down along it for `fuseMs`. It is an SVG laid over the button, so it
+ * looks the same on the desktop input and on the square button on phones.
  */
 const drawFuse = (button: HTMLElement, fuseMs: number) => {
 	const holder = button.offsetParent as HTMLElement | null;
 	if (!holder) {
 		return;
 	}
-	const PAD = 5;
+	// Half the stroke, so the line sits on the button's edge, not outside it
+	const INSET = 2;
 	// The menu is scaled as a whole, so place the outline in the button's own
 	// container, in its unscaled coordinates, and it scales along with the button.
 	const holderRect = holder.getBoundingClientRect();
 	const rect = button.getBoundingClientRect();
 	const scale = holderRect.width / holder.offsetWidth || 1;
-	const width = button.offsetWidth + PAD * 2;
-	const height = button.offsetHeight + PAD * 2;
+	const width = button.offsetWidth;
+	const height = button.offsetHeight;
 	const radius = Math.min(
 		parseFloat(getComputedStyle(button).borderTopLeftRadius) || 0,
 		button.offsetHeight / 2,
 	);
 	const $svg = $j(
 		`<svg class="demo-fuse" aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-			<rect x="2" y="2" width="${width - 4}" height="${height - 4}" rx="${
-			radius + PAD - 2
-		}" pathLength="100"></rect>
+			<rect x="${INSET}" y="${INSET}" width="${width - INSET * 2}" height="${
+			height - INSET * 2
+		}" rx="${Math.max(0, radius - INSET)}" pathLength="100"></rect>
 		</svg>`,
 	);
 	$svg.css({
-		left: (rect.left - holderRect.left) / scale - holder.clientLeft - PAD,
-		top: (rect.top - holderRect.top) / scale - holder.clientTop - PAD,
+		left: (rect.left - holderRect.left) / scale - holder.clientLeft,
+		top: (rect.top - holderRect.top) / scale - holder.clientTop,
 	});
 	$svg[0].style.setProperty('--demo-fuse-ms', `${fuseMs}ms`);
 	// Right after the button, not at the end: the PRESS / BUTTON labels around
-	// START are placed with :first-child / :last-child.
+	// START are placed with :first-child / :last-child (and the square button's
+	// "Start" label follows it too).
 	$svg.insertAfter(button);
 };
 
@@ -87,6 +92,36 @@ const leaveDemoMatch = (game: Game) => {
 	game.UI?.closeScoreboard();
 	game.soundsys?.stopAllSFX();
 	game.soundsys?.stopMusic();
+};
+
+/**
+ * Whether the browser lets this page play sound yet. Until the first click or
+ * key on the page it does not, and the first interaction unlocks it at once.
+ */
+let pageInteracted = false;
+const audioAllowed = () =>
+	(navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation
+		?.hasBeenActive ?? pageInteracted;
+
+/**
+ * A demo that started while the browser still blocked sound stays silent until
+ * it ends. Otherwise the click that interrupts it would unlock the audio and the
+ * battle's music and sounds would burst in right at that moment. A demo started
+ * after an interaction plays with the saved audio settings like any match.
+ */
+const keepDemoSilent = (game: Game) => {
+	const soundsys = game.soundsys;
+	if (!soundsys) {
+		return;
+	}
+	if (!soundsys.effectsMuted) {
+		soundsys.setEffectsMuted(true);
+	}
+	// The music track waits for the next interaction to start: drop that retry
+	soundsys.musicPlayer?.cancelGestureRetry();
+	if (soundsys.musicPlayer?.audio && !soundsys.musicPlayer.audio.paused) {
+		soundsys.musicPlayer.audio.pause();
+	}
 };
 
 type DemoModeOptions = {
@@ -113,6 +148,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 	let watchTimer: ReturnType<typeof setInterval> | undefined;
 	let running = false;
 	let cancelRequested = false;
+	let silent = false;
 
 	const isOnMenu = () =>
 		!running &&
@@ -153,6 +189,10 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		watchTimer = undefined;
 		$j('#demo-confirm').remove();
 		$j('body').removeClass('demo-mode');
+		if (silent) {
+			keepDemoSilent(game);
+		}
+		silent = false;
 		game.UI?.chat?.hide();
 		leaveDemoMatch(game);
 		armIdleTimer();
@@ -162,12 +202,16 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		putOutFuse();
 		running = true;
 		cancelRequested = false;
+		silent = !audioAllowed();
 		$j('body').addClass('demo-mode');
 		options.startDemo();
 
 		let endedAt = 0;
 		let tutorialShown = false;
 		watchTimer = setInterval(() => {
+			if (silent && game.gameState !== 'loading') {
+				keepDemoSilent(game);
+			}
 			// "How to play": keep the log open through the first round, where the
 			// game prints its mini tutorial for each player, then let the battle show.
 			if (game.gameState === 'playing' && !cancelRequested) {
@@ -197,7 +241,10 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 	ACTIVITY_EVENTS.forEach((type) =>
 		document.addEventListener(
 			type,
-			() => {
+			(event) => {
+				if (event.type !== 'pointermove') {
+					pageInteracted = true;
+				}
 				if (!running) {
 					armIdleTimer();
 				}
@@ -237,7 +284,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		// Same look as the game's Ctrl+R prompt (framed modal, round buttons, hotkeys)
 		const $box = $j(
 			`<div id="demo-confirm" role="dialog" aria-modal="true" aria-label="Demo in progress">
-				<div class="framed-modal__return">
+				<div class="framed-modal__return" style="top:0;right:0;position:absolute;height:100px;width:100px;z-index:100000;">
 					<button type="button" class="close-button" aria-label="Close demo prompt"></button>
 				</div>
 				<div class="framed-modal framed-modal--fluid">
@@ -251,6 +298,9 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 			</div>`,
 		);
 		$j('body').append($box);
+		if (silent) {
+			keepDemoSilent(game);
+		}
 
 		const answer = (choice: string | undefined) => {
 			$box.remove();

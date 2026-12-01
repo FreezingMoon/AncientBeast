@@ -655,6 +655,20 @@ body {
 		line-height: 1.45;
 	}
 
+	/* Two buttons at the size the Ctrl+R prompt gives each of its three (the
+	   shared rules make the row 568px wide, wider than this box), so they keep
+	   the button art's proportions and stay inside the frame */
+	.dev-reload-actions {
+		width: auto;
+		max-width: 100%;
+	}
+
+	.dev-reload-actions .dev-reload-button {
+		flex: 0 1 183px;
+		height: auto;
+		aspect-ratio: 183 / 68;
+	}
+
 	.dev-reload-button span {
 		text-decoration: underline;
 	}
