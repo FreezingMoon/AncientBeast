@@ -75,8 +75,8 @@ function createHexStandIn() {
 			gameEngine: {
 				add: {
 					text: jest.fn(),
-					sprite: jest.fn(() => {
-						const sprite = createSpriteMock({ key: 'input' });
+					sprite: jest.fn((_x?: number, _y?: number, key?: string) => {
+						const sprite = createSpriteMock({ key: key ?? 'input' });
 						addedSprites.push(sprite);
 						return sprite;
 					}),
@@ -635,5 +635,47 @@ describe('Hover cursor over occupied overlays', () => {
 			expect.objectContaining({ choiceIndex: 1, hex: hexes[1] }),
 			expect.anything(),
 		);
+	});
+});
+
+describe('Player-coded cursor sprites', () => {
+	beforeEach(stopAllCursorSpinning);
+	afterEach(stopAllCursorSpinning);
+
+	test.each([0, 1, 2, 3])(
+		'uses input_p%i for plain hover and targetCursor when activePlayer is %i',
+		(playerId) => {
+			const { hex, style, overlay } = createHexStandIn();
+			(hex.game as { activePlayer?: { id: number } }).activePlayer = { id: playerId };
+
+			style(' hover ');
+			expect(overlay.key).toBe(`input_p${playerId}`);
+			expect(hex.isSpinning).toBe(true);
+
+			style(' reachable targetCursor selected h_player1 hover ');
+			expect(overlay.key).toBe(`input_p${playerId}`);
+			expect(hex.isSpinning).toBe(false);
+		},
+	);
+
+	test('falls back to input when activePlayer is unavailable', () => {
+		const { hex, style, overlay } = createHexStandIn();
+
+		style(' hover ');
+		expect(overlay.key).toBe('input');
+		expect(hex.isSpinning).toBe(true);
+	});
+
+	test('updates shared hoverCursorSprite texture when activePlayer changes', () => {
+		const { hex, style, grid, addedSprites } = createHexStandIn();
+		grid.selectedHex = hex;
+		(hex.game as { activePlayer?: { id: number } }).activePlayer = { id: 1 };
+
+		style(' reachable h_player0 hover ');
+		expect(addedSprites[0].key).toBe('input_p1');
+
+		(hex.game as { activePlayer?: { id: number } }).activePlayer = { id: 3 };
+		style(' reachable h_player0 hover ');
+		expect(addedSprites[0].key).toBe('input_p3');
 	});
 });

@@ -95,6 +95,24 @@ let cursorSpinFrame: number | null = null;
 let hoverCursorSprite: SpriteHandle | null = null;
 let hoverCursorHex: Hex | null = null;
 
+function loadTextureIfChanged(sprite: SpriteHandle, key: string): void {
+	if (sprite.key !== key) {
+		sprite.setTexture(key);
+	}
+}
+
+function isInputCursorKey(key: unknown): boolean {
+	return typeof key === 'string' && (key === 'input' || /^input_p[0-3]$/.test(key));
+}
+
+function getCursorTextureKey(hex: Hex): string {
+	const playerId = hex.game?.activePlayer?.id ?? hex.game?.activeCreature?.player?.id;
+	if (typeof playerId === 'number' && playerId >= 0 && playerId <= 3) {
+		return `input_p${playerId}`;
+	}
+	return 'input';
+}
+
 /** Show or hide the shared hover cursor for `hex`. */
 function updateHoverCursor(hex: Hex, show: boolean): void {
 	if (!show) {
@@ -108,17 +126,20 @@ function updateHoverCursor(hex: Hex, show: boolean): void {
 		}
 		return;
 	}
+	const cursorKey = getCursorTextureKey(hex);
 	if (!hoverCursorSprite || hoverCursorSprite.active === false) {
 		// The board is destroyed and rebuilt between matches, taking the sprite
 		// with it, so a dead handle is re-created rather than reused.
 		hoverCursorSprite = hex.game.gameEngine.add.sprite(
 			0,
 			0,
-			'input',
+			cursorKey,
 			undefined,
 			hex.grid.overlayHexesGroup,
 		);
 		hoverCursorSprite.setOrigin(0.5, 0.5);
+	} else {
+		loadTextureIfChanged(hoverCursorSprite, cursorKey);
 	}
 	hoverCursorHex = hex;
 	hoverCursorSprite.visible = true;
@@ -153,7 +174,7 @@ function spinCursors(): void {
 			hex.display.angle += CURSOR_SPIN_SPEED;
 		}
 		// Area highlighting must not rotate with the separate cursor.
-		if (hex.overlay.key === 'input' && hex.overlay.alpha > 0) {
+		if (isInputCursorKey(hex.overlay.key) && hex.overlay.alpha > 0) {
 			hex.overlay.angle += CURSOR_SPIN_SPEED;
 		}
 		if (hex === hoverCursorHex && hoverCursorSprite && hoverCursorSprite.active !== false) {
@@ -915,11 +936,6 @@ export class Hex {
 	}
 
 	updateStyle() {
-		const loadTextureIfChanged = (sprite: SpriteHandle, key: string) => {
-			if (sprite.key !== key) {
-				sprite.setTexture(key);
-			}
-		};
 		const updateHomeSprite = () => {
 			if (!this.homeSprite) {
 				this.homeSprite = this.game.gameEngine.add.sprite(
@@ -1103,7 +1119,7 @@ export class Hex {
 
 		if (hasCrashingGlobeTarget) {
 			if (isHoveringCrashingGlobeTarget) {
-				loadTextureIfChanged(this.overlay, 'input');
+				loadTextureIfChanged(this.overlay, getCursorTextureKey(this));
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else {
 				loadTextureIfChanged(this.overlay, 'hex');
@@ -1119,7 +1135,7 @@ export class Hex {
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else if (this.overlayClasses.match(/\btargetCursor\b/)) {
 				targetAlpha = true;
-				loadTextureIfChanged(this.overlay, 'input');
+				loadTextureIfChanged(this.overlay, getCursorTextureKey(this));
 				this.overlay.setOrigin(0.5, 0.5);
 				alignIn(this.overlay, this.hitBox, ALIGN_CENTER);
 				this.isSpinning = false;
@@ -1169,7 +1185,7 @@ export class Hex {
 			}
 		} else {
 			this.overlay.visible = true;
-			loadTextureIfChanged(this.overlay, 'input');
+			loadTextureIfChanged(this.overlay, getCursorTextureKey(this));
 			this.overlay.setOrigin(0.5, 0.5);
 			alignIn(this.overlay, this.hitBox, ALIGN_CENTER);
 		}
@@ -1200,7 +1216,7 @@ export class Hex {
 		if (isDeadzone && !hasCrashingGlobeTarget) {
 			loadTextureIfChanged(this.display, 'hex_deadzone');
 			this.pinTopLeft(this.display, this.drawPoint.x, this.drawPoint.y);
-			this.overlay.visible = this.overlay.key === 'input';
+			this.overlay.visible = isInputCursorKey(this.overlay.key);
 		}
 
 		// The targeting cursor is the only hex overlay that turns, so it only
@@ -1212,7 +1228,7 @@ export class Hex {
 		const overlayShowsCursor =
 			!isGlowControlled &&
 			!isStaticTargetCursor &&
-			((this.overlay.key === 'input' && this.overlay.alpha > 0) ||
+			((isInputCursorKey(this.overlay.key) && this.overlay.alpha > 0) ||
 				(hasCrashingGlobeTarget && this.display.alpha > 0));
 
 		const showsHoverCursor =
