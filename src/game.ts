@@ -2030,11 +2030,14 @@ export default class Game {
 					this.log('It uses a plasma field to protect itself');
 					this.log('Its portrait is displayed in the lower left');
 					this.log("Above the portrait are the unit's abilities");
-					this.log('The ones with revealed icons are usable');
+					this.log('The ones with brighter icons are usable');
 					this.log('Use the materialize ability to summon');
 					this.log('Making units drains your plasma points');
 					this.log('Press the hourglass icon to skip the turn');
-					this.log('%CreatureName' + this.activeCreature.id + '%, press here to toggle tutorial!');
+					this.log(
+						'Press the Tutorial button for some guidance',
+						`tutorial-hint ${this.activeCreature.player.color}`,
+					);
 				}
 				// Updates UI to match new creature
 				this.UI.updateActivebox();
@@ -3100,6 +3103,7 @@ export default class Game {
 		releaseConfirmWindowUnload();
 		$j('body').removeClass('time-panic');
 		this.stopEndGameSound();
+		this.UI?.tutorial?.destroy();
 		this.UI?.metaPowers?._clearPowers();
 		this.UI.showGameSetup();
 		this.stopTimer();

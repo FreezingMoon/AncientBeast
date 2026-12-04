@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, jest, test } from '@jest/globals';
 import type { Creature } from '../../creature';
 import type { EventQueue } from '../../event_queue';
-import { Queue } from '../../ui/queue';
+import { Queue, isTutorialEntryTurn } from '../../ui/queue';
 
 jest.mock('../../style/avatar-styles', () => ({
 	getAvatarSet: () => 'default',
@@ -52,6 +52,64 @@ const leapAnimations = (animate: jest.Mock) =>
 		);
 
 describe('Queue', () => {
+	test('identifies only tutorial marker rounds as tutorial entries', () => {
+		expect([1, 2, 3].map(isTutorialEntryTurn)).toEqual([true, true, true]);
+		expect(isTutorialEntryTurn(4)).toBe(false);
+	});
+
+	test('marks the round marker as the tutorial entry point across rounds', () => {
+		const div = document.createElement('div');
+		const queue = new Queue(div);
+		const emptyQueue = { queue: [], nextQueue: [] } as unknown as EventQueue;
+
+		queue.setQueue(emptyQueue, 1);
+		expect(div.querySelector('.roundmarker')?.classList.contains('tutorial-entry')).toBe(true);
+		expect(div.querySelector('.roundmarker')?.getAttribute('aria-label')).toBe('Start tutorial');
+		expect(div.querySelector('.roundmarker .stats')?.textContent).toBe('Tutorial');
+
+		queue.setQueue(emptyQueue, 2);
+		expect(div.querySelector('.roundmarker[turn="2"]')?.classList.contains('tutorial-entry')).toBe(
+			true,
+		);
+		expect(div.querySelector('.roundmarker[turn="2"]')?.getAttribute('aria-label')).toBe(
+			'Start tutorial II',
+		);
+		expect(div.querySelector('.roundmarker[turn="2"] .stats')?.textContent).toBe('Tutorial II');
+
+		queue.setQueue(emptyQueue, 3);
+		expect(div.querySelector('.roundmarker[turn="3"]')?.classList.contains('tutorial-entry')).toBe(
+			true,
+		);
+		expect(div.querySelector('.roundmarker[turn="3"]')?.getAttribute('aria-label')).toBe(
+			'Start tutorial III',
+		);
+		expect(div.querySelector('.roundmarker[turn="3"] .stats')?.textContent).toBe('Tutorial III');
+
+		queue.setQueue(emptyQueue, 4);
+		expect(div.querySelector('.roundmarker[turn="4"]')?.classList.contains('tutorial-entry')).toBe(
+			false,
+		);
+		expect(div.querySelector('.roundmarker[turn="4"]')?.getAttribute('aria-label')).toBe('Round 4');
+		expect(div.querySelector('.roundmarker[turn="4"] .stats')?.textContent).toBe('Round 4');
+	});
+
+	test('does not dispatch tutorial marker actions for round 4', () => {
+		const div = document.createElement('div');
+		const onTurnEndMarkerMouseDown = jest.fn();
+		const queue = new Queue(div, { onTurnEndMarkerMouseDown });
+		queue.setQueue({ queue: [], nextQueue: [] } as unknown as EventQueue, 4);
+
+		const marker = div.querySelector<HTMLElement>('.roundmarker[turn="4"]');
+		marker?.dispatchEvent(
+			new MouseEvent('mousedown', {
+				button: 0,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+		expect(onTurnEndMarkerMouseDown).not.toHaveBeenCalled();
+	});
+
 	test('keeps the outgoing active avatar against the marker as it grows', () => {
 		const div = document.createElement('div');
 		const queue = new Queue(div);
@@ -220,7 +278,7 @@ describe('Queue', () => {
 
 		queue.setQueue({ queue: [creature({ id: 2 })], nextQueue: [] } as unknown as EventQueue, 1);
 		expect(marker?.classList.contains('active')).toBe(false);
-		expect(marker?.querySelector('.stats')?.textContent).toBe('Round 1');
+		expect(marker?.querySelector('.stats')?.textContent).toBe('Tutorial');
 		let index = animate.mock.contexts.indexOf(marker);
 		expect(animate.mock.calls[index][0]).toEqual([
 			{ transform: 'translateX(100px) translateY(0px) scale(1)' },

@@ -1,6 +1,11 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import type Game from '../../game';
-import { areMetaPowersEnabledForBuild, areTurnActionButtonsDisabled } from '../../ui/interface';
+import {
+	areMetaPowersEnabledForBuild,
+	areTurnActionButtonsDisabled,
+	formatTutorialQuickInfo,
+	shouldShowRoundMarkerGrid,
+} from '../../ui/interface';
 
 const gameWithTurn = ({
 	controller = 'human',
@@ -23,6 +28,24 @@ const gameWithTurn = ({
 describe('turn action button availability', () => {
 	test('disables skip and delay for bot-controlled turns', () => {
 		expect(areTurnActionButtonsDisabled(gameWithTurn({ controller: 'bot' }))).toBe(true);
+	});
+
+	describe('tutorial round marker hover', () => {
+		test('does not show the board grid or coordinates for tutorial rounds', () => {
+			expect([1, 2, 3].map(shouldShowRoundMarkerGrid)).toEqual([false, false, false]);
+			expect(shouldShowRoundMarkerGrid(4)).toBe(true);
+		});
+	});
+
+	test('formats Tutorial hover guidance for the quick-info lens', () => {
+		const host = document.createElement('div');
+		host.innerHTML = formatTutorialQuickInfo();
+
+		expect(host.querySelector('.hexinfo .name')?.textContent).toBe('Tutorial');
+		expect(host.querySelector('.hexinfo .name + p')?.innerHTML).toBe(
+			'<span class="tutorial-intro">You will learn to:</span><br>- create units<br>- move around<br>- use abilities<br>- skip turn',
+		);
+		expect(host.querySelector('.hexinfo')?.classList.contains('tutorial-info')).toBe(true);
 	});
 
 	test("disables skip and delay during another player's online turn", () => {

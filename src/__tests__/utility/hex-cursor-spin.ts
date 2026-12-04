@@ -109,6 +109,24 @@ describe('Hex targeting cursor rotation', () => {
 	});
 	afterEach(stopAllCursorSpinning);
 
+	test('clears every outside tutorial cursor in one cleanup', () => {
+		const outside = [createHexStandIn(), createHexStandIn(), createHexStandIn()];
+		outside.forEach(({ style, grid, hex }) => {
+			grid.selectedHex = hex;
+			style(' hover ');
+		});
+
+		expect(outside.filter(({ hex }) => hex.isSpinning)).toHaveLength(3);
+		stopAllCursorSpinning();
+
+		outside.forEach(({ hex, overlay }) => {
+			expect(hex.isSpinning).toBe(false);
+			expect(overlay.visible).toBe(false);
+			expect(overlay.alpha).toBe(0);
+			expect(overlay.angle).toBe(0);
+		});
+	});
+
 	test('stops spinning and unwinds the angle once the hex becomes a possible target', () => {
 		const { style, overlay } = createHexStandIn();
 

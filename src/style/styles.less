@@ -6,6 +6,143 @@
 	display: none;
 }
 
+#fullscreen.tutorial-only {
+	cursor: pointer !important;
+	opacity: 1;
+	pointer-events: auto;
+
+	div {
+		background-image: url('assets/interface/frame.png'), url('assets/icons/tutorial.svg');
+		background-color: rgba(0, 0, 0, 0.85);
+	}
+}
+
+body.tutorial-active #fullscreen.tutorial-only div {
+	background-image: url('assets/interface/frame.png'), url('assets/icons/cancel.svg');
+	background-color: rgba(0, 0, 0, 0.85);
+}
+
+@keyframes tutorial-nudge-vertical {
+	0%,
+	100% {
+		transform: translateY(0);
+	}
+	50% {
+		transform: translateY(-9px);
+	}
+}
+
+@keyframes tutorial-nudge-horizontal {
+	0%,
+	100% {
+		transform: translateX(0);
+	}
+	50% {
+		transform: translateX(-9px);
+	}
+}
+
+.vignette.roundmarker.tutorial-entry.tutorial-nudge-vertical .frame {
+	animation: tutorial-nudge-vertical 900ms ease-in-out 1;
+}
+
+#fullscreen.tutorial-only.tutorial-nudge-horizontal div {
+	animation: tutorial-nudge-horizontal 900ms ease-in-out 1;
+}
+
+.tutorial-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 10000;
+	pointer-events: none;
+
+	&[aria-hidden='true'] {
+		display: none;
+	}
+
+	&.tutorial-view-open {
+		display: none;
+	}
+}
+
+body:has(#scoreboard:not(.hide)) .tutorial-overlay,
+body:has(#musicplayerwrapper:not(.hide)) .tutorial-overlay,
+body:has(#meta-powers:not(.hide)) .tutorial-overlay,
+body:has(#hotkeys:not(.hide)) .tutorial-overlay,
+body:has(#ab-secret-view[style*='flex']) .tutorial-overlay,
+body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
+	display: none;
+}
+
+.tutorial-highlight {
+	position: fixed;
+	box-sizing: border-box;
+	border: 3px solid #fff;
+	border-color: var(--tutorial-player-color, #fff);
+	box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.18), 0 0 12px 4px var(--tutorial-player-color, #fff);
+	border-radius: 2px;
+	pointer-events: none;
+}
+
+.tutorial-arrow {
+	position: fixed;
+	width: 68px;
+	height: 68px;
+	pointer-events: none;
+	transform: rotateZ(var(--tutorial-arrow-angle, 0deg));
+	z-index: 10001;
+}
+
+.tutorial-arrow::before {
+	position: absolute;
+	inset: 0;
+	content: '';
+	background: url('assets/interface/arrow.png') center / contain no-repeat;
+	animation: tutorial-arrow-bounce 700ms ease-in-out infinite;
+}
+
+.tutorial-label {
+	position: fixed;
+	box-sizing: border-box;
+	width: max-content;
+	max-width: calc(100vw - 16px);
+	padding: 8px 12px;
+	border: 2px solid var(--tutorial-player-color, #fff);
+	background: rgba(0, 0, 0, 0.92);
+	color: #fff;
+	font-size: 15px;
+	line-height: 1.3;
+	white-space: nowrap;
+	text-shadow: 0 0 5px var(--tutorial-player-color, #fff);
+	box-shadow: 0 0 12px var(--tutorial-player-color, #fff), 0 2px 8px #000;
+	animation: tutorial-text-glow 2.4s ease-in-out infinite;
+	z-index: 10002;
+}
+
+@keyframes tutorial-arrow-bounce {
+	0%,
+	100% {
+		transform: translateY(-4px);
+	}
+
+	50% {
+		transform: translateY(8px);
+	}
+}
+
+@keyframes tutorial-text-glow {
+	0%,
+	100% {
+		text-shadow: 0 0 4px var(--tutorial-player-color, #fff),
+			0 0 8px var(--tutorial-player-color, #fff);
+	}
+
+	50% {
+		text-shadow: 0 0 8px var(--tutorial-player-color, #fff),
+			0 0 18px var(--tutorial-player-color, #fff), 0 0 24px var(--tutorial-player-color, #fff);
+	}
+}
+
 #combatframe * {
 	/* Avoid selecting game elements */
 	user-select: none;
@@ -671,6 +808,21 @@
 	padding-bottom: 2px;
 	margin: inherit 4px 0px 12px;
 	border-bottom: 1px solid #555;
+}
+
+#playerbutton .hexinfo.tutorial-info .name {
+	margin: 0 4px 5px;
+}
+
+#playerbutton .hexinfo.tutorial-info .tutorial-copy {
+	margin: 0 2px;
+	font-size: 11px;
+	font-weight: normal;
+	line-height: 1.15;
+}
+
+#playerbutton .hexinfo.tutorial-info .tutorial-intro {
+	white-space: nowrap;
 }
 
 .hexinfo .vignette.hex .frame {
@@ -1824,6 +1976,17 @@ body.time-panic .close-button {
 	cursor: help;
 }
 
+.vignette.roundmarker.tutorial-entry .frame {
+	background-image: url('assets/interface/frame.png'), url('assets/icons/tutorial.svg');
+	background-color: rgba(0, 0, 0, 0.85);
+	cursor: pointer;
+}
+
+.tutorial-active .vignette.roundmarker.tutorial-entry .frame {
+	background-image: url('assets/interface/frame.png'), url('assets/icons/cancel.svg');
+	background-color: rgba(0, 0, 0, 0.85);
+}
+
 .vignette.delaymarker .frame {
 	background-image: url('assets/interface/frame.png'), url('assets/icons/delay.svg');
 	background-color: rgba(0, 0, 0, 0.85);
@@ -2136,6 +2299,42 @@ body.time-panic .close-button {
 	text-align: center;
 	border-bottom: 1px solid #929292;
 	font-weight: bold;
+}
+
+#chat #chatbox #chatcontent p.tutorial-hint {
+	color: #fff;
+	font-weight: normal;
+	white-space: nowrap;
+	animation: tutorial-log-glow 2.4s ease-in-out infinite;
+}
+
+#chat #chatbox #chatcontent p.tutorial-hint.red {
+	--tutorial-log-glow-color: #ff4455;
+}
+
+#chat #chatbox #chatcontent p.tutorial-hint.blue {
+	--tutorial-log-glow-color: #4298ff;
+}
+
+#chat #chatbox #chatcontent p.tutorial-hint.orange {
+	--tutorial-log-glow-color: #ff9d3d;
+}
+
+#chat #chatbox #chatcontent p.tutorial-hint.green {
+	--tutorial-log-glow-color: #42dc86;
+}
+
+@keyframes tutorial-log-glow {
+	0%,
+	100% {
+		text-shadow: 0 0 4px var(--tutorial-log-glow-color, currentColor),
+			0 0 8px var(--tutorial-log-glow-color, currentColor);
+	}
+
+	50% {
+		text-shadow: 0 0 8px var(--tutorial-log-glow-color, currentColor),
+			0 0 18px var(--tutorial-log-glow-color, currentColor);
+	}
 }
 
 .red {
@@ -4602,6 +4801,21 @@ body.in-game #ui #fullscreen div {
 body.crazygames-mode.in-game #ui #fullscreen,
 body.crazygames-mode.in-game #matchMaking #fullscreen {
 	display: none !important;
+}
+
+body.crazygames-mode.in-game #ui #fullscreen.tutorial-only {
+	display: block !important;
+	visibility: visible !important;
+}
+
+body.crazygames-mode.tutorial-fullscreen-only #rightpanel {
+	grid-template-rows: 80px 80px 80px 80px 100px;
+	grid-template-areas:
+		'audio bar'
+		'skip bar'
+		'delay bar'
+		'fullscreen bar'
+		'score score';
 }
 
 body.crazygames-mode #rightpanel {

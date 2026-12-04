@@ -1354,6 +1354,14 @@ export class HexGrid {
 		if (!isPointerWithinBoard()) return;
 		const hex = this.lastMouseHex;
 		if (!hex || this.game.freezedInput || this.isRefreshingHoverState) return;
+		if (
+			this.game.UI?.tutorial?.isActive &&
+			!this.game.UI.tutorial.isTutorialBoardHoverAllowed(hex)
+		) {
+			this.lastMouseHex = undefined;
+			this.clearTutorialHoverVisual(hex);
+			return;
+		}
 		this.cancelDeferredActiveHexDashedClear();
 		// Replicate what the pointer-over handler does so cursor, unit preview and
 		// xray all update.
@@ -2416,37 +2424,42 @@ export class HexGrid {
 	 * @returns {Hex[]} Set of the reachable hexes
 	 */
 	getMovementRange(x, y, distance, size, id) {
-		this.cleanReachable(); // Required: resets hex.reachable flags for isWalkable correctness
-		this.cleanPathAttr(true); // Erase all pathfinding data (sets hex.g = 0)
+		this.game.UI?.tutorial?.beginResolvingMovementRange();
+		try {
+			this.cleanReachable(); // Required: resets hex.reachable flags for isWalkable correctness
+			this.cleanPathAttr(true); // Erase all pathfinding data (sets hex.g = 0)
 
-		if (distance <= 0) {
-			return [];
-		}
-
-		// BFS to collect all hexes reachable within `distance` steps.
-		// O(V) vs the prior O(V²) A* hack that used an impossible destination
-		// to populate hex.g across the whole grid.
-		const start = this.hexes[y][x];
-		const visited = new Set<Hex>([start]);
-		const reachable: Hex[] = [];
-		let frontier: Hex[] = [start];
-
-		for (let d = 1; d <= distance && frontier.length > 0; d++) {
-			const nextFrontier: Hex[] = [];
-			for (const current of frontier) {
-				for (const neighbor of current.adjacentHex(1)) {
-					if (visited.has(neighbor)) continue;
-					visited.add(neighbor);
-					if (!neighbor.isWalkable(size, id)) continue;
-					neighbor.g = d;
-					reachable.push(neighbor);
-					nextFrontier.push(neighbor);
-				}
+			if (distance <= 0) {
+				return [];
 			}
-			frontier = nextFrontier;
-		}
 
-		return arrayUtils.extendToLeft(reachable, size, this.game.grid);
+			// BFS to collect all hexes reachable within `distance` steps.
+			// O(V) vs the prior O(V²) A* hack that used an impossible destination
+			// to populate hex.g across the whole grid.
+			const start = this.hexes[y][x];
+			const visited = new Set<Hex>([start]);
+			const reachable: Hex[] = [];
+			let frontier: Hex[] = [start];
+
+			for (let d = 1; d <= distance && frontier.length > 0; d++) {
+				const nextFrontier: Hex[] = [];
+				for (const current of frontier) {
+					for (const neighbor of current.adjacentHex(1)) {
+						if (visited.has(neighbor)) continue;
+						visited.add(neighbor);
+						if (!neighbor.isWalkable(size, id)) continue;
+						neighbor.g = d;
+						reachable.push(neighbor);
+						nextFrontier.push(neighbor);
+					}
+				}
+				frontier = nextFrontier;
+			}
+
+			return arrayUtils.extendToLeft(reachable, size, this.game.grid);
+		} finally {
+			this.game.UI?.tutorial?.endResolvingMovementRange();
+		}
 	}
 
 	/**
@@ -2458,12 +2471,17 @@ export class HexGrid {
 	 * @returns {Hex[]} Set of the reachable hexes
 	 */
 	getFlyingRange(x, y, distance, size, id) {
-		// Gather all the reachable hexes
-		let hexes = this.hexes[y][x].adjacentHex(distance);
+		this.game.UI?.tutorial?.beginResolvingMovementRange();
+		try {
+			// Gather all the reachable hexes
+			let hexes = this.hexes[y][x].adjacentHex(distance);
 
-		hexes = hexes.filter((hex) => hex.isWalkable(size, id, true));
+			hexes = hexes.filter((hex) => hex.isWalkable(size, id, true));
 
-		return arrayUtils.extendToLeft(hexes, size, this.game.grid);
+			return arrayUtils.extendToLeft(hexes, size, this.game.grid);
+		} finally {
+			this.game.UI?.tutorial?.endResolvingMovementRange();
+		}
 	}
 
 	/**
@@ -2595,6 +2613,13 @@ export class HexGrid {
 
 		const hex = this.hexes[this.selectedHex.y - 1][this.selectedHex.x];
 		this.selectedHex = hex;
+		if (
+			this.game.UI?.tutorial?.isActive &&
+			!this.game.UI.tutorial.isTutorialBoardHoverAllowed(hex)
+		) {
+			this.clearTutorialHoverVisual(hex, false);
+			return;
+		}
 		hex.onSelectFn(hex);
 	}
 
@@ -2610,6 +2635,13 @@ export class HexGrid {
 
 		const hex = this.hexes[this.selectedHex.y + 1][this.selectedHex.x];
 		this.selectedHex = hex;
+		if (
+			this.game.UI?.tutorial?.isActive &&
+			!this.game.UI.tutorial.isTutorialBoardHoverAllowed(hex)
+		) {
+			this.clearTutorialHoverVisual(hex, false);
+			return;
+		}
 		hex.onSelectFn(hex);
 	}
 
@@ -2625,6 +2657,13 @@ export class HexGrid {
 
 		const hex = this.hexes[this.selectedHex.y][this.selectedHex.x - 1];
 		this.selectedHex = hex;
+		if (
+			this.game.UI?.tutorial?.isActive &&
+			!this.game.UI.tutorial.isTutorialBoardHoverAllowed(hex)
+		) {
+			this.clearTutorialHoverVisual(hex, false);
+			return;
+		}
 		hex.onSelectFn(hex);
 	}
 
@@ -2640,11 +2679,25 @@ export class HexGrid {
 
 		const hex = this.hexes[this.selectedHex.y][this.selectedHex.x + 1];
 		this.selectedHex = hex;
+		if (
+			this.game.UI?.tutorial?.isActive &&
+			!this.game.UI.tutorial.isTutorialBoardHoverAllowed(hex)
+		) {
+			this.clearTutorialHoverVisual(hex, false);
+			return;
+		}
 		hex.onSelectFn(hex);
 	}
 
 	confirmHex() {
 		if (this.game.freezedInput) {
+			return;
+		}
+
+		if (
+			this.game.UI?.tutorial?.isActive &&
+			!this.game.UI.tutorial.isTutorialBoardConfirmAllowed(this.selectedHex)
+		) {
 			return;
 		}
 
@@ -2662,11 +2715,53 @@ export class HexGrid {
 			return;
 		}
 
-		this.redoLastQuery();
+		if (!this.game.UI?.tutorial?.isActive) {
+			this.redoLastQuery();
+		}
 		// Clear Xray.
 		this.xray(new Hex(-1, -1, null, this.game));
 		// Clear Xray Queue.
 		this.game.UI.xrayQueue(-1);
+	}
+
+	clearTutorialHoverVisual(hex?: Hex, redo = true) {
+		if (redo) {
+			if (!this.game.UI?.tutorial?.isActive) {
+				this.redoLastQuery();
+			}
+		}
+
+		for (const preview of [this.materialize_overlay, this.secondary_overlay]) {
+			if (!preview) {
+				continue;
+			}
+			clearPreviewTweens(this.game, preview);
+			preview.alpha = 0;
+			if (preview._previewPos !== undefined) {
+				for (let i = 0, size = preview._previewSize; i < size; i++) {
+					const prevHex = this.hexes[preview._previewPos.y]?.[preview._previewPos.x - i];
+					if (prevHex && prevHex.creature !== this.game.activeCreature) {
+						this.cleanHex(prevHex);
+						this.restoreReachableHexVisual(prevHex);
+					}
+				}
+				preview._previewPos = undefined;
+			}
+		}
+
+		if (hex) {
+			this.clearTransientHexHoverVisual(hex);
+			if (this.game.UI?.tutorial?.isActive) {
+				const tutorialAllowsHex = this.game.UI.tutorial.isTutorialBoardHoverAllowed(hex);
+				if (!tutorialAllowsHex) {
+					hex.overlayVisualState('hover');
+					hex.updateStyle();
+					typeof hex.startSpinning === 'function' && hex.startSpinning();
+					return;
+				}
+			}
+			hex.onHoverOffFn(hex);
+		}
 	}
 
 	/**

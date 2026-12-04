@@ -413,7 +413,14 @@ export default (G: Game) => {
 				}
 
 				const candidates = getSummonCandidates(G, player.availableCreatures, {
-					excludeTypes: new Set(player.creatures.map((creature) => creature.type)),
+					excludeTypes: new Set([
+						...G.players.flatMap((candidate) =>
+							candidate.creatures.map((creature) => creature.type),
+						),
+						...G.creatures
+							.filter((creature) => Boolean(creature?.type))
+							.map((creature) => creature.type),
+					]),
 					requireAffordable: true,
 					plasma: player.plasma,
 				});

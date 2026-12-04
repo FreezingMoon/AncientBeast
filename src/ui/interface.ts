@@ -13,7 +13,7 @@ import { Fullscreen } from './fullscreen';
 import { ProgressBar } from './progressbar';
 import { getUrl } from '../assets';
 import { MetaPowers } from './meta-powers';
-import { Queue } from './queue';
+import { Queue, isTutorialEntryTurn } from './queue';
 import { QuickInfo } from './quickinfo';
 import { pretty as version } from '../utility/version';
 import { getDevvitAppVersion } from '../utility/clientVersion';
@@ -30,6 +30,7 @@ import { OpenCollectiveBanner, isThirdPartyContentBlocked } from './open-collect
 import { onPointerUp } from '../input/input';
 import { isScoreboardHotkey, isUtilityHotkey as isUtilityHotkeyEvent } from '../input/hotkey-gate';
 import { setHandCursor } from '../display/cursor';
+import { Tutorial } from './tutorial';
 import type { SpriteHandle } from '../engine/types';
 import {
 	getCompactDashLayout,
@@ -41,6 +42,21 @@ import {
 } from '../utility/compact-dash-layout';
 
 const SECRET_VIEW_ID = 'ab-secret-view';
+const TUTORIAL_DESCRIPTION_HTML =
+	'<span class="tutorial-intro">You will learn to:</span><br>- create units<br>- move around<br>- use abilities<br>- skip turn';
+
+export function shouldShowRoundMarkerGrid(turnNumber: number) {
+	return !isTutorialEntryTurn(turnNumber);
+}
+
+export function formatTutorialQuickInfo() {
+	return `<div class="vignette hex">
+	<div class="hexinfo frame tutorial-info">
+	<p class="name">Tutorial</p>
+	<p class="tutorial-copy">${TUTORIAL_DESCRIPTION_HTML}</p>
+	</div>
+	</div>`;
+}
 
 /**
  * Render/input depth of the brand logo revealed with Ctrl.
@@ -596,6 +612,8 @@ export class UI {
 	};
 	game: Game;
 	fullscreen: Fullscreen;
+	tutorial: Tutorial;
+	tutorialOnlyFullscreen: boolean;
 	$display: JQuery<HTMLElement>; //eslint-disable-line no-undef
 	$dash: JQuery<HTMLElement>; //eslint-disable-line no-undef
 	$grid: JQuery<HTMLElement>; //eslint-disable-line no-undef
@@ -684,6 +702,24 @@ export class UI {
 			document.querySelector('#fullscreen.button'),
 			game.fullscreenMode,
 		);
+		this.tutorialOnlyFullscreen =
+			!document.fullscreenEnabled ||
+			Fullscreen.isIosStandalone() ||
+			document.body.classList.contains('crazygames-mode');
+		this.tutorial = new Tutorial(this);
+		if (this.tutorialOnlyFullscreen) {
+			this.fullscreen.button.classList.add('tutorial-only');
+			this.fullscreen.button.style.display = '';
+			document.body.classList.add('tutorial-fullscreen-only');
+			const description = this.fullscreen.button.parentElement?.querySelector('.desc');
+			if (description) {
+				const title = description.querySelector('span');
+				const copy = description.querySelector('p');
+				if (title) title.textContent = 'Tutorial';
+				if (copy)
+					copy.textContent = 'Learn to move, materialize units, use abilities and skip turn';
+			}
+		}
 		this.$display = $j('#ui');
 		this.$dash = $j('#dash');
 		this.$grid = $j(this.makeCreatureGrid(document.getElementById('creaturerasterwrapper')));
@@ -861,7 +897,18 @@ export class UI {
 			{
 				$button: $j('#fullscreen.button'),
 				hasShortcut: true,
-				click: () => this.fullscreen.toggle(),
+				click: () =>
+					this.tutorialOnlyFullscreen ? this.tutorial.toggle() : this.fullscreen.toggle(),
+				mouseover: () => {
+					if (this.tutorialOnlyFullscreen) {
+						this.game.channels.ui.emit('tutorialcontrolmouseenter');
+					}
+				},
+				mouseleave: () => {
+					if (this.tutorialOnlyFullscreen) {
+						this.game.channels.ui.emit('tutorialcontrolmouseleave');
+					}
+				},
 				overridefreeze: true,
 			},
 			{ isAcceptingInput: this.configuration.isAcceptingInput },
@@ -1575,6 +1622,44 @@ export class UI {
 					return;
 				}
 
+				if (this.tutorial?.isActive) {
+					const arrowKey =
+						e.code === 'ArrowUp' ||
+						e.code === 'ArrowDown' ||
+						e.code === 'ArrowLeft' ||
+						e.code === 'ArrowRight';
+					if (arrowKey) {
+						const stepKind = this.tutorial.currentStepKind;
+						if (stepKind === 'unit' && this.dashopen) {
+							e.preventDefault();
+							e.stopImmediatePropagation();
+							if (e.code === 'ArrowLeft') {
+								this.tutorial.navigateUnitStep('left');
+							} else if (e.code === 'ArrowRight') {
+								this.tutorial.navigateUnitStep('right');
+							} else if (e.code === 'ArrowUp') {
+								this.tutorial.navigateUnitStep('up');
+							} else {
+								this.tutorial.navigateUnitStep('down');
+							}
+							return;
+						}
+						if (
+							(stepKind === 'place' ||
+								stepKind === 'move' ||
+								stepKind === 'target' ||
+								stepKind === 'parallel') &&
+							!this.dashopen
+						) {
+							// Board steps 4-5 may navigate the hex cursor.
+						} else {
+							e.preventDefault();
+							e.stopImmediatePropagation();
+							return;
+						}
+					}
+				}
+
 				if (keydownAction !== undefined) {
 					const shouldPreventDefault =
 						e.code !== 'Escape' || isInterfaceViewOpen || this.activeAbility;
@@ -1606,6 +1691,12 @@ export class UI {
 		// Mouse Shortcut - Middle click to skip turn (global, when dash is not open)
 		$j(document).off('mousedown.ingameHotkeys');
 		$j(document).on('mousedown.ingameHotkeys', (e) => {
+			if (this.tutorial?.isActive) {
+				if (e.which === 2) {
+					e.preventDefault();
+				}
+				return;
+			}
 			if (game.freezedInput) {
 				return;
 			}
@@ -1666,6 +1757,17 @@ export class UI {
 		});
 
 		$j('#combatwrapper, #dash, #bottompanel').on('wheel', (e) => {
+			if (this.tutorial?.isActive) {
+				const stepKind = this.tutorial.currentStepKind;
+				if (
+					stepKind !== 'unit' &&
+					!(stepKind === 'confirm' && this.tutorial.allowsDashArrowNavigation)
+				) {
+					e.preventDefault();
+					e.stopPropagation();
+					return;
+				}
+			}
 			if (game.freezedInput) {
 				return;
 			}
@@ -1839,7 +1941,10 @@ export class UI {
 		this.game.channels.ui.on('toggleDash', () => this.toggleDash(false));
 		this.game.channels.ui.on('toggleScore', () => this.toggleScoreboard(false));
 		this.game.channels.ui.on('toggleMusicPlayer', () => this.toggleMusicPlayer());
-		this.game.channels.ui.on('toggleSecretView', () => toggleSecretView());
+		this.game.channels.ui.on('toggleSecretView', () => {
+			toggleSecretView();
+			this.tutorial?.syncOverlayVisibility();
+		});
 		this.game.channels.ui.on('toggleHotkeys', () => this.toggleHotkeysScreen());
 		this.game.channels.ui.on('toggleMetaPowers', () => {
 			if (!this.canToggleMetaPowers()) {
@@ -1848,6 +1953,7 @@ export class UI {
 
 			this.closeDash();
 			this.closeScoreboard();
+			this.tutorial?.syncOverlayVisibility();
 		});
 		this.game.channels.ui.on('closeInterfaceScreens', () => {
 			if (this.isViewOpen('secret')) {
@@ -1857,6 +1963,7 @@ export class UI {
 			this.toggleMusicPlayer(false);
 			this.closeScoreboard();
 			this.closeHotkeysScreen();
+			this.tutorial?.syncOverlayVisibility();
 		});
 	}
 
@@ -2323,7 +2430,11 @@ export class UI {
 
 	private selectCompactUnit(creatureType: CreatureType) {
 		if (this.selectedCreature === creatureType) {
-			this.toggleCompactCardSide();
+			if (this.tutorial.isActive) {
+				this.showCompactCardA();
+			} else {
+				this.toggleCompactCardSide();
+			}
 			return;
 		}
 		this.lastViewedCreature = creatureType;
@@ -2348,12 +2459,34 @@ export class UI {
 				return;
 			}
 			if (this.selectedCreature === creatureType) {
-				this.toggleCompactCardSide();
+				if (this.tutorial.isActive) {
+					this.showCompactCardA();
+				} else {
+					this.toggleCompactCardSide();
+				}
 				return;
 			}
 			this.lastViewedCreature = creatureType;
 			this.showCreature(creatureType, this.selectedPlayer, 'grid');
 		});
+	}
+
+	public showCompactCardA() {
+		if (!this.dashopen) {
+			return;
+		}
+		this.pendingCardSide = null;
+		this.finishPendingCardFlip();
+		this.compactCardSide = 'A';
+		this.$dash.removeClass('compact-card-back');
+		if (this.showsBothDashCards()) {
+			this.$dash.removeClass('medium-single-card');
+			this.applyDashCardGeometry(true);
+		} else {
+			this.$dash.addClass('medium-single-card');
+			this.setCompactCardFace('A');
+			this.resizeDash();
+		}
 	}
 
 	private toggleCompactCardSide() {
@@ -3561,6 +3694,7 @@ export class UI {
 		}
 
 		this.dashopen = true;
+		this.tutorial?.syncOverlayVisibility();
 
 		if (player === undefined) {
 			player = game.activeCreature.player.id;
@@ -4068,7 +4202,22 @@ export class UI {
 		const game = this.game;
 		// Figure out what the active player can summon
 		const activePlayer = game.players[this.game.activeCreature.player.id];
-		const deadOrSummonedTypes = new Set(activePlayer.creatures.map((creature) => creature.type));
+		const deadOrSummonedTypes = new Set([
+			...game.players.flatMap((player) => player.creatures.map((creature) => creature.type)),
+			...game.creatures
+				.filter((creature) => Boolean(creature?.type))
+				.map((creature) => creature.type),
+		]);
+		if (this.lastViewedCreature) {
+			deadOrSummonedTypes.add(this.lastViewedCreature as CreatureType);
+		}
+		if (this.selectedCreature && this.selectedCreature !== '--') {
+			deadOrSummonedTypes.add(this.selectedCreature as CreatureType);
+		}
+		const tutorialSuggestedType = this.tutorial?.getSuggestedUnitType?.();
+		if (tutorialSuggestedType) {
+			deadOrSummonedTypes.add(tutorialSuggestedType);
+		}
 		const summonableTypes = getSummonCandidates(game, activePlayer.availableCreatures, {
 			excludeTypes: deadOrSummonedTypes,
 		});
@@ -4196,11 +4345,13 @@ export class UI {
 			this.closeScoreboard();
 			$musicPlayerWrapper.removeClass('hide');
 			this.musicPlayerOpenCollectiveBanner.onViewOpen();
+			this.tutorial?.syncOverlayVisibility();
 			return;
 		}
 
 		$musicPlayerWrapper.addClass('hide');
 		this.musicPlayerOpenCollectiveBanner.onViewClose();
+		this.tutorial?.syncOverlayVisibility();
 	}
 
 	toggleView(view: InterfaceView) {
@@ -4218,6 +4369,7 @@ export class UI {
 
 	closeOpenInterfaceViews() {
 		(Object.keys(interfaceViewSignals) as InterfaceView[]).forEach((view) => this.closeView(view));
+		this.tutorial?.syncOverlayVisibility();
 	}
 
 	closeView(view: InterfaceView) {
@@ -4240,6 +4392,7 @@ export class UI {
 				this.closeHotkeysScreen();
 				break;
 		}
+		this.tutorial?.syncOverlayVisibility();
 	}
 
 	isInterfaceViewOpen() {
@@ -4754,6 +4907,7 @@ export class UI {
 
 		this.$scoreboard.removeClass('hide');
 		this.scoreboardOpenCollectiveBanner.onViewOpen();
+		this.tutorial?.syncOverlayVisibility();
 	}
 
 	refreshScoreboard() {
@@ -4903,6 +5057,7 @@ export class UI {
 		this.btnRestartMatch.changeState(ButtonStateEnum.hidden);
 		this.btnExit.changeState(ButtonStateEnum.hidden);
 		this.$scoreboard.addClass('hide');
+		this.tutorial?.syncOverlayVisibility();
 	}
 
 	toggleHotkeysScreen() {
@@ -4913,11 +5068,13 @@ export class UI {
 		this.closeOpenInterfaceViews();
 		this.$hotkeys.removeClass('hide');
 		this.hotkeysOpenCollectiveBanner.onViewOpen();
+		this.tutorial?.syncOverlayVisibility();
 	}
 
 	closeHotkeysScreen() {
 		this.$hotkeys.addClass('hide');
 		this.hotkeysOpenCollectiveBanner.onViewClose();
+		this.tutorial?.syncOverlayVisibility();
 	}
 
 	/**
@@ -4937,8 +5094,19 @@ export class UI {
 		this.toggleMusicPlayer(false);
 
 		game.channels.ui.emit('onOpenDash');
-		if (randomize && !this.lastViewedCreature) {
+		const tutorialSuggestedType = this.tutorial?.getSuggestedUnitType?.();
+		const tutorialUnitSelectionStep =
+			this.tutorial?.isActive &&
+			(this.tutorial.currentStepKind === 'ability' || this.tutorial.currentStepKind === 'unit');
+		if (
+			randomize &&
+			!tutorialUnitSelectionStep &&
+			(!this.lastViewedCreature || this.lastViewedCreature === tutorialSuggestedType)
+		) {
 			this.showRandomCreature();
+		} else if (randomize && tutorialUnitSelectionStep) {
+			this.lastViewedCreature = '';
+			this.showCreature('--', game.activeCreature.team, '');
 		} else if (!randomize) {
 			this.showCreature('--', game.activeCreature.team, '');
 		} else if (this.lastViewedCreature) {
@@ -4959,6 +5127,7 @@ export class UI {
 
 	closeDash() {
 		const game = this.game;
+		const wasDashOpen = this.dashopen;
 		this.compactCardSide = 'A';
 		this.pendingCardSide = null;
 		this.$dash.removeClass('compact-card-back');
@@ -5049,6 +5218,10 @@ export class UI {
 
 		this.dashopen = false;
 		this.materializeToggled = false;
+		this.tutorial?.syncOverlayVisibility();
+		if (wasDashOpen) {
+			this.tutorial?.resetForDarkPriestDashExit();
+		}
 	}
 
 	gridSelectUp() {
@@ -6122,6 +6295,10 @@ export class UI {
 			throttledSet(gameFormatter());
 		};
 
+		const showTutorialInfo = () => {
+			throttledSet(formatTutorialQuickInfo());
+		};
+
 		const showDefault = () => {
 			showCurrentPlayer();
 		};
@@ -6143,11 +6320,19 @@ export class UI {
 			'closeInterfaceScreens',
 			'vignettecreaturemouseleave',
 			'vignetteturnendmouseleave',
+			'tutorialcontrolmouseleave',
 		] as const) {
 			ui.game.channels.ui.on(message, showDefault);
 		}
 		ui.game.channels.ui.on('vignettecreaturemouseenter', ({ creature }) => showCreature(creature));
-		ui.game.channels.ui.on('vignetteturnendmouseenter', showGameInfo);
+		ui.game.channels.ui.on('vignetteturnendmouseenter', ({ turnNumber }) => {
+			if (isTutorialEntryTurn(turnNumber)) {
+				showTutorialInfo();
+			} else {
+				showGameInfo();
+			}
+		});
+		ui.game.channels.ui.on('tutorialcontrolmouseenter', showTutorialInfo);
 
 		// `hex` carries both directions: `over` shows the hovered hex when it has
 		// something worth describing, `out` always falls back to the player card.
@@ -6263,13 +6448,19 @@ export class UI {
 			ui.game.soundsys.playSFX('sounds/AncientBeast');
 		}, 2000);
 
-		const onTurnEndMouseEnter = ifGameNotFrozen(() => {
+		const onTurnEndMouseEnter = ifGameNotFrozen((turnNumber: number) => {
+			if (!shouldShowRoundMarkerGrid(turnNumber)) {
+				return;
+			}
 			ui.setBrandLogoVisible(false);
 			ui.game.grid.showGrid(true);
 			ui.game.grid.showCurrentCreatureMovementInOverlay(ui.game.activeCreature);
 		});
 
-		const onTurnEndMouseLeave = () => {
+		const onTurnEndMouseLeave = (turnNumber: number) => {
+			if (!shouldShowRoundMarkerGrid(turnNumber)) {
+				return;
+			}
 			ui.setBrandLogoVisible(false);
 			ui.game.grid.showGrid(false);
 			ui.game.grid.allhexes.forEach((hex) => {
@@ -6321,7 +6512,9 @@ export class UI {
 		ui.game.channels.ui.on(SIGNAL_TURN_END_MOUSE_ENTER, ({ turnNumber }) =>
 			onTurnEndMouseEnter(turnNumber),
 		);
-		ui.game.channels.ui.on(SIGNAL_TURN_END_MOUSE_LEAVE, () => onTurnEndMouseLeave());
+		ui.game.channels.ui.on(SIGNAL_TURN_END_MOUSE_LEAVE, ({ turnNumber }) =>
+			onTurnEndMouseLeave(turnNumber),
+		);
 
 		const queueEventHandlers = {
 			onCreatureClick: (creature) => ui.game.channels.ui.emit(SIGNAL_CREATURE_CLICK, { creature }),
@@ -6335,12 +6528,19 @@ export class UI {
 			onDelayMouseLeave: () => ui.game.channels.ui.emit(SIGNAL_DELAY_MOUSE_LEAVE, {}),
 			onTurnEndClick: (turnNumber: number) =>
 				ui.game.channels.ui.emit(SIGNAL_TURN_END_CLICK, { turnNumber }),
-			onTurnEndMarkerMouseDown: () => {
+			onTurnEndMarkerMouseDown: (button, turnNumber) => {
+				if (button === 0) {
+					if (turnNumber >= 1 && turnNumber <= 3) {
+						ui.tutorial.toggle();
+					}
+					return;
+				}
 				ui.toggleView('secret');
 			},
 			onTurnEndMouseEnter: (turnNumber: number) =>
 				ui.game.channels.ui.emit(SIGNAL_TURN_END_MOUSE_ENTER, { turnNumber }),
-			onTurnEndMouseLeave: () => ui.game.channels.ui.emit(SIGNAL_TURN_END_MOUSE_LEAVE, {}),
+			onTurnEndMouseLeave: (turnNumber: number) =>
+				ui.game.channels.ui.emit(SIGNAL_TURN_END_MOUSE_LEAVE, { turnNumber }),
 		};
 
 		return new Queue(queueDomElement, queueEventHandlers);

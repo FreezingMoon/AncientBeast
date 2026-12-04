@@ -3,6 +3,7 @@ import { Team, isTeam } from '../utility/team';
 import { Effect } from '../effect';
 import Game from '../game';
 import { Creature } from '../creature';
+import type { Hex } from '../utility/hex';
 import { shakeBoard } from '../display/camera';
 
 /*
@@ -124,6 +125,22 @@ export default (G: Game) => {
 			query: function () {
 				const ability = this;
 				const crea = this.creature;
+				const adjacentHexes = crea.adjacentHexes(1);
+				const firstHexTargets: Hex[] = [];
+				for (const adjacentHex of adjacentHexes) {
+					const occupant = (adjacentHex as unknown as { creature?: Creature }).creature;
+					if (
+						occupant &&
+						occupant !== crea &&
+						occupant.team !== crea.team &&
+						occupant.hexagons?.[0]
+					) {
+						const firstHex = occupant.hexagons[0];
+						if (!firstHexTargets.includes(firstHex)) {
+							firstHexTargets.push(firstHex);
+						}
+					}
+				}
 
 				G.grid.queryCreature({
 					fnOnConfirm: function () {
@@ -133,7 +150,7 @@ export default (G: Game) => {
 					team: this._targetTeam,
 					id: crea.id,
 					flipped: crea.player.flipped,
-					hexes: crea.adjacentHexes(1),
+					hexes: firstHexTargets.length > 0 ? firstHexTargets : adjacentHexes,
 				});
 			},
 

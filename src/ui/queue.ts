@@ -10,6 +10,10 @@ const CONST = {
 	queueLeapSegments: 8,
 };
 
+export function isTutorialEntryTurn(turnNumber: number) {
+	return turnNumber >= 1 && turnNumber <= 3;
+}
+
 export class Queue {
 	private element: HTMLElement;
 	private vignettes: Array<Vignette>;
@@ -898,9 +902,14 @@ class TurnEndMarkerVignette extends Vignette {
 	}
 
 	getHTML() {
-		return `<div turn="${this.turnNumber}" roundmarker="1" class="vignette roundmarker">
+		const showTutorialEntry = isTutorialEntryTurn(this.turnNumber);
+		const tutorialClass = showTutorialEntry ? ' tutorial-entry' : '';
+		const tutorialSuffix = this.turnNumber === 2 ? ' II' : this.turnNumber === 3 ? ' III' : '';
+		const label = showTutorialEntry ? `Tutorial${tutorialSuffix}` : `Round ${this.turnNumber}`;
+		const ariaLabel = showTutorialEntry ? `Start tutorial${tutorialSuffix}` : label;
+		return `<div turn="${this.turnNumber}" roundmarker="1" class="vignette roundmarker${tutorialClass}" aria-label="${ariaLabel}" title="${ariaLabel}">
 			<div class="frame"></div>
-            <div class="stats">Round ${this.turnNumber}</div>
+            <div class="stats">${label}</div>
 		</div>`;
 	}
 
@@ -991,6 +1000,9 @@ class TurnEndMarkerVignette extends Vignette {
 			}
 			event.preventDefault();
 			event.stopPropagation();
+			if (event.button === 0 && (this.turnNumber < 1 || this.turnNumber > 3)) {
+				return;
+			}
 			if (h.onTurnEndMarkerMouseDown) {
 				h.onTurnEndMarkerMouseDown(event.button, this.turnNumber);
 			}

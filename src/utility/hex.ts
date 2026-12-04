@@ -178,6 +178,14 @@ function spinCursors(): void {
 export function stopAllCursorSpinning(): void {
 	spinningCursors.forEach((hex) => {
 		hex.isSpinning = false;
+		if (typeof hex.cleanOverlayVisualState === 'function') {
+			hex.cleanOverlayVisualState('hover');
+		}
+		if (hex.overlay) {
+			hex.overlay.visible = false;
+			hex.overlay.alpha = 0;
+			hex.overlay.angle = 0;
+		}
 	});
 	spinningCursors.clear();
 	if (cursorSpinFrame !== null) {
@@ -403,6 +411,25 @@ export class Hex {
 
 			// Binding Events
 			onPointerOver(this.hitBox, () => {
+				const tutorial = game.UI?.tutorial;
+				const tutorialBoardStep = Boolean(
+					tutorial?.isActive &&
+						(tutorial.currentStepKind === 'place' ||
+							tutorial.currentStepKind === 'move' ||
+							tutorial.currentStepKind === 'target' ||
+							tutorial.currentStepKind === 'parallel'),
+				);
+				if (
+					tutorialBoardStep &&
+					!game.UI?.dashopen &&
+					!tutorial?.isTutorialBoardHoverAllowed(this)
+				) {
+					stopAllCursorSpinning();
+					grid.lastMouseHex = undefined;
+					grid.selectedHex = this;
+					this.overlayVisualState('hover');
+					return;
+				}
 				grid.cancelDeferredActiveHexDashedClear();
 				const previousMouseHex = grid.lastMouseHex;
 				if (previousMouseHex && previousMouseHex !== this) {
@@ -440,6 +467,29 @@ export class Hex {
 			});
 
 			onPointerOut(this.hitBox, () => {
+				const tutorial = game.UI?.tutorial;
+				const tutorialBoardStep = Boolean(
+					tutorial?.isActive &&
+						(tutorial.currentStepKind === 'place' ||
+							tutorial.currentStepKind === 'move' ||
+							tutorial.currentStepKind === 'target' ||
+							tutorial.currentStepKind === 'parallel'),
+				);
+				if (
+					tutorialBoardStep &&
+					!game.UI?.dashopen &&
+					!tutorial?.isTutorialBoardHoverAllowed(this)
+				) {
+					stopAllCursorSpinning();
+					grid.lastMouseHex = undefined;
+					if (grid.selectedHex === this) {
+						grid.selectedHex = game.activeCreature?.hexagons?.[0] ?? this;
+					}
+					this.overlay.visible = false;
+					this.overlay.alpha = 0;
+					this.overlay.angle = 0;
+					return;
+				}
 				if (rejectIfTurnFrozen(game)) return;
 
 				if (!game.UI || game.UI.dashopen || shouldUseDirectTouchInput()) return;
@@ -477,8 +527,12 @@ export class Hex {
 				if (rejectIfTurnFrozen(game)) return;
 
 				if (!game.UI || game.UI.dashopen) return;
+				if (game.UI.tutorial?.isActive && !game.UI.tutorial.isTutorialBoardConfirmAllowed(this)) {
+					return;
+				}
 
 				const confirmSelectedHex = () => {
+					game.UI.tutorial?.markBoardPointerHandled(this);
 					this.onConfirmFn(this);
 				};
 
@@ -942,6 +996,15 @@ export class Hex {
 			sortLayerByDepth(this.grid.creatureGroup);
 		};
 
+		const tutorial = this.game.UI?.tutorial;
+		const tutorialStepKind = tutorial?.currentStepKind;
+		const tutorialBlocksRangeHex =
+			Boolean(tutorial?.isActive) &&
+			(tutorialStepKind === 'place' ||
+				tutorialStepKind === 'move' ||
+				tutorialStepKind === 'target') &&
+			!tutorial.isTutorialBoardHoverAllowed(this);
+
 		// Display Hex
 		const hasCrashingGlobeTarget =
 			this._markedByCrashingGlobe || Boolean(this.overlayClasses.match(/crashing-globe-target/));
@@ -961,6 +1024,9 @@ export class Hex {
 		targetAlpha = Boolean(this.displayClasses.match(/dashed/g)) || targetAlpha;
 		targetAlpha = Boolean(this.displayClasses.match(/deadzone/g)) || targetAlpha;
 		targetAlpha = Boolean(this.displayClasses.match(/\babilityRange\b/g)) || targetAlpha;
+		if (tutorialBlocksRangeHex) {
+			targetAlpha = false;
+		}
 
 		// A dashed outline marks targeting range; it must beat the player tint on
 		// occupied targets. The hover fill adds `creature playerN` on top of the
@@ -1041,6 +1107,9 @@ export class Hex {
 			: isMoveRange && this.displayClasses.match(/dashed/)
 			? 1
 			: computedDisplayAlpha;
+		if (tutorialBlocksRangeHex && !this.creature && !this.trap && !this.drop) {
+			this.display.alpha = 0;
+		}
 		if (this.forcedHidden && !hasCrashingGlobeTarget) {
 			this.display.alpha = 0;
 		}
@@ -1102,6 +1171,26 @@ export class Hex {
 			this.coordText.destroy();
 		}
 
+		if (tutorialBlocksRangeHex && !this.creature && !this.trap && !this.drop) {
+			const outsideHovered =
+				this.grid.selectedHex === this && Boolean(this.overlayClasses.match(/\bhover\b/));
+			if (outsideHovered) {
+				loadTextureIfChanged(this.overlay, 'input');
+				this.overlay.setOrigin(0.5, 0.5);
+				alignIn(this.overlay, this.hitBox, ALIGN_CENTER);
+				this.overlay.visible = true;
+				this.overlay.alpha = 1;
+				this.overlay.angle = 0;
+				updateHoverCursor(this, false);
+				this.startSpinning();
+			} else {
+				this.overlay.visible = false;
+				this.overlay.alpha = 0;
+				updateHoverCursor(this, false);
+				this.stopSpinning();
+			}
+			return;
+		}
 		// Overlay Hex
 		targetAlpha = Boolean(this.overlayClasses.match(/hover|creature|targetCursor/g));
 

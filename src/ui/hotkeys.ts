@@ -1,6 +1,34 @@
 import { DEBUG } from '../debug';
 import { UI } from './interface';
 
+function isFramedModalOpen() {
+	return [...document.querySelectorAll<HTMLElement>('.framed-modal')].some((modal) => {
+		const rect = modal.getBoundingClientRect();
+		const style = window.getComputedStyle(modal);
+		if (
+			rect.width <= 0 ||
+			rect.height <= 0 ||
+			style.display === 'none' ||
+			style.visibility === 'hidden'
+		) {
+			return false;
+		}
+		let parent = modal.parentElement;
+		while (parent) {
+			const parentStyle = window.getComputedStyle(parent);
+			if (
+				parent.classList.contains('hide') ||
+				parentStyle.display === 'none' ||
+				parentStyle.visibility === 'hidden'
+			) {
+				return false;
+			}
+			parent = parent.parentElement;
+		}
+		return true;
+	});
+}
+
 export class Hotkeys {
 	ui: UI;
 	constructor(ui: UI) {
@@ -33,6 +61,24 @@ export class Hotkeys {
 	}
 
 	pressS(event) {
+		const tutorial = this.ui.tutorial;
+		const scoreboardOpen = !this.ui.$scoreboard.hasClass('hide');
+		if (
+			tutorial?.isActive &&
+			!scoreboardOpen &&
+			!event.shiftKey &&
+			!event.ctrlKey &&
+			!event.altKey &&
+			!event.metaKey
+		) {
+			if (tutorial.allowsSkipTurnHotkey) {
+				this.ui.btnSkipTurn.triggerClick();
+			}
+			return;
+		}
+		if (tutorial?.isActive && !scoreboardOpen) {
+			return;
+		}
 		// Shift+S: save snapshot (replaces scoreboard toggle, which moved to T)
 		if (event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
 			this.ui.game.saveSnapshot?.();
@@ -82,6 +128,11 @@ export class Hotkeys {
 	}
 
 	pressD(event) {
+		if (this.ui.tutorial?.isActive) {
+			if (!event.shiftKey) {
+				return;
+			}
+		}
 		if (event.shiftKey) {
 			this.ui.toggleView('dash');
 		} else {
@@ -162,6 +213,12 @@ export class Hotkeys {
 	}
 
 	pressR(event?: KeyboardEvent) {
+		if (this.ui.tutorial?.isActive) {
+			const scoreboardOpen = !this.ui.$scoreboard.hasClass('hide');
+			if (!scoreboardOpen) {
+				return;
+			}
+		}
 		if (
 			!this.ui.$scoreboard.hasClass('hide') &&
 			!event?.shiftKey &&
@@ -232,6 +289,10 @@ export class Hotkeys {
 		}
 	}
 	pressTab(event) {
+		if (this.ui.tutorial?.isActive && !this.ui.dashopen) {
+			event.preventDefault();
+			return;
+		}
 		event.preventDefault();
 		if (this.ui.dashopen) {
 			if (event.shiftKey) this.ui.gridSelectPrevious();
@@ -245,6 +306,22 @@ export class Hotkeys {
 	}
 
 	pressArrowUp() {
+		if (this.ui.tutorial?.isActive) {
+			if (this.ui.dashopen) {
+				if (
+					this.ui.tutorial.allowsDashArrowNavigation &&
+					!this.ui.tutorial.allowsBoardArrowNavigation
+				) {
+					this.ui.tutorial.navigateUnitStep('up');
+					return;
+				}
+				if (!this.ui.tutorial.allowsBoardArrowNavigation) {
+					return;
+				}
+			} else if (!this.ui.tutorial.allowsBoardArrowNavigation) {
+				return;
+			}
+		}
 		if (this.ui.dashopen) {
 			this.ui.gridSelectUp();
 		} else {
@@ -253,6 +330,22 @@ export class Hotkeys {
 	}
 
 	pressArrowDown() {
+		if (this.ui.tutorial?.isActive) {
+			if (this.ui.dashopen) {
+				if (
+					this.ui.tutorial.allowsDashArrowNavigation &&
+					!this.ui.tutorial.allowsBoardArrowNavigation
+				) {
+					this.ui.tutorial.navigateUnitStep('down');
+					return;
+				}
+				if (!this.ui.tutorial.allowsBoardArrowNavigation) {
+					return;
+				}
+			} else if (!this.ui.tutorial.allowsBoardArrowNavigation) {
+				return;
+			}
+		}
 		if (this.ui.dashopen) {
 			this.ui.gridSelectDown();
 		} else {
@@ -261,6 +354,22 @@ export class Hotkeys {
 	}
 
 	pressArrowLeft() {
+		if (this.ui.tutorial?.isActive) {
+			if (this.ui.dashopen) {
+				if (
+					this.ui.tutorial.allowsDashArrowNavigation &&
+					!this.ui.tutorial.allowsBoardArrowNavigation
+				) {
+					this.ui.tutorial.navigateUnitStep('left');
+					return;
+				}
+				if (!this.ui.tutorial.allowsBoardArrowNavigation) {
+					return;
+				}
+			} else if (!this.ui.tutorial.allowsBoardArrowNavigation) {
+				return;
+			}
+		}
 		if (this.ui.dashopen) {
 			this.ui.gridSelectLeft();
 		} else {
@@ -269,6 +378,22 @@ export class Hotkeys {
 	}
 
 	pressArrowRight() {
+		if (this.ui.tutorial?.isActive) {
+			if (this.ui.dashopen) {
+				if (
+					this.ui.tutorial.allowsDashArrowNavigation &&
+					!this.ui.tutorial.allowsBoardArrowNavigation
+				) {
+					this.ui.tutorial.navigateUnitStep('right');
+					return;
+				}
+				if (!this.ui.tutorial.allowsBoardArrowNavigation) {
+					return;
+				}
+			} else if (!this.ui.tutorial.allowsBoardArrowNavigation) {
+				return;
+			}
+		}
 		if (this.ui.dashopen) {
 			this.ui.gridSelectRight();
 		} else {
@@ -281,6 +406,10 @@ export class Hotkeys {
 	}
 
 	pressEnter() {
+		if (this.ui.tutorial?.isActive) {
+			this.ui.tutorial.confirmTutorialStepByHotkey();
+			return;
+		}
 		if (this.ui.dashopen) {
 			this.ui.materializeButton.triggerClick();
 		} else {
@@ -289,6 +418,14 @@ export class Hotkeys {
 	}
 
 	pressEscape() {
+		const tutorial = this.ui.tutorial;
+		if (isFramedModalOpen()) {
+			return;
+		}
+		if (tutorial?.isActive) {
+			tutorial.cancel();
+			return;
+		}
 		const isAbilityActive =
 			this.ui.activeAbility && this.ui.$scoreboard.hasClass('hide') && !this.ui.chat.isOpen;
 
@@ -483,6 +620,10 @@ export function getHotKeys(hk) {
 		},
 		Space: {
 			onkeydown(event) {
+				if (hk.ui.tutorial?.isActive && !event.shiftKey && hk.ui.tutorial.allowsEnterConfirmation) {
+					hk.pressEnter();
+					return;
+				}
 				hk.pressSpace(event);
 			},
 		},

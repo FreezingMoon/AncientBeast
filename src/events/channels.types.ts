@@ -32,6 +32,8 @@ export type UiMessage =
 	| 'vignettedelayclick'
 	| 'vignettedelaymouseenter'
 	| 'vignettedelaymouseleave'
+	| 'tutorialcontrolmouseenter'
+	| 'tutorialcontrolmouseleave'
 	| 'vignetteturnendlick'
 	| 'vignetteturnendmouseenter'
 	| 'vignetteturnendmouseleave';
@@ -41,6 +43,7 @@ export interface UiPayloads {
 	vignettecreaturemouseenter: { creature: unknown };
 	vignetteturnendlick: { turnNumber: number };
 	vignetteturnendmouseenter: { turnNumber: number };
+	vignetteturnendmouseleave: { turnNumber: number };
 }
 
 /** Messages on the `creature` channel: turn and movement lifecycle. */

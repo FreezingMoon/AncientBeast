@@ -795,7 +795,7 @@ describe('Game nextCreature turn-update broadcast ownership', () => {
 				queue: [
 					{
 						id: 2,
-						player: { id: 1 },
+						player: { id: 1, color: 'blue' },
 						activate: jest.fn(),
 					},
 				],
@@ -804,7 +804,7 @@ describe('Game nextCreature turn-update broadcast ownership', () => {
 			activeCreature: {
 				id: 1,
 				dead: false,
-				player: { id: 0 },
+				player: { id: 0, color: 'red' },
 				updateHealth: jest.fn(),
 			},
 			soundsys: { playHeartBeat: jest.fn() },
@@ -848,6 +848,21 @@ describe('Game nextCreature turn-update broadcast ownership', () => {
 
 		expect(game.lobby.sendAction as jest.Mock).toHaveBeenCalledWith(
 			expect.objectContaining({ type: 'turn-update', creatureId: 2, turn: 1 }),
+		);
+	});
+
+	test('points the first-turn mini tutorial at the Tutorial button', () => {
+		const game = makeNextCreatureMockGame();
+
+		Game.prototype.nextCreature.call(game);
+		jest.runAllTimers();
+
+		expect(game.log as jest.Mock).toHaveBeenCalledWith(
+			'Press the Tutorial button for some guidance',
+			'tutorial-hint blue',
+		);
+		expect(game.log as jest.Mock).not.toHaveBeenCalledWith(
+			expect.stringContaining('press here to toggle tutorial'),
 		);
 	});
 });
