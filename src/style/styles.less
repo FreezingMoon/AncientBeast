@@ -6058,6 +6058,13 @@ body.devvit-mode .scrim {
 	-webkit-backface-visibility: hidden !important;
 }
 
+/* Card parallax (#1592): the card tilts gently in 3D towards the pointer.
+   Variables come from ui/card-parallax.ts. preserve-3d keeps the flip working. */
+#dash.active #card {
+	transform-style: preserve-3d;
+	transform: perspective(900px) rotateX(var(--card-tilt-x, 0deg)) rotateY(var(--card-tilt-y, 0deg));
+}
+
 #dash.active #card .card.sideA.flipping,
 #dash.active #card .card.sideB.flipping {
 	transform: rotateY(90deg) !important;
