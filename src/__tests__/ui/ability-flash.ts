@@ -28,7 +28,10 @@ const createAbility = (overrides: Partial<FakeAbility> = {}): FakeAbility => ({
  */
 const createUi = (abilities: FakeAbility[]) => ({
 	game: {
-		activeCreature: { abilities },
+		activeCreature: {
+			abilities,
+			hint: () => {},
+		},
 		msg: { abilities: ABILITY_MSG },
 	},
 	abilitiesButtons: [0, 1, 2, 3].map(() => ({ $button: $j('<div class="ability"></div>') })),

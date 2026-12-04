@@ -5888,7 +5888,6 @@ body.devvit-mode .scrim {
 		zoom: 1 !important;
 		z-index: 20 !important;
 	}
-
 }
 
 @media screen and (max-width: 400px) {
@@ -6028,7 +6027,6 @@ body.devvit-mode .scrim {
 		zoom: 1 !important;
 		z-index: 20 !important;
 	}
-
 }
 
 #dash.active #cardwrapper_inner {
@@ -6170,7 +6168,6 @@ body.devvit-mode .scrim {
 	#dash.active #return .close-button:hover {
 		transform: none !important;
 	}
-
 }
 
 @media screen and (max-width: 1000px) {
@@ -6236,7 +6233,6 @@ body.devvit-mode .scrim {
 		padding: 0 !important;
 		border-radius: 0 !important;
 	}
-
 }
 
 /* Shared compact close control for every fullscreen view. */
@@ -6689,8 +6685,12 @@ body.devvit-mode .scrim {
 }
 
 @keyframes compact-realm-orb-spin {
-	from { transform: rotate(0deg); }
-	to { transform: rotate(360deg); }
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
 }
 
 #compact-realm-dial .compact-unit {
@@ -7383,8 +7383,7 @@ body.devvit-mode .scrim {
 
 // Cramped viewports: drop the div.png frame and the title so the hotkey lists
 // get the whole modal. The close button stays fixed top-right (see below).
-@media screen and (max-width: 600px),
-	screen and (orientation: landscape) and (max-height: 600px) {
+@media screen and (max-width: 600px), screen and (orientation: landscape) and (max-height: 600px) {
 	.framed-modal--hotkeys {
 		border-width: 0;
 		border-image: none;
