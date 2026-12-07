@@ -699,7 +699,7 @@ export class UI {
 		this.configuration = configuration;
 		this.game = game;
 		this.fullscreen = new Fullscreen(
-			document.querySelector('#fullscreen.button'),
+			document.querySelector('#rightpanel #fullscreen.button'),
 			game.fullscreenMode,
 		);
 		this.tutorialOnlyFullscreen =
