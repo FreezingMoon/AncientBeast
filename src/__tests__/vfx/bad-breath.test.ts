@@ -9,49 +9,71 @@ type TestTween = {
 	onComplete: { add: (callback: () => void) => void };
 	to: (destination: TestTween['destination']) => TestTween;
 	start: () => TestTween;
+	stop: jest.Mock;
 	complete: () => void;
 };
 
 function makeGame(creatureAt: (x: number, y: number) => unknown = () => undefined) {
 	const tweens: TestTween[] = [];
-	const sprites: Array<{ alpha: number; x: number; y: number; destroy: jest.Mock }> = [];
+	const sprites: Array<{
+		active: boolean;
+		exists: boolean;
+		alpha: number;
+		x: number;
+		y: number;
+		destroy: jest.Mock;
+	}> = [];
+	const tweenContexts: unknown[] = [];
+	const gameEngine = {
+		add: {
+			sprite: (x: number, y: number) => {
+				const sprite = {
+					active: true,
+					exists: true,
+					alpha: 1,
+					x,
+					y,
+					destroy: jest.fn(() => {
+						sprite.active = false;
+						sprite.exists = false;
+					}),
+					setOrigin: jest.fn(),
+					setScale: jest.fn(),
+				};
+				sprites.push(sprite);
+				return sprite;
+			},
+		},
+		tween(this: unknown, target: Record<string, unknown>) {
+			tweenContexts.push(this);
+			let onComplete: (() => void) | undefined;
+			const tween: TestTween = {
+				onComplete: {
+					add: (callback) => {
+						onComplete = callback;
+					},
+				},
+				to: (destination) => {
+					tween.destination = destination;
+					return tween;
+				},
+				start: () => tween,
+				stop: jest.fn(),
+				complete: () => {
+					Object.assign(target, tween.destination);
+					onComplete?.();
+				},
+			};
+			tweens.push(tween);
+			return tween;
+		},
+		removeTweensFrom: jest.fn(),
+	};
 	return {
 		tweens,
 		sprites,
-		gameEngine: {
-			add: {
-				sprite: () => {
-					const sprite = {
-						alpha: 1,
-						x: 0,
-						y: 0,
-						destroy: jest.fn(),
-						setOrigin: jest.fn(),
-						setScale: jest.fn(),
-					};
-					sprites.push(sprite);
-					return sprite;
-				},
-			},
-			tween: () => {
-				let onComplete: (() => void) | undefined;
-				const tween: TestTween = {
-					onComplete: {
-						add: (callback) => {
-							onComplete = callback;
-						},
-					},
-					to: (destination) => {
-						tween.destination = destination;
-						return tween;
-					},
-					start: () => tween,
-					complete: () => onComplete?.(),
-				};
-				tweens.push(tween);
-				return tween;
-			},
-		},
+		tweenContexts,
+		gameEngine,
 		grid: {
 			hexAt: (x: number, y: number) =>
 				x >= 0 && x < 10 && y >= 0 && y < 10
@@ -72,6 +94,23 @@ function makeCloud(x: number, y: number, ownerX: number, ownerY: number): Cloud 
 		initialCount: 0,
 		damage: 10,
 	};
+}
+
+function mouthCreature() {
+	return {
+		x: 0,
+		y: 0,
+		grp: { x: 300, y: 200 },
+		sprite: {
+			x: 4,
+			y: -20,
+			originX: 0.5,
+			originY: 1,
+			scaleX: -1,
+			scaleY: 1,
+			frame: { realWidth: 100, realHeight: 120 },
+		},
+	} as unknown as Creature;
 }
 
 describe('pushCloudAway', () => {
@@ -135,6 +174,78 @@ describe('pushCloudAway', () => {
 		});
 	});
 
+	test("starts every particle at Swampler's mouth and drifts only after it arrives", () => {
+		const testGame = makeGame();
+		const onAnimationComplete = jest.fn();
+
+		spawnBadBreathCloud(
+			testGame as unknown as Game,
+			mouthCreature(),
+			[{ hex: { x: 1, y: 1, displayPos: { x: 90, y: 78 } } }],
+			false,
+			onAnimationComplete,
+		);
+
+		const particleCount = testGame.sprites.length;
+		const placementTweens = testGame.tweens.slice(0, particleCount);
+		const mouth = { x: 307, y: 103 };
+		expect(particleCount).toBeGreaterThan(0);
+		expect(testGame.sprites.every(({ x, y }) => x === mouth.x && y === mouth.y)).toBe(true);
+		expect(testGame.tweens).toHaveLength(particleCount);
+		expect(testGame.tweenContexts.every((context) => context === testGame.gameEngine)).toBe(true);
+		expect(onAnimationComplete).not.toHaveBeenCalled();
+
+		placementTweens[0].complete();
+		const driftTween = testGame.tweens[testGame.tweens.length - 1];
+		expect(testGame.tweens).toHaveLength(particleCount + 1);
+		expect(Math.abs((driftTween.destination?.x ?? 0) - testGame.sprites[0].x)).toBeLessThanOrEqual(
+			12,
+		);
+		expect(Math.abs((driftTween.destination?.y ?? 0) - testGame.sprites[0].y)).toBeLessThanOrEqual(
+			8,
+		);
+	});
+
+	test("preserves a cloud's particle layout while interrupting drift for a push", () => {
+		const testGame = makeGame();
+		const swampler = mouthCreature();
+		Object.assign(swampler, { x: 0, y: 0 });
+
+		spawnBadBreathCloud(testGame as unknown as Game, swampler, [
+			{ hex: { x: 1, y: 1, displayPos: { x: 90, y: 78 } } },
+		]);
+
+		const particleCount = testGame.sprites.length;
+		const placementTweens = testGame.tweens.slice(0, particleCount);
+		placementTweens.forEach((tween) => tween.complete());
+		const driftTweens = testGame.tweens.slice(particleCount);
+		const beforePush = testGame.sprites.map(({ x, y }) => ({ x, y }));
+		const cloud = (
+			testGame as unknown as Game & {
+				badBreathClouds: Cloud[];
+			}
+		).badBreathClouds[0];
+
+		expect(pushCloudAway(testGame as unknown as Game, cloud, [cloud])).toBe(true);
+
+		const pushTweens = testGame.tweens.slice(particleCount + driftTweens.length);
+		const oldHex = testGame.grid.hexAt(1, 1);
+		const newHex = testGame.grid.hexAt(cloud.hex.x, cloud.hex.y);
+		expect(oldHex).toBeDefined();
+		expect(newHex).toBeDefined();
+		if (!oldHex || !newHex) throw new Error('Expected both cloud hexes on the board');
+		const expectedDelta = {
+			x: newHex.displayPos.x - oldHex.displayPos.x,
+			y: newHex.displayPos.y - oldHex.displayPos.y,
+		};
+		expect(pushTweens).toHaveLength(particleCount);
+		expect(driftTweens.every((tween) => tween.stop.mock.calls.length === 1)).toBe(true);
+		pushTweens.forEach((tween, index) => {
+			expect(tween.destination?.x).toBeCloseTo(beforePush[index].x + expectedDelta.x);
+			expect(tween.destination?.y).toBeCloseTo(beforePush[index].y + expectedDelta.y);
+		});
+	});
+
 	test('waits for every emitted cloud particle before completing', () => {
 		const testGame = makeGame();
 		const onAnimationComplete = jest.fn();
@@ -147,16 +258,17 @@ describe('pushCloudAway', () => {
 			onAnimationComplete,
 		);
 
-		expect(testGame.tweens).toHaveLength(testGame.sprites.length);
+		const initialTweens = testGame.tweens.slice(0, testGame.sprites.length);
+		expect(initialTweens.length).toBe(testGame.sprites.length);
 		expect(testGame.sprites.length).toBeGreaterThan(0);
 		expect(onAnimationComplete).not.toHaveBeenCalled();
 
-		for (const tween of testGame.tweens.slice(0, -1)) {
+		for (const tween of initialTweens.slice(0, -1)) {
 			tween.complete();
 		}
 		expect(onAnimationComplete).not.toHaveBeenCalled();
 
-		testGame.tweens[testGame.tweens.length - 1].complete();
+		initialTweens[initialTweens.length - 1].complete();
 		expect(onAnimationComplete).toHaveBeenCalledTimes(1);
 	});
 });
