@@ -72,6 +72,60 @@ describe('HexGrid updateDisplay after a swap', () => {
 	});
 });
 
+describe('HexGrid active-unit cue', () => {
+	test("does not pulse the active unit's occupied hexes", () => {
+		const neighbor = {
+			hitBox: { x: 210, y: 80 },
+			adjacentHex: jest.fn(() => []),
+		};
+		const occupied = {
+			hitBox: { x: 100, y: 80 },
+			adjacentHex: jest.fn(() => [neighbor]),
+		};
+		const sprites: Array<{ x: number; y: number; alpha: number; setOrigin: jest.Mock }> = [];
+		const gameEngine = {
+			add: {
+				sprite: jest.fn(() => {
+					const sprite = {
+						x: 0,
+						y: 0,
+						alpha: 1,
+						setOrigin: jest.fn(),
+					};
+					sprites.push(sprite);
+					return sprite;
+				}),
+			},
+			tween: jest.fn(() => ({
+				to: jest.fn(() => ({
+					onComplete: {
+						addOnce: jest.fn(),
+					},
+				})),
+			})),
+		};
+		const grid = {
+			game: { gameEngine },
+			overlayHexesGroup: {},
+		};
+
+		HexGrid.prototype.showActiveUnitRings.call(
+			grid as never,
+			{ team: 0, hexagons: [occupied] } as never,
+			1,
+			600,
+		);
+
+		expect(sprites).toHaveLength(1);
+		expect(sprites[0]).toMatchObject({
+			x: neighbor.hitBox.x,
+			y: neighbor.hitBox.y,
+			alpha: 0,
+		});
+		expect(sprites[0].x).not.toBe(occupied.hitBox.x);
+	});
+});
+
 describe('HexGrid previewCreature query guards', () => {
 	beforeAll(() => {
 		(global as unknown as { Phaser?: unknown }).Phaser = {

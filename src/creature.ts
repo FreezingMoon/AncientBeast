@@ -173,6 +173,7 @@ type QueryMoveOptions = Partial<{
 	isAbility: boolean;
 	ownCreatureHexShade: boolean;
 	range: Hex[];
+	fadeInMovementRange: boolean;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	callback: (hex: Hex, args: any) => void;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -655,6 +656,15 @@ export class Creature {
 	activate() {
 		const restoringFromSnapshot = this._restoringFromSnapshot;
 		this._restoringFromSnapshot = false;
+		const game = this.game;
+
+		if (game.activeCreature === this) {
+			// Install the persistent active-tile highlight before the turn-start
+			// cue. The movement query is delayed, but the unit's own hexes should
+			// not depend on that query before becoming visible.
+			game.grid?.updateDisplay?.();
+		}
+
 		if (!restoringFromSnapshot) {
 			this.travelDist = 0;
 			this.oldEnergy = this.energy;
@@ -667,10 +677,9 @@ export class Creature {
 			this._plasmaFieldActiveTurn = this.isDarkPriest() && this.hasCreaturePlayerGotPlasma();
 
 			// Draw the eye to the unit whose turn just started (#1689)
-			this.game.grid?.showActiveUnitRings?.(this);
+			game.grid?.showActiveUnitRings?.(this);
 		}
 
-		const game = this.game;
 		const stats = this.stats;
 		const varReset = () => {
 			this.game.onReset(this);
@@ -1054,6 +1063,7 @@ export class Creature {
 				isAbility: false,
 				ownCreatureHexShade: true,
 				range: game.grid.getMovementRange(this.x, this.y, remainingMove, this.size, this.id),
+				fadeInMovementRange: true,
 				callback: function (hex: Hex, args) {
 					if (hex.x == args.creature.x && hex.y == args.creature.y) {
 						// Prevent null movement
@@ -1230,6 +1240,7 @@ export class Creature {
 
 					id: this.id,
 					hexes: o.range,
+					fadeInMovementRange: o.fadeInMovementRange,
 					ownCreatureHexShade: o.ownCreatureHexShade,
 					targeting: o.targeting,
 				});

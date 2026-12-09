@@ -248,6 +248,7 @@ describe('Hover cursor over occupied overlays', () => {
 			hexes: [hexes],
 			selectedHex: hexes[0],
 			queryGeneration: 0,
+			movementRangeFadeTweens: new Map(),
 			xray: jest.fn(),
 			refreshHoverState: jest.fn(),
 		});
@@ -361,6 +362,70 @@ describe('Hover cursor over occupied overlays', () => {
 
 			expect(first.hex.overlayClasses).not.toMatch(/\bhover\b/);
 			expect(first.addedSprites).toHaveLength(0);
+		});
+
+		test('fades a fresh movement range without touching the active footprint or redo', () => {
+			const { grid, hexes, first, second } = createQueryGrid();
+			const tweenTargets: { alpha: number }[] = [];
+			const onUpdates: Array<() => void> = [];
+			const onCompletes: Array<() => void> = [];
+			grid.game.gameEngine.tween = jest.fn((target: { alpha: number }) => {
+				tweenTargets.push(target);
+				const tween = {
+					duration: 0,
+					isRunning: true,
+					to: jest.fn(() => tween),
+					start: jest.fn(() => tween),
+					stop: jest.fn(() => tween),
+					yoyo: jest.fn(() => tween),
+					repeat: jest.fn(() => tween),
+					onUpdateCallback: jest.fn((callback: () => void) => {
+						onUpdates.push(callback);
+						return tween;
+					}),
+					onComplete: {
+						add: jest.fn(),
+						addOnce: jest.fn((callback: () => void) => onCompletes.push(callback)),
+					},
+				};
+				return tween;
+			});
+			Object.assign(grid.game.activeCreature, {
+				hexagons: [hexes[0]],
+				player: { flipped: false },
+				size: 1,
+			});
+
+			grid.queryHexes({
+				hexes,
+				targeting: false,
+				fillHexOnHover: false,
+				fadeInMovementRange: true,
+			});
+
+			expect(grid.game.gameEngine.tween).toHaveBeenCalledTimes(1);
+			expect(first.display.alpha).toBe(1);
+			expect(first.hex.forcedDisplayAlpha).toBeUndefined();
+			expect(second.display.alpha).toBe(0);
+			expect(second.hex.forcedDisplayAlpha).toBe(0);
+
+			tweenTargets[0].alpha = 0.4;
+			onUpdates[0]();
+			expect(second.display.alpha).toBeCloseTo(0.4);
+
+			grid.redoLastQuery();
+			expect(grid.game.gameEngine.tween).toHaveBeenCalledTimes(1);
+
+			const fadeTween = (grid.game.gameEngine.tween as jest.Mock).mock.results[0].value as {
+				stop: jest.Mock;
+			};
+			grid.queryHexes({ hexes: [] });
+			expect(fadeTween.stop).toHaveBeenCalledTimes(1);
+			expect(second.hex.forcedDisplayAlpha).toBeUndefined();
+
+			// A late callback from the cancelled tween must not revive stale state.
+			onCompletes[0]();
+			expect(second.hex.forcedDisplayAlpha).toBeUndefined();
 		});
 
 		test.each(['materialize_overlay', 'secondary_overlay'] as const)(

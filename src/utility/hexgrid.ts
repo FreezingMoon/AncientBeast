@@ -1,5 +1,5 @@
 import { Easing } from './easing';
-import type { GameEngine, SpriteHandle } from '../engine/types';
+import type { GameEngine, SpriteHandle, TweenHandle } from '../engine/types';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import $j from 'jquery';
 import { Direction, Hex } from './hex';
@@ -68,6 +68,7 @@ export interface QueryOptions {
 	minDistance: number;
 
 	isDirectionsQuery: boolean;
+	fadeInMovementRange: boolean;
 
 	/**
 	 * After this distance, the direction choice will be be visualised by shrunken hexes.
@@ -325,6 +326,7 @@ export class HexGrid {
 	materialize_overlay: any;
 	secondary_overlay: any;
 	lastQueryOpt: any;
+	private movementRangeFadeTweens = new Map<Hex, TweenHandle>();
 
 	/**
 	 * Bumped by every *fresh* query installed through queryHexes() — a redo of
@@ -1280,6 +1282,57 @@ export class HexGrid {
 		this.queryHexes(this.lastQueryOpt);
 	}
 
+	private cancelMovementRangeFade() {
+		const activeTweens = this.movementRangeFadeTweens;
+		if (!activeTweens) return;
+
+		activeTweens.forEach((tween, hex) => {
+			tween.stop();
+			hex.forcedDisplayAlpha = undefined;
+			if (hex.display?.active !== false) {
+				hex.updateStyle();
+			}
+		});
+		activeTweens.clear();
+	}
+
+	private fadeInMovementRange(hexes: Hex[], duration = 220) {
+		const activeFootprint = new Set(this.game.activeCreature?.hexagons ?? []);
+		const uniqueHexes = [...new Set(hexes)].filter(
+			(hex) => !activeFootprint.has(hex) && hex.reachable && hex.display?.active !== false,
+		);
+		const gameEngine = this.game.gameEngine;
+		if (!gameEngine || uniqueHexes.length === 0) return;
+
+		const activeTweens = this.movementRangeFadeTweens;
+		uniqueHexes.forEach((hex) => {
+			const targetAlpha = hex.display.alpha;
+			if (targetAlpha <= 0) return;
+
+			const tweenState = { alpha: 0 };
+			hex.forcedDisplayAlpha = 0;
+			hex.display.alpha = 0;
+
+			const tween = gameEngine
+				.tween(tweenState)
+				.to({ alpha: targetAlpha }, duration, Easing.Quadratic.Out, true);
+			activeTweens.set(hex, tween);
+			tween.onUpdateCallback(() => {
+				if (activeTweens.get(hex) !== tween) return;
+				hex.forcedDisplayAlpha = tweenState.alpha;
+				hex.display.alpha = tweenState.alpha;
+			});
+			tween.onComplete.addOnce(() => {
+				if (activeTweens.get(hex) !== tween) return;
+				activeTweens.delete(hex);
+				hex.forcedDisplayAlpha = undefined;
+				if (hex.display?.active !== false) {
+					hex.updateStyle();
+				}
+			});
+		});
+	}
+
 	/**
 	 * Re-evaluate hover state for the hex currently under the pointer.
 	 * Call this whenever freezedInput transitions to false so the cursor and
@@ -1298,12 +1351,14 @@ export class HexGrid {
 			return;
 		}
 
-		// Rings by step distance from the unit's footprint, up to `radius`.
-		const rings: Hex[][] = [creature.hexagons.slice()];
+		// Start outside the footprint: its persistent active highlight is installed
+		// synchronously at activation and must not flicker with the temporary cue.
+		const rings: Hex[][] = [];
 		const seen = new Set<Hex>(creature.hexagons);
-		while (rings.length <= radius) {
+		let current: Hex[] = creature.hexagons.slice();
+		while (rings.length < radius) {
 			const next: Hex[] = [];
-			for (const hex of rings[rings.length - 1]) {
+			for (const hex of current) {
 				for (const neighbor of hex.adjacentHex(1)) {
 					if (!seen.has(neighbor)) {
 						seen.add(neighbor);
@@ -1315,14 +1370,17 @@ export class HexGrid {
 				break;
 			}
 			rings.push(next);
+			current = next;
 		}
-
+		if (rings.length === 0) {
+			return;
+		}
 		const texture = `hex_p${creature.team}`;
 		const stepMS = totalMS / rings.length;
 		const fadeMS = Math.max(stepMS * 1.5, 100);
 
 		rings.forEach((ring, distance) => {
-			// The outermost ring goes first, the unit's own hexes last.
+			// The outermost ring goes first and the ring nearest the unit last.
 			const delay = (rings.length - 1 - distance) * stepMS;
 			ring.forEach((hex) => {
 				// The hit box is always pinned top-left on the hex's draw point, while
@@ -1418,6 +1476,7 @@ export class HexGrid {
 		const isFreshQuery = o !== this.lastQueryOpt;
 		if (isFreshQuery) {
 			this.queryGeneration++;
+			this.cancelMovementRangeFade();
 		}
 		const defaultOpt = {
 			fnOnConfirm: () => {
@@ -1454,6 +1513,7 @@ export class HexGrid {
 			flipped: false,
 			hideNonTarget: false,
 			ownCreatureHexShade: false,
+			fadeInMovementRange: false,
 			targeting: true,
 			fillHexOnHover: true,
 			fillOnlyHoveredCreature: false,
@@ -1620,6 +1680,9 @@ export class HexGrid {
 
 		if (o.callbackAfterQueryHexes) {
 			o.callbackAfterQueryHexes();
+		}
+		if (isFreshQuery && o.fadeInMovementRange && (game.animationQueue?.length ?? 0) === 0) {
+			this.fadeInMovementRange(o.hexes);
 		}
 
 		const onCreatureHover = (creature: Creature, queueEffect, hex: Hex) => {

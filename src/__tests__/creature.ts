@@ -141,6 +141,23 @@ describe('Creature', () => {
 			jest.useRealTimers();
 		});
 
+		test('installs the active tile highlight before the turn-start cue', () => {
+			const game = getQueryGameMock();
+			// @ts-ignore
+			const creature = new Creature(getCreatureObjMock(), game);
+			(game as MockGame).activeCreature = creature;
+			const queryMove = jest.spyOn(creature, 'queryMove');
+
+			creature.activate();
+
+			expect(game.grid.updateDisplay).toHaveBeenCalledTimes(1);
+			expect(game.grid.showActiveUnitRings).toHaveBeenCalledWith(creature);
+			expect(game.grid.updateDisplay.mock.invocationCallOrder[0]).toBeLessThan(
+				game.grid.showActiveUnitRings.mock.invocationCallOrder[0],
+			);
+			expect(queryMove).not.toHaveBeenCalled();
+		});
+
 		/**
 		 * `getGameMock()` builds a 100x100 board of `jest.fn()`-bearing hexes, which
 		 * is most of this file's heap. Nothing here looks at the board, so these
@@ -415,8 +432,12 @@ describe('Creature', () => {
 			creature.queryMove();
 
 			expect(grid.queryHexes).toHaveBeenCalled();
-			const args = grid.queryHexes.mock.calls[0][0] as { fillHexOnHover: boolean };
+			const args = grid.queryHexes.mock.calls[0][0] as {
+				fillHexOnHover: boolean;
+				fadeInMovementRange: boolean;
+			};
 			expect(args.fillHexOnHover).toBe(false);
+			expect(args.fadeInMovementRange).toBe(true);
 		});
 
 		test('movement hover redraw resets the query before tracing the new path', () => {
@@ -959,6 +980,7 @@ type MockGrid = {
 	forEachHex: jest.Mock;
 	xray: jest.Mock;
 	updateDisplay: jest.Mock;
+	showActiveUnitRings: jest.Mock;
 	getFlyingRange: jest.Mock;
 	orderCreatureZ: jest.Mock;
 	hexes: ReturnType<typeof getHexesMock>;
@@ -1084,6 +1106,7 @@ const getGameMock = () => {
 			forEachHex: jest.fn(),
 			xray: jest.fn(),
 			updateDisplay: jest.fn(),
+			showActiveUnitRings: jest.fn(),
 			getFlyingRange: jest.fn(() => []),
 			orderCreatureZ: jest.fn(),
 			fadeOutTempCreature: jest.fn(),
