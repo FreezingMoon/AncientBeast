@@ -1745,7 +1745,6 @@ export class Animations {
 										.to({ x: windupX, angle: dir > 0 ? -15 : 15 }, 150, Easing.Cubic.Out, true)
 										.onComplete.add(() => {
 											// Phase 4: Strike - rotate 90 deg, head horizontal over target
-											game.soundsys.playSFX('sounds/swing2');
 											const fullH = malletSprite.height * 1.0;
 											const fullW = malletSprite.width * 1.0;
 											// Head (right side when horizontal) at right edge of target area
