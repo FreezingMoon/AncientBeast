@@ -432,6 +432,16 @@ export class Hex {
 				}
 				grid.cancelDeferredActiveHexDashedClear();
 				const previousMouseHex = grid.lastMouseHex;
+
+				if (rejectIfTurnFrozen(game)) {
+					// Still record the pointer position so refreshHoverState() can
+					// re-evaluate the hover once freezedInput is cleared after an
+					// ability animation, but do not strip the query's reachable
+					// overlay visuals (e.g. hex_path) while the turn is frozen.
+					grid.lastMouseHex = this;
+					return;
+				}
+
 				if (previousMouseHex && previousMouseHex !== this) {
 					const previousCreature =
 						previousMouseHex.creature instanceof Creature ? previousMouseHex.creature : undefined;
@@ -451,8 +461,6 @@ export class Hex {
 				// `lastMouseHex` is backed by the input module, so this is the one
 				// place hover position is recorded.
 				grid.lastMouseHex = this;
-
-				if (rejectIfTurnFrozen(game)) return;
 
 				if (!game.UI || game.UI.dashopen || shouldUseDirectTouchInput()) return;
 
