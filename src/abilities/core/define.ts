@@ -53,9 +53,7 @@ function wireDeclarativeDefaults<S extends object>(
 export function defineAbilities<S extends object = object>(
 	G: Game,
 	unitId: string,
-	defs: UnitAbilityTuple<S> & ThisType<Ability & AbilityDeclarativeSpecs & S>,
+	defs: UnitAbilityTuple<S> & ThisType<Ability & S>,
 ): void {
-	(G.abilities as Record<string, AbilityDefinition<S>[]>)[unitId] = defs.map((def) =>
-		wireDeclarativeDefaults(def),
-	);
+	G.abilities[unitId] = defs.map((def) => wireDeclarativeDefaults(def));
 }

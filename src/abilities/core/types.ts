@@ -165,8 +165,6 @@ export interface AbilityDeclarativeSpecs {
 	modifiers?: DamageModifierMap;
 }
 
-export type AbilityDefinition<S = object> = Partial<Omit<Ability, 'type'>> &
-	AbilityDeclarativeSpecs &
-	S;
+export type AbilityDefinition<S = object> = Partial<Ability> & AbilityDeclarativeSpecs & S;
 
 export type { AbilitySlot, PierceThroughBehavior, Trigger };

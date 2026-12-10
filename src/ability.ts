@@ -8,9 +8,40 @@ import { CreatureType } from './data';
 import { isTeam, Team } from './utility/team';
 import * as arrayUtils from './utility/arrayUtils';
 import Game from './game';
-import { Player, ScoreEvent } from './player';
+import { Player } from './player';
 import { Point } from './utility/pointfacade';
 import { getVisibilityAwareDelay } from './utility/time';
+import {
+	AbilityType,
+	type AbilityEffect,
+	type Condition,
+	type Cost,
+	type CostSpec,
+	type DamageModifierMap,
+	type HitsPerTurnSpec,
+	type Requirement,
+	type Target,
+	type TargetSpec,
+	type UpgradeValueSpec,
+} from './abilities/core/types';
+import {
+	applyCost as applyAbilityCost,
+	resolveCosts as resolveAbilityCosts,
+} from './abilities/core/cost';
+import {
+	announceUpgrade as announceAbilityUpgrade,
+	hasUpgrade as checkHasUpgrade,
+	isAbilityUpgraded,
+	isUpgradedPerUse as checkIsUpgradedPerUse,
+	upgradeValue as resolveUpgradeValue,
+	usesLeftBeforeUpgrade as getUsesLeftBeforeUpgrade,
+} from './abilities/core/upgrade';
+import { queryTarget } from './abilities/core/targeting';
+import { canUseAbility, resolveHitsPerTurn } from './abilities/core/usability';
+import {
+	areaDamage as applyAreaDamage,
+	getTargets as getTargetsInHexes,
+} from './abilities/core/actions';
 
 /**
  * Ability Class
@@ -53,26 +84,7 @@ export type Trigger =
 
 export type PierceThroughBehavior = 'stop' | 'targetOnly' | 'pierce';
 
-// Could get rid of the union and optionals by creating a separate (or conditional) type for Dark Priest's Cost
-// This might narrow down the types in the constructor by checking `creature.name`
-type Cost = {
-	special?: string;
-	plasma?: string | number;
-	energy?: number;
-	health?: number;
-};
-
-type Requirement = { plasma?: number; energy?: number } | Cost;
-
-type Target = { hexesHit: number; target: Creature };
-
-type AbilityEffect = {
-	special?: string;
-	offense?: number;
-	defense?: number;
-	regrowth?: number;
-	frost?: number;
-};
+export { AbilityType, type AbilityEffect, type Cost, type Requirement, type Target };
 
 type OffensiveBuff = number;
 type DefensiveBuff = number;
@@ -96,9 +108,13 @@ export class Ability {
 	// These properties come from extending a specific ability from `src/abilities`
 	requirements?: Requirement | undefined;
 	costs?: Cost | undefined;
+	usability?: Condition[];
+	costSpec?: CostSpec;
+	targeting?: TargetSpec;
+	hitsPerTurn?: HitsPerTurnSpec;
+	modifiers?: DamageModifierMap;
 	trigger?: Trigger;
 	triggerFunc?: () => Trigger;
-	require?: (req?: Damage | Hex) => boolean;
 	query?: () => unknown;
 	affectedByMatSickness?: boolean;
 	/** Show ability range preview on hover even if ability has no query UI (e.g., passive abilities). */
@@ -241,8 +257,17 @@ export class Ability {
 
 		const data = game.retrieveCreatureStats(creature.type);
 		$j.extend(true, this, game.abilities[data.id]?.[abilityID], data.ability_info[abilityID]);
+		this.resolveCosts();
 		if (this.requirements === undefined && this.costs !== undefined) {
 			this.requirements = this.costs;
+		}
+		if (
+			this.query === undefined &&
+			this.targeting !== undefined &&
+			this.getTrigger() === 'onQuery'
+		) {
+			const spec = this.targeting;
+			this.query = () => queryTarget(this, this.targeting ?? spec);
 		}
 
 		/**
@@ -326,9 +351,45 @@ export class Ability {
 		}
 	}
 
+	/**
+	 * Slot category (`Passive`, `Basic`, `Special`, or `Ultimate`).
+	 */
+	get type(): AbilityType {
+		return this.id as unknown as AbilityType;
+	}
+
+	/**
+	 * Evaluate declarative usability (`costSpec` -> `testRequirements()` ->
+	 * `usability` conditions -> `hitsPerTurn` -> `targeting`).
+	 */
+	canUse(arg?: Damage | Hex): boolean {
+		return canUseAbility(this, arg);
+	}
+
+	/**
+	 * Default usability requirement check; overridden by ability definitions that
+	 * provide an explicit `require` function.
+	 */
+	require(req?: Damage | Hex): boolean {
+		return this.canUse(req);
+	}
+
+	/**
+	 * Pick `spec.upgraded` when this ability is upgraded, otherwise `spec.regular`.
+	 */
+	upgradeValue<T>(spec: UpgradeValueSpec<T>): T {
+		return resolveUpgradeValue(this, spec);
+	}
+
+	/**
+	 * Synchronize `costs` and `requirements` from `costSpec` if configured.
+	 */
+	resolveCosts(): Cost | undefined {
+		return resolveAbilityCosts(this, this.costSpec);
+	}
+
 	hasUpgrade() {
-		// @ts-expect-error ts-2339
-		return this.game.abilityUpgrades >= 0 && this.upgraded;
+		return checkHasUpgrade(this);
 	}
 
 	setUpgraded() {
@@ -342,7 +403,7 @@ export class Ability {
 	 * @return Is upgrade per use.
 	 */
 	isUpgradedPerUse(): boolean {
-		return this.trigger === 'onQuery';
+		return checkIsUpgradedPerUse(this);
 	}
 
 	/**
@@ -350,15 +411,7 @@ export class Ability {
 	 * @return Uses left before upgrade.
 	 */
 	usesLeftBeforeUpgrade(): number {
-		const game = this.game;
-
-		if (this.isUpgradedPerUse()) {
-			// @ts-expect-error ts-2339
-			return game.abilityUpgrades - this.timesUsed;
-		}
-
-		// @ts-expect-error ts-2339
-		return game.abilityUpgrades - this.creature.turnsActive;
+		return getUsesLeftBeforeUpgrade(this);
 	}
 
 	/**
@@ -366,7 +419,7 @@ export class Ability {
 	 * @return Is upgraded
 	 */
 	isUpgraded(): boolean {
-		return !this.hasUpgrade() ? false : this.usesLeftBeforeUpgrade() <= 0;
+		return isAbilityUpgraded(this);
 	}
 
 	/**
@@ -434,7 +487,13 @@ export class Ability {
 
 		this.applyCost();
 		if (!this._disableCooldowns) {
-			this.setUsed(true); // Should always be here
+			const maxUses =
+				this.hitsPerTurn !== undefined ? resolveHitsPerTurn(this, this.hitsPerTurn) : 1;
+			if (this.timesUsedThisTurn + 1 >= maxUses) {
+				this.setUsed(true); // Should always be here
+			} else {
+				this.setUsed(false);
+			}
 		}
 		game.channels.creature.emit('abilityend', { creature: this.creature });
 		game.UI.btnDelay.changeState('disabled');
@@ -504,26 +563,7 @@ export class Ability {
 	 * creature's turn-end for round-based (passive) ones.
 	 */
 	announceUpgrade(): void {
-		const game = this.game;
-		const upgradeMark = '%CreatureColor' + this.creature.id + '%▲%EndCreatureColor%';
-		game.log(this.title + ' has been upgraded ' + upgradeMark);
-		// Upgrade bonus uniqueness managed by preventing multiple bonuses
-		// with the same ability ID (which is an index 0,1,2,3 into the creature's abilities) and the same creature ID
-		const bonus: ScoreEvent = {
-			type: 'upgrade',
-			ability: this.id,
-			creature: this.creature,
-		};
-
-		const matchingBonus = (score: ScoreEvent) =>
-			score.type === bonus.type &&
-			score.ability === bonus.ability &&
-			score.creature.id === bonus.creature.id;
-
-		// Only add the bonus when it has not already been awarded
-		if (!this.creature.player.score.find(matchingBonus)) {
-			this.creature.player.score.push(bonus);
-		}
+		announceAbilityUpgrade(this);
 	}
 
 	/**
@@ -820,22 +860,7 @@ export class Ability {
 	 */
 
 	getTargets(hexes: Hex[]): Target[] {
-		const targets: Record<number, Target> = {};
-		const targetsList: Target[] = [];
-
-		hexes.forEach((item) => {
-			if (item.creature instanceof Creature) {
-				if (targets[item.creature.id] === undefined) {
-					targets[item.creature.id] = { hexesHit: 0, target: item.creature };
-
-					targetsList.push(targets[item.creature.id]);
-				}
-
-				targets[item.creature.id].hexesHit += 1; // Unit has been found
-			}
-		});
-
-		return targetsList;
+		return getTargetsInHexes(hexes);
 	}
 
 	/**
@@ -843,6 +868,7 @@ export class Ability {
 	 * @return cost
 	 */
 	getFormattedCosts(): string | false {
+		this.resolveCosts();
 		if (this.costs) {
 			return this.getFormattedDamages(this.costs);
 		}
@@ -926,22 +952,7 @@ export class Ability {
 	 * targets : Array : Example : target = [ { target: crea1, hexesHit: 2 }, { target: crea2, hexesHit: 1 } ]
 	 */
 	areaDamage(attacker: Creature, damages, effects, targets: Target[], ignoreRetaliation: boolean) {
-		let multiKill = 0;
-		for (let i = 0, len = targets.length; i < len; i++) {
-			if (targets[i] === undefined) {
-				continue;
-			}
-
-			const dmg = new Damage(attacker, damages, targets[i].hexesHit, effects, this.game);
-			const damageResult = targets[i].target.takeDamage(dmg, {
-				ignoreRetaliation,
-			});
-			multiKill += damageResult.kill ? 1 : 0;
-		}
-
-		if (multiKill > 1) {
-			attacker.player.score.push({ type: 'combo', kills: multiKill });
-		}
+		applyAreaDamage(this, attacker, damages, effects, targets, ignoreRetaliation);
 	}
 
 	/**
@@ -1015,6 +1026,7 @@ export class Ability {
 	 * @return Return true if ability requirements are met.
 	 */
 	testRequirements(): boolean {
+		this.resolveCosts();
 		const game = this.game;
 		const def = {
 				plasma: 0,
@@ -1120,34 +1132,7 @@ export class Ability {
 	}
 
 	applyCost() {
-		const game = this.game;
-		const creature = this.creature;
-
-		if (this.costs === undefined) {
-			return;
-		}
-
-		$j.each(this.costs, (key: string, value: number) => {
-			if (typeof value == 'number') {
-				if (key == 'health') {
-					creature.hint(value.toString(), 'damage');
-					game.log('%CreatureName' + creature.id + '% loses ' + value + ' health');
-				} else if (key === 'energy') {
-					value += creature.stats.reqEnergy;
-				}
-
-				creature[key] = Math.max(creature[key] - value, 0); // Cap
-			}
-		});
-
-		if (this._infiniteEnergy && creature.stats.energy > 0) {
-			creature.energy = creature.stats.energy;
-		}
-
-		creature.updateHealth();
-		if (creature.id == game.activeCreature?.id) {
-			game.UI.energyBar.animSize(creature.energy / creature.stats.energy);
-		}
+		applyAbilityCost(this);
 	}
 
 	/**

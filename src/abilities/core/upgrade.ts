@@ -35,8 +35,7 @@ export function upgradeValue<T>(
  * disabled match-wide.
  */
 export function hasUpgrade(ability: Pick<Ability, 'game' | 'upgraded'>): boolean {
-	const threshold = (ability.game as { abilityUpgrades?: number } | undefined)?.abilityUpgrades;
-	return typeof threshold === 'number' && threshold >= 0 && Boolean(ability.upgraded);
+	return ability.game.abilityUpgrades >= 0 && Boolean(ability.upgraded);
 }
 
 /**
@@ -54,8 +53,7 @@ export function isUpgradedPerUse(ability: Pick<Ability, 'trigger'>): boolean {
 export function usesLeftBeforeUpgrade(
 	ability: Pick<Ability, 'game' | 'timesUsed' | 'creature' | 'trigger' | 'isUpgradedPerUse'>,
 ): number {
-	const threshold =
-		(ability.game as { abilityUpgrades?: number } | undefined)?.abilityUpgrades ?? 0;
+	const threshold = ability.game.abilityUpgrades;
 	const perUse =
 		typeof ability.isUpgradedPerUse === 'function'
 			? ability.isUpgradedPerUse()
