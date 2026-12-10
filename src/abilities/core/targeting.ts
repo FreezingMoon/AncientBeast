@@ -141,25 +141,33 @@ export function getTargetHexes(ability: Ability, spec: TargetSpec): Hex[] {
 	}
 }
 
+function hasBoundedCreatureRange(spec: CreatureTargetSpec): boolean {
+	return Boolean(spec.hexes || spec.pattern || spec.distance !== undefined);
+}
+
+function hasBoundedHexRange(spec: HexTargetSpec): boolean {
+	return Boolean(
+		spec.hexes || spec.flyingRange !== undefined || spec.pattern || spec.distance !== undefined,
+	);
+}
+
 /**
  * Test whether at least one valid target exists for `spec`, populating
- * `ability._abilityRangeHexes` for UI hover previews and setting
- * `ability.message` to `noTarget` when no valid target is available.
+ * `ability._abilityRangeHexes` ONLY when no valid target is available (and
+ * never with `grid.allhexes`), and setting `ability.message` to `noTarget`
+ * when no valid target is found.
  */
 export function hasValidTarget(ability: Ability, spec: TargetSpec): boolean {
 	switch (spec.kind) {
-		case 'self': {
-			const hexes = getTargetHexes(ability, spec);
-			ability._abilityRangeHexes = hexes;
+		case 'self':
 			return Boolean(ability.creature);
-		}
 
 		case 'creature': {
 			const hexes = getTargetHexes(ability, spec);
 			const optTest = spec.optTest;
 			const ignoreCreatureTest = spec.ignoreCreatureTest;
-			ability._abilityRangeHexes = hexes;
-			return ability.atLeastOneTarget(hexes, {
+			const prevRangeHexes = ability._abilityRangeHexes;
+			const found = ability.atLeastOneTarget(hexes, {
 				team: spec.team ?? Team.Enemy,
 				...(optTest ? { optTest: (c: typeof ability.creature) => optTest(c, ability) } : {}),
 				...(ignoreCreatureTest
@@ -171,12 +179,21 @@ export function hasValidTarget(ability: Ability, spec: TargetSpec): boolean {
 					? { pierceThroughBehavior: spec.pierceThroughBehavior }
 					: {}),
 			});
+			if (!found && !hasBoundedCreatureRange(spec)) {
+				ability._abilityRangeHexes = prevRangeHexes;
+			}
+			return found;
 		}
 
 		case 'hex': {
+			if (spec.requireNonEmpty === false) {
+				return true;
+			}
 			const hexes = getTargetHexes(ability, spec);
-			ability._abilityRangeHexes = hexes;
-			if (spec.requireNonEmpty !== false && hexes.length === 0) {
+			if (hexes.length === 0) {
+				if (hasBoundedHexRange(spec)) {
+					ability._abilityRangeHexes = hexes;
+				}
 				if (ability.game?.msg?.abilities?.noTarget) {
 					ability.message = ability.game.msg.abilities.noTarget;
 				}
@@ -187,13 +204,13 @@ export function hasValidTarget(ability: Ability, spec: TargetSpec): boolean {
 
 		case 'area': {
 			const hexes = getTargetHexes(ability, spec);
-			ability._abilityRangeHexes = hexes;
 			if (spec.requireCreature) {
 				return ability.atLeastOneTarget(hexes, {
 					team: spec.team ?? Team.Both,
 				});
 			}
 			if (hexes.length === 0) {
+				ability._abilityRangeHexes = hexes;
 				if (ability.game?.msg?.abilities?.noTarget) {
 					ability.message = ability.game.msg.abilities.noTarget;
 				}
@@ -209,7 +226,6 @@ export function hasValidTarget(ability: Ability, spec: TargetSpec): boolean {
 			const choices = spec.choices(ability);
 			const flatHexes = choices.reduce<Hex[]>((acc, choice) => acc.concat(choice), []);
 			const optTest = spec.optTest;
-			ability._abilityRangeHexes = flatHexes;
 			const requireCreature = spec.requireCreature ?? true;
 			if (requireCreature) {
 				return ability.atLeastOneTarget(flatHexes, {
@@ -280,7 +296,7 @@ export function queryTarget(
 				fnOnConfirm(...args: unknown[]) {
 					confirm(...args);
 				},
-				id: crea.id,
+				...(spec.id !== undefined ? { id: spec.id } : {}),
 				hexes: getTargetHexes(ability, spec),
 				hideNonTarget: spec.hideNonTarget ?? true,
 			});

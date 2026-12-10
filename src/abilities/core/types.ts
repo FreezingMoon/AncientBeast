@@ -74,6 +74,7 @@ export interface CreatureTargetSpec {
 
 export interface HexTargetSpec {
 	kind: 'hex';
+	id?: number;
 	pattern?: AugmentedMatrix;
 	invertFlipped?: boolean;
 	distance?: NumericTargetValue;
