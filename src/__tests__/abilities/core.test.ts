@@ -715,7 +715,7 @@ describe('Modular ability core primitives', () => {
 			const selfAb = new Ability(caster, 0, game);
 			const animSpy0 = jest.spyOn(selfAb, 'animation').mockImplementation(() => undefined);
 			expect(selfAb.targeting && hasValidTarget(selfAb, selfAb.targeting)).toBe(true);
-			expect(selfAb._abilityRangeHexes).toEqual([selfHex]);
+			expect(selfAb._abilityRangeHexes).toBeUndefined();
 			selfAb.query?.();
 			expect(game.grid.querySelf).toHaveBeenCalledTimes(1);
 			game.grid.querySelf.mock.calls[0][0].fnOnConfirm(caster, { foo: 1 }, { meta: true });
@@ -732,7 +732,7 @@ describe('Modular ability core primitives', () => {
 			const creatureAb2 = new Ability(mirrorEmptyCaster, 1, game);
 			expect(creatureAb1.canUse()).toBe(true);
 			expect(creatureAb2.canUse()).toBe(false);
-			expect(creatureAb1._abilityRangeHexes).toEqual([enemyHex]);
+			expect(creatureAb1._abilityRangeHexes).toBeUndefined();
 			expect(creatureAb2._abilityRangeHexes).toEqual([farHex]);
 
 			const animSpy1 = jest.spyOn(creatureAb1, 'animation').mockImplementation(() => undefined);
@@ -1108,16 +1108,18 @@ describe('Modular ability core primitives', () => {
 			// Bonfire Spring range increases by accumulatedTeleportRange when upgraded.
 			const bonfire = abolished.abilities[2];
 			expect(bonfire.require()).toBe(true);
+			bonfire.query?.();
 			expect(game.grid.getFlyingRange).toHaveBeenLastCalledWith(4, 4, 6, 3, 1);
 			bonfire.setUpgraded();
 			bonfire.timesUsed = game.abilityUpgrades;
 			expect(bonfire.require()).toBe(true);
+			bonfire.query?.();
 			expect(game.grid.getFlyingRange).toHaveBeenLastCalledWith(4, 4, 8, 3, 1);
 
 			// Greater Pyre deals 20 base burn, 30 upgraded burn (via whenUpgraded(10)), without mutating ability.damages.
 			const pyre = abolished.abilities[3];
 			expect(pyre.require()).toBe(true);
-			expect(pyre._abilityRangeHexes).toHaveLength(2);
+			expect(pyre._abilityRangeHexes).toBeUndefined();
 
 			pyre.activate?.();
 			const unupgradedHit = (enemy.takeDamage as jest.Mock).mock.calls[0][0] as Damage;
@@ -1130,6 +1132,195 @@ describe('Modular ability core primitives', () => {
 			const upgradedHit = (enemy.takeDamage as jest.Mock).mock.calls[1][0] as Damage;
 			expect(upgradedHit.damages.burn).toBe(30);
 			expect(pyre.damages?.burn).toBe(20);
+		});
+	});
+
+	describe('review-triage regressions', () => {
+		test('hasValidTarget never sets _abilityRangeHexes on success and never falls back to grid.allhexes', () => {
+			const selfHex = game.grid.hexes[4][4];
+			const enemyHex = game.grid.hexes[4][5];
+			const caster = makeMockCreature({
+				id: 1,
+				team: 0,
+				type: 'custom',
+				x: 4,
+				y: 4,
+				hexagons: [selfHex],
+				getHexMap: jest.fn(() => [enemyHex]),
+			});
+			const enemy = makeMockCreature({ id: 2, team: 1, x: 5, y: 4 });
+			enemyHex.creature = enemy;
+			game.creatures[1] = caster;
+			game.creatures[2] = enemy;
+
+			defineAbilities(game, 'test-unit', [
+				{
+					trigger: 'onQuery',
+					targeting: targetCreature({ team: Team.Enemy, pattern: matrices.front1hex }),
+				},
+				{
+					trigger: 'onQuery',
+					targeting: targetCreature({ team: Team.Enemy }),
+				},
+				{
+					trigger: 'onQuery',
+					targeting: targetArea({ pattern: matrices.front1hex, requireCreature: false }),
+				},
+				{
+					trigger: 'onQuery',
+					targeting: targetChoice({ team: Team.Enemy, choices: () => [[enemyHex]] }),
+				},
+			]);
+
+			const boundedCreature = new Ability(caster, 0, game);
+			expect(boundedCreature.require?.()).toBe(true);
+			expect(boundedCreature._abilityRangeHexes).toBeUndefined();
+
+			// Unbounded targetCreature (e.g. Target Locking) must never leak grid.allhexes into _abilityRangeHexes on failure.
+			enemyHex.creature = undefined;
+			const unboundedCreature = new Ability(caster, 1, game);
+			expect(unboundedCreature.require?.()).toBe(false);
+			expect(unboundedCreature._abilityRangeHexes).toBeUndefined();
+
+			const areaAb = new Ability(caster, 2, game);
+			expect(areaAb.require?.()).toBe(true);
+			expect(areaAb._abilityRangeHexes).toBeUndefined();
+
+			enemyHex.creature = enemy;
+			const choiceAb = new Ability(caster, 3, game);
+			expect(choiceAb.require?.()).toBe(true);
+			expect(choiceAb._abilityRangeHexes).toBeUndefined();
+		});
+
+		test('targetHex with requireNonEmpty: false does not invoke hexes() during hasValidTarget / require()', () => {
+			const caster = makeMockCreature({ id: 1, team: 0, type: 'custom' });
+			game.creatures[1] = caster;
+			const hexesSpy = jest.fn(() => [game.grid.hexes[4][4]]);
+
+			defineAbilities(game, 'test-unit', [
+				{ trigger: 'onStartPhase' },
+				{
+					trigger: 'onQuery',
+					targeting: targetHex({ hexes: hexesSpy, requireNonEmpty: false }),
+				},
+				{ trigger: 'onQuery' },
+				{ trigger: 'onQuery' },
+			]);
+
+			const ab = new Ability(caster, 1, game);
+			expect(ab.require?.()).toBe(true);
+			expect(hexesSpy).not.toHaveBeenCalled();
+
+			ab.query?.();
+			expect(hexesSpy).toHaveBeenCalledTimes(1);
+		});
+
+		test('queryTarget for kind: hex omits id unless explicitly provided (preserving queryHexes default id: 0)', () => {
+			const caster = makeMockCreature({ id: 7, team: 0, type: 'custom' });
+			game.creatures[7] = caster;
+			const target = game.grid.hexes[4][4];
+
+			const ab = new Ability(caster, 1, game);
+			queryTarget(ab, targetHex({ hexes: () => [target] }));
+			expect(game.grid.queryHexes).toHaveBeenCalledTimes(1);
+			const defaultCall = game.grid.queryHexes.mock.calls[0][0] as Record<string, unknown>;
+			expect('id' in defaultCall).toBe(false);
+
+			queryTarget(ab, targetHex({ hexes: () => [target], id: 42 }));
+			const explicitCall = game.grid.queryHexes.mock.calls[1][0] as Record<string, unknown>;
+			expect(explicitCall.id).toBe(42);
+		});
+
+		test('Ability without a loaded module keeps ability.require === undefined', () => {
+			const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+			const caster = makeMockCreature({ id: 1, team: 0, type: 'unloaded-unit' });
+			game.retrieveCreatureStats = jest.fn(() => ({
+				id: 'missing-module-id',
+				ability_info: [{}, {}, {}, {}],
+			}));
+
+			const ab = new Ability(caster, 1, game);
+			expect(ab.require).toBeUndefined();
+			expect(typeof ab.require).toBe('undefined');
+			consoleErrorSpy.mockRestore();
+		});
+
+		test('Cyber-Wolf Target Locking shows "No rocket launched." even when energy is also insufficient', () => {
+			loadCyberWolfAbilities(game);
+			const wolf = makeMockCreature({
+				id: 1,
+				team: 0,
+				type: 'A3',
+				energy: 0,
+			});
+			game.creatures[1] = wolf;
+			wolf.abilities = [0, 1, 2, 3].map((slot) => new Ability(wolf, slot as 0 | 1 | 2 | 3, game));
+
+			const targetLocking = wolf.abilities[3];
+			expect(targetLocking.require?.()).toBe(false);
+			expect(targetLocking.message).toBe('No rocket launched.');
+		});
+
+		test('hitsPerTurn handles both synchronous and deferred end() without double-counting', () => {
+			const caster = makeMockCreature({ id: 1, team: 0, type: 'custom' });
+			game.creatures[1] = caster;
+
+			// 1. Synchronous end() inside activate()
+			defineAbilities(game, 'test-unit', [
+				{ trigger: 'onStartPhase' },
+				{
+					trigger: 'onQuery',
+					hitsPerTurn: 2,
+					activate() {
+						this.end();
+					},
+				},
+				{
+					trigger: 'onQuery',
+					hitsPerTurn: 2,
+					activate() {
+						// Deferred: end() runs after postActivate()
+					},
+				},
+				{ trigger: 'onQuery' },
+			]);
+
+			const syncAb = new Ability(caster, 1, game);
+			const syncUsedCalls: boolean[] = [];
+			jest.spyOn(syncAb, 'setUsed').mockImplementation((val: boolean) => {
+				syncUsedCalls.push(val);
+				syncAb.used = val;
+			});
+			syncAb.activate?.();
+			syncAb.postActivate();
+			expect(syncUsedCalls).toEqual([false]);
+			expect(syncAb.timesUsedThisTurn).toBe(1);
+			syncAb.activate?.();
+			syncAb.postActivate();
+			expect(syncUsedCalls).toEqual([false, true]);
+			expect(syncAb.timesUsedThisTurn).toBe(2);
+
+			// 2. Deferred end() after postActivate() already incremented timesUsedThisTurn
+			const deferredAb = new Ability(caster, 2, game);
+			const deferredUsedCalls: boolean[] = [];
+			jest.spyOn(deferredAb, 'setUsed').mockImplementation((val: boolean) => {
+				deferredUsedCalls.push(val);
+				deferredAb.used = val;
+			});
+
+			// First activation: postActivate() increments timesUsedThisTurn to 1, then deferred end() runs
+			deferredAb.activate?.();
+			deferredAb.postActivate();
+			expect(deferredAb.timesUsedThisTurn).toBe(1);
+			deferredAb.end();
+			expect(deferredUsedCalls).toEqual([false]);
+
+			// Second activation: postActivate() increments timesUsedThisTurn to 2, then deferred end() runs
+			deferredAb.activate?.();
+			deferredAb.postActivate();
+			expect(deferredAb.timesUsedThisTurn).toBe(2);
+			deferredAb.end();
+			expect(deferredUsedCalls).toEqual([false, true]);
 		});
 	});
 });
