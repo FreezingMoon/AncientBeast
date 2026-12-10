@@ -129,7 +129,7 @@ export default (G: Game) => {
 		bindMudBathEffect(effect),
 	);
 
-	defineAbilities(G, '33uwxa3', [
+	defineAbilities<object>(G, '33uwxa3', [
 		// First Ability: Spa Goggles
 		{
 			trigger: 'onCreatureMove',
@@ -203,6 +203,13 @@ export default (G: Game) => {
 				distance: 1,
 				stopOnCreature: false,
 			}),
+
+			require() {
+				if (!this.testRequirements()) {
+					return false;
+				}
+				return this.atLeastOneTarget(this.creature.adjacentHexes(1), { team: Team.Enemy });
+			},
 
 			activate(path: Hex[], args: { direction: number }) {
 				this.end();
