@@ -1108,18 +1108,17 @@ describe('Modular ability core primitives', () => {
 			// Bonfire Spring range increases by accumulatedTeleportRange when upgraded.
 			const bonfire = abolished.abilities[2];
 			expect(bonfire.require()).toBe(true);
-			bonfire.query?.();
 			expect(game.grid.getFlyingRange).toHaveBeenLastCalledWith(4, 4, 6, 3, 1);
+			expect(bonfire._abilityRangeHexes).toBe(game.grid.getFlyingRange.mock.results[0].value);
 			bonfire.setUpgraded();
 			bonfire.timesUsed = game.abilityUpgrades;
 			expect(bonfire.require()).toBe(true);
-			bonfire.query?.();
 			expect(game.grid.getFlyingRange).toHaveBeenLastCalledWith(4, 4, 8, 3, 1);
 
 			// Greater Pyre deals 20 base burn, 30 upgraded burn (via whenUpgraded(10)), without mutating ability.damages.
 			const pyre = abolished.abilities[3];
 			expect(pyre.require()).toBe(true);
-			expect(pyre._abilityRangeHexes).toBeUndefined();
+			expect(pyre._abilityRangeHexes).toHaveLength(2);
 
 			pyre.activate?.();
 			const unupgradedHit = (enemy.takeDamage as jest.Mock).mock.calls[0][0] as Damage;
@@ -1321,6 +1320,33 @@ describe('Modular ability core primitives', () => {
 			expect(deferredAb.timesUsedThisTurn).toBe(2);
 			deferredAb.end();
 			expect(deferredUsedCalls).toEqual([false, true]);
+		});
+
+		test('Swine-Thug Baseball Baton does not populate _abilityRangeHexes when an adjacent enemy exists', () => {
+			loadSwineThugAbilities(game);
+			const adjHex = game.grid.hexes[4][5];
+			const enemy = makeMockCreature({ id: 2, team: 1, x: 5, y: 4 });
+			const swine = makeMockCreature({
+				id: 1,
+				team: 0,
+				type: 'A1',
+				name: 'Swine Thug',
+				x: 4,
+				y: 4,
+				adjacentHexes: jest.fn(() => [adjHex]),
+			});
+			game.creatures[1] = swine;
+			game.creatures[2] = enemy;
+			swine.abilities = [0, 1, 2, 3].map((slot) => new Ability(swine, slot as 0 | 1 | 2 | 3, game));
+
+			const baton = swine.abilities[1];
+			adjHex.creature = enemy;
+			expect(baton.require?.()).toBe(true);
+			expect(baton._abilityRangeHexes).toBeUndefined();
+
+			adjHex.creature = undefined;
+			expect(baton.require?.()).toBe(false);
+			expect(baton._abilityRangeHexes).toEqual([adjHex]);
 		});
 	});
 });
