@@ -133,10 +133,12 @@ export function notDisabledBy(effectName: string, failMessage?: string): Conditi
  *   4. `targeting` validity (`hasValidTarget`)
  */
 export function canUseAbility(ability: UsableAbility, arg?: Damage | Hex): boolean {
-	resolveCosts(ability, ability.costSpec);
-
-	if (typeof ability.testRequirements === 'function' && !ability.testRequirements()) {
-		return false;
+	if (typeof ability.testRequirements === 'function') {
+		if (!ability.testRequirements()) {
+			return false;
+		}
+	} else {
+		resolveCosts(ability, ability.costSpec);
 	}
 
 	if (ability.usability) {

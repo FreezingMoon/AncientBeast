@@ -36,7 +36,6 @@ import {
 	upgradeValue as resolveUpgradeValue,
 	usesLeftBeforeUpgrade as getUsesLeftBeforeUpgrade,
 } from './abilities/core/upgrade';
-import { queryTarget } from './abilities/core/targeting';
 import { canUseAbility, resolveHitsPerTurn } from './abilities/core/usability';
 import {
 	areaDamage as applyAreaDamage,
@@ -115,6 +114,7 @@ export class Ability {
 	modifiers?: DamageModifierMap;
 	trigger?: Trigger;
 	triggerFunc?: () => Trigger;
+	require?: (req?: Damage | Hex) => boolean;
 	query?: () => unknown;
 	affectedByMatSickness?: boolean;
 	/** Show ability range preview on hover even if ability has no query UI (e.g., passive abilities). */
@@ -231,12 +231,16 @@ export class Ability {
 	/** Internal flag: prevents atLeastOneTarget from overwriting _abilityRangeHexes
 	 * while testDirections is aggregating per-direction hex lists. */
 	_inDirectionTest: boolean;
+	private _postActivatedSinceEnd = false;
+	private _endCalledBeforePostActivate = false;
 
 	/** Unit ids already complained about for a missing ability module. */
 	private static reportedMissingAbilityModules = new Set<string>();
 
 	resetTimesUsed(): void {
 		this.timesUsedThisTurn = 0;
+		this._postActivatedSinceEnd = false;
+		this._endCalledBeforePostActivate = false;
 	}
 
 	directions: [1, 1, 1, 1, 1, 1];
@@ -257,14 +261,6 @@ export class Ability {
 		this.resolveCosts();
 		if (this.requirements === undefined && this.costs !== undefined) {
 			this.requirements = this.costs;
-		}
-		if (
-			this.query === undefined &&
-			this.targeting !== undefined &&
-			this.getTrigger() === 'onQuery'
-		) {
-			const spec = this.targeting;
-			this.query = () => queryTarget(this, this.targeting ?? spec);
 		}
 
 		/**
@@ -361,14 +357,6 @@ export class Ability {
 	 */
 	canUse(arg?: Damage | Hex): boolean {
 		return canUseAbility(this, arg);
-	}
-
-	/**
-	 * Default usability requirement check; overridden by ability definitions that
-	 * provide an explicit `require` function.
-	 */
-	require(req?: Damage | Hex): boolean {
-		return this.canUse(req);
 	}
 
 	/**
@@ -483,10 +471,18 @@ export class Ability {
 		}
 
 		this.applyCost();
+		const usedCount = this._postActivatedSinceEnd
+			? this.timesUsedThisTurn
+			: this.timesUsedThisTurn + 1;
+		if (this._postActivatedSinceEnd) {
+			this._postActivatedSinceEnd = false;
+		} else {
+			this._endCalledBeforePostActivate = true;
+		}
 		if (!this._disableCooldowns) {
 			const maxUses =
 				this.hitsPerTurn !== undefined ? resolveHitsPerTurn(this, this.hitsPerTurn) : 1;
-			if (this.timesUsedThisTurn + 1 >= maxUses) {
+			if (usedCount >= maxUses) {
 				this.setUsed(true); // Should always be here
 			} else {
 				this.setUsed(false);
@@ -539,6 +535,11 @@ export class Ability {
 	postActivate(): void {
 		this.timesUsed++;
 		this.timesUsedThisTurn++;
+		if (this._endCalledBeforePostActivate) {
+			this._endCalledBeforePostActivate = false;
+		} else {
+			this._postActivatedSinceEnd = true;
+		}
 
 		// Update upgrade information
 		this.game.UI.updateAbilityUpgrades();
