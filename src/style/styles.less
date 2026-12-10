@@ -666,6 +666,11 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 
 .button#delay {
 	background-image: url('assets/icons/delay.svg');
+	transition: background-image 0.3s linear, opacity 0.25s ease;
+
+	&.undoIcon {
+		background-image: url('assets/icons/undo.svg');
+	}
 
 	&.cancelIcon {
 		background-image: url('assets/icons/cancel.svg') !important;

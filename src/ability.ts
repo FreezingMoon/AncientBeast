@@ -440,12 +440,19 @@ export class Ability {
 		game.UI.btnDelay.changeState('disabled');
 		game.UI.selectAbility(-1);
 
+		const isActiveQueryAbility =
+			this.creature === game.activeCreature && this.getTrigger() === 'onQuery';
+
 		if (this.getTrigger() === 'onQuery' && !deferredEnding) {
 			game.activeCreature?.queryMove();
 		} else if (this.getTrigger() === 'onQuery' && deferredEnding) {
 			// Keep input frozen until the ability's animation calls queryMove().
 			game.freezedInput = true;
 			game._deferredQueryMovePending++;
+		}
+
+		if (isActiveQueryAbility) {
+			game.onTurnActionCommitted?.();
 		}
 	}
 
@@ -533,6 +540,9 @@ export class Ability {
 		const game = this.game;
 		// Gamelog Event Registration
 		if (game.triggers.onQuery.test(this.getTrigger())) {
+			if (this.creature === game.activeCreature) {
+				game.captureUndoSnapshot?.(this.creature);
+			}
 			// The unit that owns this ability performed the action. Passing it
 			// explicitly keeps replay aligned when an ability fires for a
 			// creature other than the active one.

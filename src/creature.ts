@@ -1097,6 +1097,7 @@ export class Creature {
 						},
 						path: movePath.map((pathHex) => ({ x: pathHex.x, y: pathHex.y })),
 					};
+					game.captureUndoSnapshot?.(args.creature);
 					// Stamp the mover so replay can wait for this creature's turn.
 					// `activeCreature` is normally the same one, but a move can be
 					// recorded from a creature that is only just becoming active.
@@ -1116,6 +1117,7 @@ export class Creature {
 							game.activeCreature?.queryMove();
 						},
 					});
+					game.onTurnActionCommitted?.();
 				},
 			},
 			// Overwrite any fields of `defaultOptions` that were provided in `options`
