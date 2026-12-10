@@ -11,6 +11,7 @@ import { buttonSlide } from './ui/button';
 import { getRandomDemoSettings, installDemoMode } from './ui/demo-mode';
 import { normalizeLobbyCode } from './multiplayer/types';
 import { applyPortraitScale, refreshScale } from './display/scale';
+import { isEditableTarget } from './input/hotkey-gate';
 import { installTouchSlideHover } from './input/touch-slide-hover';
 
 import { installAvatarStyles } from './style/avatar-styles';
@@ -540,36 +541,7 @@ $j(() => {
 		$j('#fullscreen').addClass('disabled');
 	}
 
-	const isTyping = (event) => {
-		const target = event.target as HTMLElement;
-		if (!target) {
-			return false;
-		}
-
-		if (target.tagName === 'TEXTAREA' || target.isContentEditable) {
-			return true;
-		}
-
-		if (target.tagName !== 'INPUT') {
-			return false;
-		}
-
-		const input = target as HTMLInputElement;
-		return [
-			'text',
-			'search',
-			'url',
-			'tel',
-			'email',
-			'password',
-			'number',
-			'date',
-			'month',
-			'week',
-			'time',
-			'datetime-local',
-		].includes(input.type);
-	};
+	const isTyping = (event) => isEditableTarget(event?.target);
 
 	const togglePlayer = (index: number) => {
 		const $player = $j(`#player${index}`);

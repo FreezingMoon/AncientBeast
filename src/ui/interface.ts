@@ -28,7 +28,12 @@ import { applyBuffDebuffStyle } from './buffs-debuffs';
 import { getRandomSummonCandidates, getSummonCandidates } from '../utility/summon-candidates';
 import { OpenCollectiveBanner, isThirdPartyContentBlocked } from './open-collective-banner';
 import { onPointerUp } from '../input/input';
-import { isScoreboardHotkey, isUtilityHotkey as isUtilityHotkeyEvent } from '../input/hotkey-gate';
+import {
+	isEditableTarget,
+	isScoreboardHotkey,
+	isUndoHotkey,
+	isUtilityHotkey as isUtilityHotkeyEvent,
+} from '../input/hotkey-gate';
 import { setHandCursor } from '../display/cursor';
 import { Tutorial } from './tutorial';
 import type { SpriteHandle } from '../engine/types';
@@ -1619,6 +1624,9 @@ export class UI {
 			$j(document).off('keydown.ingameHotkeys');
 			$j(document).on('keydown.ingameHotkeys', (rawEvent) => {
 				const e = rawEvent as unknown as KeyboardEvent;
+				if (isEditableTarget(e.target)) {
+					return;
+				}
 				const keydownAction = ingameHotkeys[e.code] && ingameHotkeys[e.code].onkeydown;
 				const isScoreboardOpen = !this.$scoreboard.hasClass('hide');
 				const isInterfaceViewOpen = this.isInterfaceViewOpen();
@@ -1684,7 +1692,8 @@ export class UI {
 
 				if (keydownAction !== undefined) {
 					const shouldPreventDefault =
-						e.code !== 'Escape' || isInterfaceViewOpen || this.activeAbility;
+						(e.code !== 'Escape' || isInterfaceViewOpen || this.activeAbility) &&
+						(e.code !== 'KeyZ' || isUndoHotkey(e));
 
 					if (shouldPreventDefault && !(e.code === 'Tab' && e.shiftKey)) {
 						e.preventDefault();
@@ -1696,7 +1705,7 @@ export class UI {
 			$j(document).off('keyup.ingameHotkeys');
 			$j(document).on('keyup.ingameHotkeys', (rawEvent) => {
 				const e = rawEvent as unknown as KeyboardEvent;
-				if (game.freezedInput) {
+				if (isEditableTarget(e.target) || game.freezedInput) {
 					return;
 				}
 

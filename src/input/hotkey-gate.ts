@@ -33,6 +33,56 @@ const hasNoModifierKeys = (event: KeyboardEvent) =>
 const isShiftOnly = (event: KeyboardEvent) =>
 	event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
 
+const EDITABLE_INPUT_TYPES = new Set([
+	'text',
+	'search',
+	'url',
+	'tel',
+	'email',
+	'password',
+	'number',
+	'date',
+	'month',
+	'week',
+	'time',
+	'datetime-local',
+]);
+
+/**
+ * True when a key event originates inside a text-entry control (`<textarea>`,
+ * `contenteditable`, or a text-like `<input>`), where hotkeys must yield to
+ * typing and native editing shortcuts like Ctrl+Z.
+ */
+export const isEditableTarget = (target: EventTarget | null | undefined): boolean => {
+	if (!target || typeof target !== 'object') {
+		return false;
+	}
+	const el = target as Partial<HTMLElement>;
+	const tagName = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
+	if (tagName === 'TEXTAREA' || el.isContentEditable === true) {
+		return true;
+	}
+	if (typeof (el as Element).getAttribute === 'function') {
+		const ce = (el as Element).getAttribute('contenteditable');
+		if (ce === '' || ce === 'true') {
+			return true;
+		}
+	}
+	if (tagName !== 'INPUT') {
+		return false;
+	}
+	const inputType = ((el as HTMLInputElement).type || 'text').toLowerCase();
+	return EDITABLE_INPUT_TYPES.has(inputType);
+};
+
+/**
+ * Ctrl+Z / Cmd+Z (without Shift or Alt): Undo Move hotkey.
+ * Kept out of `isUtilityHotkey` and `isScoreboardHotkey` so frozen-input and
+ * scoreboard filters naturally block it.
+ */
+export const isUndoHotkey = (event: KeyboardEvent): boolean =>
+	event.code === 'KeyZ' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey;
+
 export const isFullscreenHotkey = (event: KeyboardEvent) =>
 	event.code === 'KeyF' && isShiftOnly(event);
 

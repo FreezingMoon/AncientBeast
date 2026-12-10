@@ -1,4 +1,5 @@
 import { DEBUG } from '../debug';
+import { isUndoHotkey } from '../input/hotkey-gate';
 import { UI } from './interface';
 
 function isFramedModalOpen() {
@@ -141,6 +142,9 @@ export class Hotkeys {
 			} else {
 				if (this.ui.game.botController?.isBotTurn()) {
 					this.ui.showCancelIconOnButton(this.ui.btnDelay.$button);
+					return;
+				}
+				if (this.ui.isUndoButtonMode()) {
 					return;
 				}
 				this.ui.btnDelay.triggerClick();
@@ -286,6 +290,26 @@ export class Hotkeys {
 			this.ui.game.gamelog.save();
 		} else {
 			this.ui.btnExit.triggerClick();
+		}
+	}
+
+	pressZ(event: KeyboardEvent) {
+		const isRepeat =
+			Boolean(event.repeat) ||
+			Boolean((event as unknown as { originalEvent?: { repeat?: boolean } }).originalEvent?.repeat);
+		if (isRepeat || !isUndoHotkey(event)) {
+			return;
+		}
+		if (this.ui.tutorial?.isActive || this.ui.dashopen) {
+			return;
+		}
+		if (this.ui.game.botController?.isBotTurn()) {
+			return;
+		}
+		if (this.ui.game.canUndo?.()) {
+			this.ui.setBrandLogoVisible?.(false);
+			this.ui.game.grid?.showGrid?.(false);
+			this.ui.game.undoLastAction();
 		}
 	}
 	pressTab(event) {
@@ -560,6 +584,11 @@ export function getHotKeys(hk) {
 		KeyX: {
 			onkeydown(event) {
 				hk.pressX(event);
+			},
+		},
+		KeyZ: {
+			onkeydown(event) {
+				hk.pressZ(event);
 			},
 		},
 		Tab: {
