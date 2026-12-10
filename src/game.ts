@@ -53,6 +53,7 @@ import { DEBUG_DISABLE_GAME_STATUS_CONSOLE_LOG, DEBUG_DISABLE_MUSIC } from './de
 import { Point, configure as configurePointFacade } from './utility/pointfacade';
 import { full as version } from './utility/version';
 import { Ability } from './ability';
+import type { AbilityDefinition } from './abilities/core/types';
 import { Effect } from './effect';
 import { GameConfig } from './script';
 import { Trap } from './utility/trap';
@@ -182,7 +183,7 @@ export default class Game {
 	 * creatureData :       Array :     Array containing all data for the creatures
 	 *
 	 */
-	abilities: Record<string, Partial<Ability>[]>;
+	abilities: Record<string, AbilityDefinition[]>;
 	players: Player[];
 	creatures: Creature[];
 	traps: Trap[];
@@ -209,6 +210,7 @@ export default class Game {
 		this.gameStateMachine.transition(nextState);
 	}
 	pauseTime: number;
+	abilityUpgrades?: number;
 	unitDrops: number;
 	minimumTurnBeforeFleeing: number;
 	availableCreatures: Record<string, CreatureType>;
