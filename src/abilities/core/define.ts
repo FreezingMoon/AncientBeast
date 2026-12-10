@@ -6,11 +6,14 @@ import { queryTarget } from './targeting';
 import type { AbilityDeclarativeSpecs, AbilityDefinition } from './types';
 import { canUseAbility } from './usability';
 
+export type BoundAbilityDefinition<S extends object = object> = AbilityDefinition<S> &
+	ThisType<Ability & S>;
+
 export type UnitAbilityTuple<S extends object = object> = [
-	AbilityDefinition<S>,
-	AbilityDefinition<S>,
-	AbilityDefinition<S>,
-	AbilityDefinition<S>,
+	BoundAbilityDefinition<S>,
+	BoundAbilityDefinition<S>,
+	BoundAbilityDefinition<S>,
+	BoundAbilityDefinition<S>,
 ];
 
 function wireDeclarativeDefaults<S extends object>(

@@ -152,7 +152,6 @@ export class Ability {
 	_disableCooldowns: boolean;
 	_infiniteEnergy: boolean;
 
-	_energyNormal?: number;
 	_energySelfUpgraded: number;
 	mbuff?: OffensiveBuff;
 	obuff?: DefensiveBuff;
@@ -223,8 +222,6 @@ export class Ability {
 	_getUsesPerTurn: () => 1 | 2;
 
 	_effectName: string;
-
-	_getDamage: (path: Hex[]) => any;
 
 	/**
 	 * Hexes that were checked when this ability last returned noTarget.
