@@ -2290,9 +2290,14 @@ export default class Game {
 				this.turnThrottle = false;
 				this.UI.btnSkipTurn.changeState(this.isTurnActionUnavailable() ? 'disabled' : 'normal');
 
-				if (this.activeCreature?.canWait && this.queue.queue.length > 1) {
+				if (
+					!this.turnHadCommittedAction &&
+					this.activeCreature?.canWait &&
+					this.queue.queue.length > 1
+				) {
 					this.UI.btnDelay.changeState(this.isTurnActionUnavailable() ? 'disabled' : 'normal');
 				}
+				this.UI?.updateDelayUndoButton?.();
 
 				o.callback.apply();
 			},
@@ -2377,9 +2382,14 @@ export default class Game {
 			() => {
 				this.turnThrottle = false;
 				this.UI.btnSkipTurn.changeState(this.isTurnActionUnavailable() ? 'disabled' : 'normal');
-				if (this.activeCreature?.canWait && !this.queue.isCurrentEmpty()) {
+				if (
+					!this.turnHadCommittedAction &&
+					this.activeCreature?.canWait &&
+					!this.queue.isCurrentEmpty()
+				) {
 					this.UI.btnDelay.changeState(this.isTurnActionUnavailable() ? 'disabled' : 'slideIn');
 				}
+				this.UI?.updateDelayUndoButton?.(true);
 
 				o.callback.apply();
 			},
@@ -3968,7 +3978,7 @@ export default class Game {
 	onTurnActionCommitted(): void {
 		this.turnHadCommittedAction = true;
 		const refreshButton = () => {
-			(this.UI as { updateDelayUndoButton?: () => void } | undefined)?.updateDelayUndoButton?.();
+			this.UI?.updateDelayUndoButton?.();
 		};
 		if (
 			!this.freezedInput &&
@@ -4092,7 +4102,7 @@ export default class Game {
 		} catch (error) {
 			this._undoSlot = null;
 			console.debug?.('[Undo] Snapshot restore skipped:', error);
-			(this.UI as { updateDelayUndoButton?: () => void } | undefined)?.updateDelayUndoButton?.();
+			this.UI?.updateDelayUndoButton?.();
 			return false;
 		}
 
@@ -4203,7 +4213,7 @@ export default class Game {
 		this.undoUsedRoundByPlayer.set(player.id, this.turn);
 		this._undoSlot = null;
 		this.turnHadCommittedAction = !undoSlot.delayWasAvailable;
-		(this.UI as { updateDelayUndoButton?: () => void } | undefined)?.updateDelayUndoButton?.();
+		this.UI?.updateDelayUndoButton?.();
 
 		if (active) {
 			this.log(`%CreatureName${active.id}% undoes the last action`);

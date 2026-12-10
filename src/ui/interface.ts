@@ -87,6 +87,16 @@ const ABILITY_COST_FLASH_MS = 1000;
 /** Fade in/out duration of that cost preview. */
 const ABILITY_COST_FADE_MS = 250;
 
+export function getUndoShortcutLabel(
+	platformOrUserAgent: string | undefined = typeof navigator !== 'undefined'
+		? navigator.platform || navigator.userAgent
+		: undefined,
+): string {
+	return /Mac|iPhone|iPad|iPod/i.test(platformOrUserAgent ?? '')
+		? 'hotkey \u2318Z'
+		: 'hotkey Ctrl+Z';
+}
+
 export function areTurnActionButtonsDisabled(game: Game): boolean {
 	const activePlayer = game.activeCreature?.player;
 	return (
@@ -975,13 +985,15 @@ export class UI {
 		);
 		this.buttons.push(this.btnSkipTurn);
 
-		// Delay Unit Button
+		// Delay / Undo Move Button
 		const canPreviewDelay = () =>
 			!this.dashopen &&
+			!this.isUndoButtonMode() &&
 			!game.turnThrottle &&
+			!game.turnHadCommittedAction &&
 			!game.botController.isBotTurn() &&
 			Boolean(game.activeCreature?.canWait) &&
-			!game.queue.isCurrentEmpty();
+			(game.queue.getCurrentQueueLength?.() ?? game.queue.queue.length) > 1;
 		this.btnDelay = new Button(
 			{
 				$button: $j('#delay.button'),
@@ -996,15 +1008,25 @@ export class UI {
 				},
 				click: () => {
 					if (!this.dashopen) {
+						if (game.botController.isBotTurn()) {
+							this.showCancelIconOnButton(this.btnDelay.$button);
+							return;
+						}
+
+						if (this.isUndoButtonMode()) {
+							if (game.canUndo?.()) {
+								game.undoLastAction();
+							}
+							return;
+						}
+
 						if (
 							game.turnThrottle ||
-							game.botController.isBotTurn() ||
+							game.turnHadCommittedAction ||
 							!game.activeCreature?.canWait ||
-							game.queue.isCurrentEmpty()
+							game.queue.isCurrentEmpty() ||
+							(game.queue.getCurrentQueueLength?.() ?? game.queue.queue.length) <= 1
 						) {
-							if (game.botController.isBotTurn()) {
-								this.showCancelIconOnButton(this.btnDelay.$button);
-							}
 							return;
 						}
 
@@ -5525,6 +5547,58 @@ export class UI {
 		$bannerBox.text(message);
 	}
 
+	isUndoButtonMode(): boolean {
+		return Boolean(this.btnDelay?.$button?.hasClass('undoIcon')) || Boolean(this.game.canUndo?.());
+	}
+
+	updateDelayUndoButton(useSlideIn = false): void {
+		const game = this.game;
+		const btn = this.btnDelay;
+		if (!btn?.$button) {
+			return;
+		}
+		const $button = btn.$button;
+		const $desc = $button.next('.desc');
+		const turnDisabled = areTurnActionButtonsDisabled(game);
+
+		if (!turnDisabled && game.canUndo?.()) {
+			this.queue?.clearDelayPreview?.();
+			$button.addClass('undoIcon');
+			btn.changeState(useSlideIn ? ButtonStateEnum.slideIn : ButtonStateEnum.normal);
+			if ($desc?.length) {
+				$desc.find('span').text('Undo Move');
+				$desc.find('.shortcut').text(getUndoShortcutLabel());
+				$desc.find('p').text('Revert your last action. Once per round.');
+			}
+			return;
+		}
+
+		$button.removeClass('undoIcon');
+		if ($desc?.length) {
+			$desc.find('span').text('Delay Unit');
+			$desc.find('.shortcut').text('hotkey D');
+			$desc
+				.find('p')
+				.text('Delayed creatures will act at the end of the round, if alive and still able to.');
+		}
+
+		const creature = game.activeCreature;
+		const canDelay =
+			!turnDisabled &&
+			!game.turnThrottle &&
+			!game.turnHadCommittedAction &&
+			Boolean(creature?.canWait) &&
+			(game.queue?.getCurrentQueueLength?.() ?? game.queue?.queue?.length ?? 0) > 1;
+
+		btn.changeState(
+			canDelay
+				? useSlideIn
+					? ButtonStateEnum.slideIn
+					: ButtonStateEnum.normal
+				: ButtonStateEnum.disabled,
+		);
+	}
+
 	updateActivebox() {
 		const game = this.game,
 			creature = game.activeCreature,
@@ -5590,6 +5664,7 @@ export class UI {
 				areTurnActionButtonsDisabled(game) ? ButtonStateEnum.disabled : ButtonStateEnum.normal,
 			);
 			this.btnFullscreen.changeState(ButtonStateEnum.normal);
+			this.updateDelayUndoButton(false);
 
 			// Snap all elements to the overlapping stacked position (disables slot transitions).
 			// Must happen before data updates so no transitioned property can fire mid-change.
@@ -5620,11 +5695,7 @@ export class UI {
 					turnActionButtonsDisabled ? ButtonStateEnum.disabled : ButtonStateEnum.slideIn,
 				);
 				this.btnFullscreen.changeState(ButtonStateEnum.slideIn);
-				if (creature.canWait && game.queue.getCurrentQueueLength() > 1) {
-					this.btnDelay.changeState(
-						turnActionButtonsDisabled ? ButtonStateEnum.disabled : ButtonStateEnum.slideIn,
-					);
-				}
+				this.updateDelayUndoButton(true);
 				// Show skip/delay/abilities as not-allowed during bot turns
 				const isBotTurn = game.botController.isBotTurn();
 				$j('#rightpanel').toggleClass('bot-turn', isBotTurn);
