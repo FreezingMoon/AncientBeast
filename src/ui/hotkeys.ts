@@ -306,10 +306,9 @@ export class Hotkeys {
 		if (this.ui.game.botController?.isBotTurn()) {
 			return;
 		}
-		if (this.ui.game.canUndo?.()) {
+		if (this.ui.game.canUndo?.() && this.ui.game.undoLastAction()) {
 			this.ui.setBrandLogoVisible?.(false);
 			this.ui.game.grid?.showGrid?.(false);
-			this.ui.game.undoLastAction();
 		}
 	}
 	pressTab(event) {
