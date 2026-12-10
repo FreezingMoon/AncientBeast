@@ -1,9 +1,13 @@
+import $j from 'jquery';
 import { describe, expect, jest, test } from '@jest/globals';
 import type Game from '../../game';
+import { Hotkeys } from '../../ui/hotkeys';
 import {
+	UI,
 	areMetaPowersEnabledForBuild,
 	areTurnActionButtonsDisabled,
 	formatTutorialQuickInfo,
+	getUndoShortcutLabel,
 	shouldShowRoundMarkerGrid,
 } from '../../ui/interface';
 
@@ -73,5 +77,122 @@ describe('meta powers build availability', () => {
 
 	test('keeps meta powers disabled for Vercel production builds', () => {
 		expect(areMetaPowersEnabledForBuild('production', 'production')).toBe(false);
+	});
+});
+
+describe('Delay / Undo Move UI button and hotkeys', () => {
+	test('formats platform-appropriate Undo Move shortcut labels', () => {
+		expect(getUndoShortcutLabel('MacIntel')).toBe('hotkey \u2318Z');
+		expect(getUndoShortcutLabel('Linux x86_64')).toBe('hotkey Ctrl+Z');
+	});
+
+	test('updateDelayUndoButton toggles undoIcon, tooltip copy, and Delay availability', () => {
+		document.body.innerHTML = `
+			<div class="panel-control delay-control">
+				<div id="delay" class="button"></div>
+				<div class="desc">
+					<div class="arrow"></div>
+					<div class="shortcut">hotkey D</div>
+					<span>Delay Unit</span>
+					<p>Delayed creatures will act at the end of the round, if alive and still able to.</p>
+				</div>
+			</div>
+		`;
+		const $button = $j('#delay.button');
+		const changeState = jest.fn((state: string) => {
+			$button.toggleClass('disabled', state === 'disabled');
+		});
+		let canUndo = true;
+		let turnHadCommittedAction = true;
+		let canWait = true;
+		const clearDelayPreview = jest.fn();
+
+		const fakeUi = {
+			game: {
+				activeCreature: {
+					player: { controller: 'human' },
+					get canWait() {
+						return canWait;
+					},
+				},
+				multiplayer: false,
+				isReplayInProgress: false,
+				turnThrottle: false,
+				get turnHadCommittedAction() {
+					return turnHadCommittedAction;
+				},
+				isSeatBotControlled: () => false,
+				canUndo: () => canUndo,
+				queue: { getCurrentQueueLength: () => 2 },
+			},
+			btnDelay: { $button, changeState },
+			queue: { clearDelayPreview },
+			isUndoButtonMode: UI.prototype.isUndoButtonMode,
+			updateDelayUndoButton: UI.prototype.updateDelayUndoButton,
+		} as unknown as UI;
+
+		fakeUi.updateDelayUndoButton();
+		expect(clearDelayPreview).toHaveBeenCalledTimes(1);
+		expect($button.hasClass('undoIcon')).toBe(true);
+		expect(changeState).toHaveBeenLastCalledWith('normal');
+		expect($button.next('.desc').find('span').text()).toBe('Undo Move');
+		expect($button.next('.desc').find('p').text()).toBe('Revert your last action. Once per round.');
+
+		// Simulate undoing the first action of the turn -> Delay becomes available again
+		canUndo = false;
+		turnHadCommittedAction = false;
+		canWait = true;
+		fakeUi.updateDelayUndoButton();
+		expect($button.hasClass('undoIcon')).toBe(false);
+		expect(changeState).toHaveBeenLastCalledWith('normal');
+		expect($button.next('.desc').find('span').text()).toBe('Delay Unit');
+		expect($button.next('.desc').find('.shortcut').text()).toBe('hotkey D');
+
+		// Simulate undoing the second action of the turn -> Delay stays disabled
+		turnHadCommittedAction = true;
+		fakeUi.updateDelayUndoButton();
+		expect($button.hasClass('undoIcon')).toBe(false);
+		expect(changeState).toHaveBeenLastCalledWith('disabled');
+	});
+
+	test('Hotkeys#pressD ignores Undo mode and Hotkeys#pressZ triggers Undo on Ctrl+Z / Cmd+Z only', () => {
+		const triggerClick = jest.fn();
+		const undoLastAction = jest.fn();
+		let undoMode = true;
+		const fakeUi = {
+			dashopen: false,
+			tutorial: { isActive: false },
+			btnDelay: { triggerClick, $button: $j('<div></div>') },
+			isUndoButtonMode: () => undoMode,
+			setBrandLogoVisible: jest.fn(),
+			game: {
+				botController: { isBotTurn: () => false },
+				canUndo: () => undoMode,
+				undoLastAction,
+				grid: { showGrid: jest.fn() },
+			},
+		} as unknown as UI;
+
+		const hotkeys = new Hotkeys(fakeUi);
+
+		hotkeys.pressD(new KeyboardEvent('keydown', { code: 'KeyD' }));
+		expect(triggerClick).not.toHaveBeenCalled();
+		expect(undoLastAction).not.toHaveBeenCalled();
+
+		// Bare Z and repeat Ctrl+Z must be ignored
+		hotkeys.pressZ(new KeyboardEvent('keydown', { code: 'KeyZ' }));
+		hotkeys.pressZ(new KeyboardEvent('keydown', { code: 'KeyZ', ctrlKey: true, repeat: true }));
+		expect(undoLastAction).not.toHaveBeenCalled();
+
+		// Ctrl+Z and Cmd+Z trigger undoLastAction
+		hotkeys.pressZ(new KeyboardEvent('keydown', { code: 'KeyZ', ctrlKey: true }));
+		expect(undoLastAction).toHaveBeenCalledTimes(1);
+		hotkeys.pressZ(new KeyboardEvent('keydown', { code: 'KeyZ', metaKey: true }));
+		expect(undoLastAction).toHaveBeenCalledTimes(2);
+
+		// Once back in Delay mode, D triggers btnDelay
+		undoMode = false;
+		hotkeys.pressD(new KeyboardEvent('keydown', { code: 'KeyD' }));
+		expect(triggerClick).toHaveBeenCalledTimes(1);
 	});
 });

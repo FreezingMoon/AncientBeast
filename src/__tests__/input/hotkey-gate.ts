@@ -3,7 +3,9 @@ import { describe, expect, test } from '@jest/globals';
 
 import {
 	isAudioModeHotkey,
+	isEditableTarget,
 	isScoreboardHotkey,
+	isUndoHotkey,
 	isUtilityHotkey,
 	type HotkeyGateContext,
 } from '../../input/hotkey-gate';
@@ -125,5 +127,60 @@ describe('isScoreboardHotkey', () => {
 		for (const code of ['KeyA', 'KeyQ', 'KeyW', 'KeyE', 'Space', 'Backquote']) {
 			expect(isScoreboardHotkey(key(code))).toBe(false);
 		}
+		expect(isScoreboardHotkey(key('KeyZ', { ctrlKey: true }))).toBe(false);
+		expect(isScoreboardHotkey(key('KeyZ', { metaKey: true }))).toBe(false);
+	});
+});
+
+describe('isUndoHotkey', () => {
+	test('accepts Ctrl+Z and Meta+Z without Shift or Alt', () => {
+		expect(isUndoHotkey(key('KeyZ', { ctrlKey: true }))).toBe(true);
+		expect(isUndoHotkey(key('KeyZ', { metaKey: true }))).toBe(true);
+	});
+
+	test('rejects bare Z, Shift+Z, Ctrl+Shift+Z, Alt+Z, and other keys', () => {
+		expect(isUndoHotkey(key('KeyZ'))).toBe(false);
+		expect(isUndoHotkey(key('KeyZ', shift))).toBe(false);
+		expect(isUndoHotkey(key('KeyZ', { ctrlKey: true, shiftKey: true }))).toBe(false);
+		expect(isUndoHotkey(key('KeyZ', { metaKey: true, shiftKey: true }))).toBe(false);
+		expect(isUndoHotkey(key('KeyZ', { ctrlKey: true, altKey: true }))).toBe(false);
+		expect(isUndoHotkey(key('KeyZ', { altKey: true }))).toBe(false);
+		expect(isUndoHotkey(key('KeyY', { ctrlKey: true }))).toBe(false);
+	});
+
+	test('is excluded from utility hotkeys so frozen input blocks Undo Move', () => {
+		expect(isUtilityHotkey(key('KeyZ', { ctrlKey: true }), context())).toBe(false);
+		expect(isUtilityHotkey(key('KeyZ', { metaKey: true }), context())).toBe(false);
+	});
+});
+
+describe('isEditableTarget', () => {
+	test('identifies textarea, contenteditable, and text-like inputs', () => {
+		const textarea = document.createElement('textarea');
+		textarea.id = 'chatinput';
+		expect(isEditableTarget(textarea)).toBe(true);
+
+		for (const inputType of ['text', 'search', 'email', 'password', 'number', 'url']) {
+			const input = document.createElement('input');
+			input.type = inputType;
+			expect(isEditableTarget(input)).toBe(true);
+		}
+
+		const editableDiv = document.createElement('div');
+		editableDiv.setAttribute('contenteditable', 'true');
+		expect(isEditableTarget(editableDiv)).toBe(true);
+	});
+
+	test('ignores non-text inputs, regular elements, and null targets', () => {
+		for (const inputType of ['checkbox', 'radio', 'range', 'button']) {
+			const input = document.createElement('input');
+			input.type = inputType;
+			expect(isEditableTarget(input)).toBe(false);
+		}
+
+		expect(isEditableTarget(document.createElement('button'))).toBe(false);
+		expect(isEditableTarget(document.createElement('div'))).toBe(false);
+		expect(isEditableTarget(null)).toBe(false);
+		expect(isEditableTarget(undefined)).toBe(false);
 	});
 });
