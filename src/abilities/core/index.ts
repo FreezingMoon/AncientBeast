@@ -26,11 +26,7 @@ export {
 	type UpgradeValueSpec,
 } from './types';
 
-export {
-	defineAbilities,
-	type BoundAbilityDefinition,
-	type UnitAbilityTuple,
-} from './define';
+export { defineAbilities, type BoundAbilityDefinition, type UnitAbilityTuple } from './define';
 
 export {
 	all,
