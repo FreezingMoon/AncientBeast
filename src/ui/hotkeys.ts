@@ -300,7 +300,7 @@ export class Hotkeys {
 		if (isRepeat || !isUndoHotkey(event)) {
 			return;
 		}
-		if (this.ui.tutorial?.isActive || this.ui.dashopen) {
+		if (this.ui.tutorial?.isActive === true || this.ui.dashopen) {
 			return;
 		}
 		if (this.ui.game.botController?.isBotTurn()) {

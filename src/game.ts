@@ -3941,7 +3941,7 @@ export default class Game {
 			this.gameState !== 'playing' ||
 			this.multiplayer ||
 			this.isReplayInProgress ||
-			Boolean(this.UI?.tutorial?.isActive) ||
+			this.UI?.tutorial?.isActive === true ||
 			this.isSeatBotControlled(player)
 		) {
 			return;
@@ -4015,7 +4015,7 @@ export default class Game {
 			this.gameState !== 'playing' ||
 			this.multiplayer ||
 			this.isReplayInProgress ||
-			Boolean(this.UI?.tutorial?.isActive) ||
+			this.UI?.tutorial?.isActive === true ||
 			!this.turnHadCommittedAction ||
 			this.freezedInput ||
 			this.turnThrottle ||
