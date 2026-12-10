@@ -89,7 +89,6 @@ export interface UndoSlot {
 	creatureId: number;
 	turn: number;
 	gamelogLength: number;
-	delayWasAvailable: boolean;
 	fingerprint: UndoFingerprint;
 }
 
@@ -282,8 +281,6 @@ export default class Game {
 	_undoSlot: UndoSlot | null = null;
 	/** Tracks the match round (`game.turn`) in which each player last used Undo Move. */
 	undoUsedRoundByPlayer = new Map<number, number>();
-	/** True once the active creature has committed at least one move or active ability this turn. */
-	turnHadCommittedAction = false;
 	private readonly _snapshotEffectBehaviors = new Map<string, SnapshotEffectBehavior>();
 	private readonly _snapshotTrapBehaviors = new Map<string, SnapshotTrapBehavior>();
 	private readonly _snapshotEventBehaviors = new Map<string, SnapshotEventBehavior>();
@@ -596,7 +593,6 @@ export default class Game {
 		// callback cannot start while the rest of teardown is still running.
 		this.tornDown = true;
 		this._undoSlot = null;
-		this.turnHadCommittedAction = false;
 		this._cancelDeferredTimers();
 		if (this.Phaser) {
 			const phaser = this.Phaser;
@@ -750,7 +746,6 @@ export default class Game {
 		this.turn = 0;
 		this._undoSlot = null;
 		this.undoUsedRoundByPlayer = new Map<number, number>();
-		this.turnHadCommittedAction = false;
 		this.metaPowersState = {
 			executeMonster: false,
 			resetCooldowns: false,
@@ -1210,7 +1205,6 @@ export default class Game {
 		this._deferredTimers.clear();
 		this._undoSlot = null;
 		this.undoUsedRoundByPlayer?.clear?.();
-		this.turnHadCommittedAction = false;
 
 		// Clear existing Phaser objects if setup() was already called once
 		// This prevents duplicate input handlers in multiplayer scenarios
@@ -1960,7 +1954,6 @@ export default class Game {
 	 */
 	nextCreature(remote?: boolean) {
 		this._undoSlot = null;
-		this.turnHadCommittedAction = false;
 		// Captured before any reassignment below so the broadcast gate can tell
 		// whose turn is actually ending. This matters when nextCreature() is
 		// invoked indirectly (e.g. Creature.die() ending the active creature's
@@ -2035,7 +2028,6 @@ export default class Game {
 
 					const last = this.activeCreature;
 					this._undoSlot = null;
-					this.turnHadCommittedAction = false;
 					this.activeCreature = next; // Set new activeCreature
 
 					if (!last.dead) {
@@ -2290,11 +2282,7 @@ export default class Game {
 				this.turnThrottle = false;
 				this.UI.btnSkipTurn.changeState(this.isTurnActionUnavailable() ? 'disabled' : 'normal');
 
-				if (
-					!this.turnHadCommittedAction &&
-					this.activeCreature?.canWait &&
-					this.queue.queue.length > 1
-				) {
+				if (this.activeCreature?.canWait && this.queue.queue.length > 1) {
 					this.UI.btnDelay.changeState(this.isTurnActionUnavailable() ? 'disabled' : 'normal');
 				}
 				this.UI?.updateDelayUndoButton?.();
@@ -2382,11 +2370,7 @@ export default class Game {
 			() => {
 				this.turnThrottle = false;
 				this.UI.btnSkipTurn.changeState(this.isTurnActionUnavailable() ? 'disabled' : 'normal');
-				if (
-					!this.turnHadCommittedAction &&
-					this.activeCreature?.canWait &&
-					!this.queue.isCurrentEmpty()
-				) {
+				if (this.activeCreature?.canWait && !this.queue.isCurrentEmpty()) {
 					this.UI.btnDelay.changeState(this.isTurnActionUnavailable() ? 'disabled' : 'slideIn');
 				}
 				this.UI?.updateDelayUndoButton?.(true);
@@ -2925,7 +2909,6 @@ export default class Game {
 	 */
 	endGame(reason?: string) {
 		this._undoSlot = null;
-		this.turnHadCommittedAction = false;
 		if (this.gameState === 'ended') {
 			return;
 		}
@@ -3148,7 +3131,6 @@ export default class Game {
 	resetGame() {
 		this._undoSlot = null;
 		this.undoUsedRoundByPlayer?.clear?.();
-		this.turnHadCommittedAction = false;
 		// Back on the menu, no match is in progress anymore (Ctrl+R, leaving the page)
 		releaseConfirmWindowUnload();
 		$j('body').removeClass('time-panic');
@@ -3870,7 +3852,6 @@ export default class Game {
 		this._pendingSnapshot = snapshot;
 		this._undoSlot = null;
 		this.undoUsedRoundByPlayer?.clear?.();
-		this.turnHadCommittedAction = false;
 		this.replayMode = 'load';
 
 		this.startGameLoad(configData, undefined, undefined, () => {
@@ -3962,7 +3943,6 @@ export default class Game {
 				creatureId: creature.id,
 				turn: this.turn,
 				gamelogLength: this.gamelog?.actions?.length ?? 0,
-				delayWasAvailable: !this.turnHadCommittedAction,
 				fingerprint: this.computeUndoFingerprint(),
 			};
 		} catch (error) {
@@ -3972,11 +3952,10 @@ export default class Game {
 	}
 
 	/**
-	 * Record that the active creature committed a move or active ability on this turn,
-	 * and refresh the Delay / Undo button once animations and deferred queries settle.
+	 * Refresh the Delay / Undo button once a committed move or active ability
+	 * finishes its animations and deferred queries.
 	 */
 	onTurnActionCommitted(): void {
-		this.turnHadCommittedAction = true;
 		const refreshButton = () => {
 			this.UI?.updateDelayUndoButton?.();
 		};
@@ -4016,7 +3995,6 @@ export default class Game {
 			this.multiplayer ||
 			this.isReplayInProgress ||
 			this.UI?.tutorial?.isActive === true ||
-			!this.turnHadCommittedAction ||
 			this.freezedInput ||
 			this.turnThrottle ||
 			(this.animationQueue?.length ?? 0) > 0 ||
@@ -4212,7 +4190,6 @@ export default class Game {
 		}
 		this.undoUsedRoundByPlayer.set(player.id, this.turn);
 		this._undoSlot = null;
-		this.turnHadCommittedAction = !undoSlot.delayWasAvailable;
 		this.UI?.updateDelayUndoButton?.();
 
 		if (active) {
@@ -4230,7 +4207,6 @@ export default class Game {
 		if (!inPlace) {
 			this._undoSlot = null;
 			this.undoUsedRoundByPlayer?.clear?.();
-			this.turnHadCommittedAction = false;
 		}
 		const findMatchingCreature = (cSnap: any): Creature | null => {
 			const c = this.creatures[cSnap.id];

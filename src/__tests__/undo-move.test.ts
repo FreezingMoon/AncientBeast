@@ -21,7 +21,6 @@ async function setupHumanTurnGame(abilityLoaders: Array<(game: any) => void> = [
 	game.turnThrottle = false;
 	game.animationQueue = [];
 	game._deferredQueryMovePending = 0;
-	game.turnHadCommittedAction = false;
 	game._undoSlot = null;
 	game.undoUsedRoundByPlayer.clear();
 
@@ -87,7 +86,6 @@ describe('Undo Move mechanic (#2704)', () => {
 		expect(priest0.remainingMove).toBe(startMove - 1);
 		expect(priest0.stats.offense).toBe(startOffense + 5);
 		expect(game.gamelog.actions.length).toBe(initialLogLen + 1);
-		expect(game.turnHadCommittedAction).toBe(true);
 		expect(game.canUndo()).toBe(true);
 
 		// Advance live timer clocks after snapshot capture — undo must NOT refund elapsed time
@@ -108,8 +106,6 @@ describe('Undo Move mechanic (#2704)', () => {
 		expect(game.hexAt(startX + 1, startY).creature).toBeUndefined();
 		expect(priest0.remainingMove).toBe(startMove);
 		expect(priest0.canWait).toBe(true);
-		// Because this was the 1st action of the turn, Delay becomes available again
-		expect(game.turnHadCommittedAction).toBe(false);
 		expect(game.gamelog.actions.length).toBe(initialLogLen);
 
 		// Drop restored cleanly on the board and removed from creature dropCollection
@@ -127,14 +123,14 @@ describe('Undo Move mechanic (#2704)', () => {
 		expect(game.players[0].bonusTimePool).toBe(12_000);
 	});
 
-	test('keeps Delay disabled when undoing the 2nd action of a turn', async () => {
+	test('reverts only the 2nd action of a turn and keeps Delay eligible when canUndo() is false', async () => {
 		const { game, priest0 } = await setupHumanTurnGame();
 		const startX = priest0.x;
 		const startY = priest0.y;
 
 		// 1st action commits
 		simulateCommittedMove(game, priest0, startX + 1, startY);
-		expect(game.turnHadCommittedAction).toBe(true);
+		expect(game.canUndo()).toBe(true);
 
 		// 2nd action commits (overwrites undo slot with state after 1st action)
 		simulateCommittedMove(game, priest0, startX + 2, startY);
@@ -142,9 +138,30 @@ describe('Undo Move mechanic (#2704)', () => {
 		expect(game.canUndo()).toBe(true);
 
 		expect(game.undoLastAction()).toBe(true);
-		// Reverts only the 2nd action (back to startX + 1), keeping Delay disabled
+		// Reverts only the 2nd action (back to startX + 1); undo is spent and Delay remains eligible
 		expect(priest0.x).toBe(startX + 1);
-		expect(game.turnHadCommittedAction).toBe(true);
+		expect(game.canUndo()).toBe(false);
+		expect(priest0.canWait).toBe(true);
+
+		// Partial move after spending this round's undo (with remainingMove > 0) still leaves Delay eligible
+		priest0.remainingMove = priest0.stats.movement;
+		simulateCommittedMove(game, priest0, startX + 2, startY);
+		expect(game.canUndo()).toBe(false);
+		expect(priest0.remainingMove).toBeGreaterThan(0);
+		expect(priest0.canWait).toBe(true);
+
+		// Multiplayer disables Undo, leaving Delay eligible after a partial move
+		game.multiplayer = true;
+		game.nextRound();
+		game.freezedInput = false;
+		game.turnThrottle = false;
+		game.animationQueue = [];
+		game._deferredQueryMovePending = 0;
+		game.activeCreature = priest0;
+		priest0.remainingMove = priest0.stats.movement;
+		simulateCommittedMove(game, priest0, startX + 1, startY);
+		expect(game.canUndo()).toBe(false);
+		expect(priest0.canWait).toBe(true);
 	});
 
 	test('undoes an active ability in-place: restores energy/health/cooldowns, removes orphan traps/effects without firing onDestroyFn, and avoids duplicate queue events', async () => {
@@ -280,7 +297,6 @@ describe('Undo Move mechanic (#2704)', () => {
 
 		// Hand turn to Player 1 in the SAME round -> Player 1 still has their own undo!
 		game._undoSlot = null;
-		game.turnHadCommittedAction = false;
 		game.activeCreature = priest1;
 		const p1StartX = priest1.x;
 		const p1StartY = priest1.y;
@@ -295,7 +311,6 @@ describe('Undo Move mechanic (#2704)', () => {
 		game.turnThrottle = false;
 		game.animationQueue = [];
 		game._deferredQueryMovePending = 0;
-		game.turnHadCommittedAction = false;
 		game.activeCreature = priest0;
 
 		const round2X = priest0.x;
