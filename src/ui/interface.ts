@@ -2108,7 +2108,7 @@ export class UI {
 	/**
 	 * Drop a pending cost flash and remove its overlay.
 	 */
-	private clearAbilityCostFlash() {
+	clearAbilityCostFlash() {
 		if (this.abilityCostFlashTimeout !== null) {
 			clearTimeout(this.abilityCostFlashTimeout);
 			this.abilityCostFlashTimeout = null;

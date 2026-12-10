@@ -77,6 +77,22 @@ type SnapshotEffectBehavior = (effect: Effect, data: Record<string, unknown> | u
 type SnapshotTrapBehavior = (trap: Trap, data: Record<string, unknown> | undefined) => void;
 type SnapshotEventBehavior = (snapshot: QueueEventSnapshot) => QueueEvent;
 
+export interface UndoFingerprint {
+	creatures: Array<{ id: number; dead: boolean }>;
+	playersHasLost: boolean[];
+	badBreathCloudCount: number;
+}
+
+export interface UndoSlot {
+	serializedSnapshot: string;
+	playerId: number;
+	creatureId: number;
+	turn: number;
+	gamelogLength: number;
+	delayWasAvailable: boolean;
+	fingerprint: UndoFingerprint;
+}
+
 /* eslint-disable prefer-rest-params */
 
 /* NOTES/TODOS
@@ -262,6 +278,12 @@ export default class Game {
 	metaPowersState: MetaPowersState;
 	/** Counts abilities that called end(false,true) but haven't yet invoked queryMove(). */
 	_deferredQueryMovePending: number;
+	/** Pre-action snapshot slot for Undo Move (single action within active creature's turn). */
+	_undoSlot: UndoSlot | null = null;
+	/** Tracks the match round (`game.turn`) in which each player last used Undo Move. */
+	undoUsedRoundByPlayer = new Map<number, number>();
+	/** True once the active creature has committed at least one move or active ability this turn. */
+	turnHadCommittedAction = false;
 	private readonly _snapshotEffectBehaviors = new Map<string, SnapshotEffectBehavior>();
 	private readonly _snapshotTrapBehaviors = new Map<string, SnapshotTrapBehavior>();
 	private readonly _snapshotEventBehaviors = new Map<string, SnapshotEventBehavior>();
@@ -573,6 +595,8 @@ export default class Game {
 		// Raise the flag and cancel tracked deferred work first, so a `defer`/`poll`
 		// callback cannot start while the rest of teardown is still running.
 		this.tornDown = true;
+		this._undoSlot = null;
+		this.turnHadCommittedAction = false;
 		this._cancelDeferredTimers();
 		if (this.Phaser) {
 			const phaser = this.Phaser;
@@ -724,6 +748,9 @@ export default class Game {
 		this.replayMode = null;
 		this.turnThrottle = false;
 		this.turn = 0;
+		this._undoSlot = null;
+		this.undoUsedRoundByPlayer = new Map<number, number>();
+		this.turnHadCommittedAction = false;
 		this.metaPowersState = {
 			executeMonster: false,
 			resetCooldowns: false,
@@ -1181,6 +1208,9 @@ export default class Game {
 		// anything schedules deferred work against the new board.
 		this.tornDown = false;
 		this._deferredTimers.clear();
+		this._undoSlot = null;
+		this.undoUsedRoundByPlayer?.clear?.();
+		this.turnHadCommittedAction = false;
 
 		// Clear existing Phaser objects if setup() was already called once
 		// This prevents duplicate input handlers in multiplayer scenarios
@@ -1929,6 +1959,8 @@ export default class Game {
 	 * Activate the next creature in queue
 	 */
 	nextCreature(remote?: boolean) {
+		this._undoSlot = null;
+		this.turnHadCommittedAction = false;
 		// Captured before any reassignment below so the broadcast gate can tell
 		// whose turn is actually ending. This matters when nextCreature() is
 		// invoked indirectly (e.g. Creature.die() ending the active creature's
@@ -2002,6 +2034,8 @@ export default class Game {
 					}
 
 					const last = this.activeCreature;
+					this._undoSlot = null;
+					this.turnHadCommittedAction = false;
 					this.activeCreature = next; // Set new activeCreature
 
 					if (!last.dead) {
@@ -2189,6 +2223,7 @@ export default class Game {
 	 * again. No-op in multiplayer.
 	 */
 	toggleDevAutoPlay(): void {
+		this._undoSlot = null;
 		if (this.multiplayer || this.gameState !== 'playing') {
 			return;
 		}
@@ -2879,6 +2914,8 @@ export default class Game {
 	 * reason - optional disconnect reason (e.g. "Host disconnected...")
 	 */
 	endGame(reason?: string) {
+		this._undoSlot = null;
+		this.turnHadCommittedAction = false;
 		if (this.gameState === 'ended') {
 			return;
 		}
@@ -3099,6 +3136,9 @@ export default class Game {
 	}
 
 	resetGame() {
+		this._undoSlot = null;
+		this.undoUsedRoundByPlayer?.clear?.();
+		this.turnHadCommittedAction = false;
 		// Back on the menu, no match is in progress anymore (Ctrl+R, leaving the page)
 		releaseConfirmWindowUnload();
 		$j('body').removeClass('time-panic');
@@ -3818,6 +3858,9 @@ export default class Game {
 		this.playersReady = snapshot.playersReady;
 		this.turnThrottle = snapshot.turnThrottle;
 		this._pendingSnapshot = snapshot;
+		this._undoSlot = null;
+		this.undoUsedRoundByPlayer?.clear?.();
+		this.turnHadCommittedAction = false;
 		this.replayMode = 'load';
 
 		this.startGameLoad(configData, undefined, undefined, () => {
@@ -3825,10 +3868,360 @@ export default class Game {
 		});
 	}
 
+	private computeUndoFingerprint(): UndoFingerprint {
+		const creatures: Array<{ id: number; dead: boolean }> = [];
+		for (const creature of this.creatures || []) {
+			if (creature && !creature.temp) {
+				creatures.push({ id: creature.id, dead: Boolean(creature.dead) });
+			}
+		}
+		creatures.sort((a, b) => a.id - b.id);
+		const playersHasLost = (this.players || []).map((p) => Boolean(p?.hasLost));
+		const badBreathCloudCount = this.badBreathClouds?.length ?? 0;
+		return {
+			creatures,
+			playersHasLost,
+			badBreathCloudCount,
+		};
+	}
+
+	private matchesUndoFingerprint(expected: UndoFingerprint): boolean {
+		const current = this.computeUndoFingerprint();
+		if (current.badBreathCloudCount !== expected.badBreathCloudCount) {
+			return false;
+		}
+		if (current.playersHasLost.length !== expected.playersHasLost.length) {
+			return false;
+		}
+		for (let i = 0; i < current.playersHasLost.length; i++) {
+			if (current.playersHasLost[i] !== expected.playersHasLost[i]) {
+				return false;
+			}
+		}
+		if (current.creatures.length !== expected.creatures.length) {
+			return false;
+		}
+		for (let i = 0; i < current.creatures.length; i++) {
+			if (
+				current.creatures[i].id !== expected.creatures[i].id ||
+				current.creatures[i].dead !== expected.creatures[i].dead
+			) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Capture a deep-serialized pre-action snapshot before a move or active `onQuery`
+	 * ability executes, so the player can revert that single action once per round.
+	 */
+	captureUndoSnapshot(actingCreature: Creature | undefined = this.activeCreature): void {
+		const creature = this.activeCreature;
+		const player = creature?.player;
+		// Always drop any older undo slot first so a failed or ineligible capture
+		// never leaves an earlier action's snapshot behind.
+		this._undoSlot = null;
+
+		if (
+			!creature ||
+			actingCreature !== creature ||
+			creature.dead ||
+			!player ||
+			this.gameState !== 'playing' ||
+			this.multiplayer ||
+			this.isReplayInProgress ||
+			Boolean(this.UI?.tutorial?.isActive) ||
+			this.isSeatBotControlled(player)
+		) {
+			return;
+		}
+
+		if (!this.undoUsedRoundByPlayer) {
+			this.undoUsedRoundByPlayer = new Map<number, number>();
+		}
+		if (this.undoUsedRoundByPlayer.get(player.id) === this.turn) {
+			return;
+		}
+
+		try {
+			const serializedSnapshot = GameSnapshotSerializer.stringify(this.serializeSnapshot());
+			this._undoSlot = {
+				serializedSnapshot,
+				playerId: player.id,
+				creatureId: creature.id,
+				turn: this.turn,
+				gamelogLength: this.gamelog?.actions?.length ?? 0,
+				delayWasAvailable: !this.turnHadCommittedAction,
+				fingerprint: this.computeUndoFingerprint(),
+			};
+		} catch (error) {
+			this._undoSlot = null;
+			console.debug?.('[Undo] Snapshot capture skipped:', error);
+		}
+	}
+
+	/**
+	 * Record that the active creature committed a move or active ability on this turn,
+	 * and refresh the Delay / Undo button once animations and deferred queries settle.
+	 */
+	onTurnActionCommitted(): void {
+		this.turnHadCommittedAction = true;
+		const refreshButton = () => {
+			(this.UI as { updateDelayUndoButton?: () => void } | undefined)?.updateDelayUndoButton?.();
+		};
+		if (
+			!this.freezedInput &&
+			!this.turnThrottle &&
+			(this.animationQueue?.length ?? 0) === 0 &&
+			!this._deferredQueryMovePending
+		) {
+			refreshButton();
+			return;
+		}
+		this.poll?.(() => {
+			if (
+				this.freezedInput ||
+				this.turnThrottle ||
+				(this.animationQueue?.length ?? 0) > 0 ||
+				this._deferredQueryMovePending
+			) {
+				return false;
+			}
+			refreshButton();
+			return true;
+		}, 50);
+	}
+
+	/**
+	 * Whether Undo Move is currently available for the active human creature.
+	 */
+	canUndo(): boolean {
+		const slot = this._undoSlot;
+		if (!slot) {
+			return false;
+		}
+		if (
+			this.gameState !== 'playing' ||
+			this.multiplayer ||
+			this.isReplayInProgress ||
+			Boolean(this.UI?.tutorial?.isActive) ||
+			!this.turnHadCommittedAction ||
+			this.freezedInput ||
+			this.turnThrottle ||
+			(this.animationQueue?.length ?? 0) > 0 ||
+			Boolean(this._deferredQueryMovePending)
+		) {
+			return false;
+		}
+		const creature = this.activeCreature;
+		const player = creature?.player;
+		if (
+			!creature ||
+			creature.dead ||
+			creature.id !== slot.creatureId ||
+			!player ||
+			player.id !== slot.playerId ||
+			this.isSeatBotControlled(player) ||
+			this.turn !== slot.turn
+		) {
+			return false;
+		}
+		if (this.undoUsedRoundByPlayer?.get(player.id) === this.turn) {
+			return false;
+		}
+		return this.matchesUndoFingerprint(slot.fingerprint);
+	}
+
+	/**
+	 * Revert the last committed action of the active creature in-place.
+	 * Usable once per match round (`game.turn`) per player.
+	 */
+	undoLastAction(): boolean {
+		if (
+			!this.canUndo() ||
+			this.freezedInput ||
+			this.turnThrottle ||
+			(this.animationQueue?.length ?? 0) > 0 ||
+			Boolean(this._deferredQueryMovePending)
+		) {
+			return false;
+		}
+		const undoSlot = this._undoSlot;
+		const activeBefore = this.activeCreature;
+		const player = activeBefore?.player;
+		if (
+			!undoSlot ||
+			!activeBefore ||
+			activeBefore.dead ||
+			activeBefore.id !== undoSlot.creatureId ||
+			!player ||
+			player.id !== undoSlot.playerId ||
+			this.turn !== undoSlot.turn
+		) {
+			return false;
+		}
+
+		let snapshot: any;
+		try {
+			snapshot = GameSnapshotSerializer.from(undoSlot.serializedSnapshot);
+			for (const effect of snapshot.effects ?? []) {
+				if (
+					effect.runtimeCallbacks &&
+					!this._snapshotEffectBehaviors.has(effect.snapshotBehaviorId)
+				) {
+					throw new SnapshotCompatibilityError(
+						`Snapshot effect behavior "${effect.snapshotBehaviorId}" is not available.`,
+					);
+				}
+			}
+			for (const trap of snapshot.traps ?? []) {
+				if (trap.onDestroyCallback && !this._snapshotTrapBehaviors.has(trap.snapshotBehaviorId)) {
+					throw new SnapshotCompatibilityError(
+						`Snapshot trap behavior "${trap.snapshotBehaviorId}" is not available.`,
+					);
+				}
+			}
+			for (const event of snapshot.queuedEvents ?? []) {
+				if (!this._snapshotEventBehaviors.has(event.snapshotBehaviorId)) {
+					throw new SnapshotCompatibilityError(
+						`Snapshot event behavior "${event.snapshotBehaviorId}" is not available.`,
+					);
+				}
+			}
+		} catch (error) {
+			this._undoSlot = null;
+			console.debug?.('[Undo] Snapshot restore skipped:', error);
+			(this.UI as { updateDelayUndoButton?: () => void } | undefined)?.updateDelayUndoButton?.();
+			return false;
+		}
+
+		// Preserve live turn/pool clocks so undo never refunds elapsed turn time.
+		const savedTimers = this.players.map((p) => ({
+			id: p.id,
+			startTime: p.startTime,
+			totalTimePool: p.totalTimePool,
+			bonusTimePool: p.bonusTimePool,
+		}));
+
+		// Clear transient UI & temporary placement creatures.
+		this.UI?.selectAbility?.(-1);
+		this.creatures?.filter((c) => c?.temp).forEach((c) => c.destroy());
+		this.UI?.cancelUpgradeAnimation?.();
+		this.UI?.clearAbilityCostFlash?.();
+		this.UI?.queue?.clearDelayPreview?.();
+
+		// Remove entities created by the undone action that were not in the snapshot.
+		const snapTrapIds = new Set<number>((snapshot.traps ?? []).map((t: any) => t.id));
+		for (const trap of [...this.traps]) {
+			if (!snapTrapIds.has(trap.id)) {
+				trap.destroySilent();
+			}
+		}
+
+		const snapEffectIds = new Set<number>((snapshot.effects ?? []).map((e: any) => e.id));
+		for (const effect of [...this.effects]) {
+			if (!effect.isDeleted && !snapEffectIds.has(effect.id)) {
+				effect.deleteEffect();
+			}
+		}
+
+		const snapDropIds = new Set<number>((snapshot.drops ?? []).map((d: any) => d.id));
+		for (const drop of [...this.drops]) {
+			if (!snapDropIds.has(drop.id)) {
+				drop.destroy();
+			}
+		}
+		// Also destroy any Drop instance still running its 500ms pickup tween inside
+		// a creature's dropCollection (or flagged pickedUp during the undone action)
+		// so its completion callback cannot destroy or shadow the restored board drop.
+		for (const creature of this.creatures || []) {
+			if (!creature?.dropCollection) continue;
+			for (const collected of [...creature.dropCollection]) {
+				if (collected instanceof Drop) {
+					collected.destroy();
+				}
+			}
+		}
+		for (const dSnap of snapshot.drops ?? []) {
+			if (!dSnap.pickedUp) {
+				const pickedLiveDrop = this.drops.find((d) => d.id === dSnap.id && d.pickedUp);
+				pickedLiveDrop?.destroy();
+			}
+		}
+
+		for (const event of this.queue.pendingEvents) {
+			this.queue.removeEvent(event);
+		}
+
+		// Apply snapshot state in-place without playing turn-start activation animations.
+		this.reconstructFromSnapshot(snapshot, { inPlace: true });
+
+		// Restore live clocks saved prior to snapshot application.
+		for (const saved of savedTimers) {
+			const livePlayer = this.players[saved.id];
+			if (livePlayer) {
+				livePlayer.startTime = saved.startTime;
+				livePlayer.totalTimePool = saved.totalTimePool;
+				livePlayer.bonusTimePool = saved.bonusTimePool;
+			}
+		}
+
+		// Synchronously refresh board query, ability panel, bars, queue, and readouts.
+		const active = this.activeCreature;
+		if (active && !active.dead) {
+			active.queryMove();
+			if (this.UI) {
+				this.UI.checkAbilities?.();
+				this.UI.updateAbilityUpgrades?.();
+				if (active.stats.energy > 0) {
+					this.UI.energyBar?.setSize?.(active.energy / active.stats.energy);
+				}
+				if (active.stats.health > 0) {
+					this.UI.healthBar?.setSize?.(active.health / active.stats.health);
+				}
+			}
+		}
+		this.grid?.refreshActiveCreatureXray?.();
+		active?.xray?.(false);
+		this.updateQueueDisplay?.();
+		this.UI?.refreshScoreboard?.();
+		this.UI?.renderScoreboard?.(false);
+		for (let i = 0; i < this.players.length; i++) {
+			$j('#dash .playertabs.p' + i + ' .plasma').text('Plasma ' + this.players[i].plasma);
+		}
+		this.UI?.updateTimer?.();
+		this.grid?.refreshHoverState?.();
+
+		if (this.gamelog?.actions && undoSlot.gamelogLength <= this.gamelog.actions.length) {
+			this.gamelog.actions.length = undoSlot.gamelogLength;
+		}
+
+		if (!this.undoUsedRoundByPlayer) {
+			this.undoUsedRoundByPlayer = new Map<number, number>();
+		}
+		this.undoUsedRoundByPlayer.set(player.id, this.turn);
+		this._undoSlot = null;
+		this.turnHadCommittedAction = !undoSlot.delayWasAvailable;
+		(this.UI as { updateDelayUndoButton?: () => void } | undefined)?.updateDelayUndoButton?.();
+
+		if (active) {
+			this.log(`%CreatureName${active.id}% undoes the last action`);
+			active.hint?.('Undone', 'msg_effects');
+		}
+		return true;
+	}
+
 	/**
 	 * Reconstruct the game board from a snapshot.
 	 */
-	private reconstructFromSnapshot(snapshot: any): void {
+	private reconstructFromSnapshot(snapshot: any, options?: { inPlace?: boolean }): void {
+		const inPlace = Boolean(options?.inPlace);
+		if (!inPlace) {
+			this._undoSlot = null;
+			this.undoUsedRoundByPlayer?.clear?.();
+			this.turnHadCommittedAction = false;
+		}
 		const findMatchingCreature = (cSnap: any): Creature | null => {
 			const c = this.creatures[cSnap.id];
 			if (c && c.type === cSnap.type && c.team === cSnap.team) return c;
@@ -3857,7 +4250,18 @@ export default class Game {
 			return null;
 		};
 
+		if (inPlace) {
+			for (const existing of this.creatures || []) {
+				if (existing && !existing.dead && !existing.temp) {
+					existing.cleanHex?.();
+				}
+			}
+		}
+
 		snapshot.creatures.forEach((cSnap: any) => {
+			if (inPlace && cSnap.temp) {
+				return;
+			}
 			let c = findMatchingCreature(cSnap);
 			if (!c) {
 				const player = this.players[cSnap.team];
@@ -3888,8 +4292,14 @@ export default class Game {
 				c.player = this.players[cSnap.team];
 				c.team = cSnap.team;
 				c._restoringFromSnapshot = false;
-				c.setPosition(cSnap.x, cSnap.y);
-				c.facePlayerDefault();
+				if (!inPlace || !cSnap.dead) {
+					c.setPosition(cSnap.x, cSnap.y);
+					c.facePlayerDefault();
+				} else {
+					c.x = cSnap.x;
+					c.y = cSnap.y;
+					c.pos = { x: cSnap.x, y: cSnap.y };
+				}
 				c.temp = cSnap.temp;
 				c.dead = cSnap.dead;
 				c.hasWait = cSnap.hasWait;
@@ -3962,12 +4372,17 @@ export default class Game {
 		snapshot.effects.forEach((eSnap: any) => this.reconstructEffect(eSnap));
 
 		snapshot.creatures.forEach((cSnap: any) => {
+			if (inPlace && cSnap.temp) {
+				return;
+			}
 			const creature = this.creatures[cSnap.id];
 			if (creature) {
 				creature.effects = cSnap.effects
 					.map((id: number) => this.effects.find((effect: any) => effect.id === id))
 					.filter(Boolean);
-				creature.healthShow();
+				if (!inPlace || !cSnap.dead) {
+					creature.healthShow();
+				}
 			}
 		});
 
@@ -4053,6 +4468,9 @@ export default class Game {
 		// Set active creature - match by snapshot data
 		this.activeCreature =
 			snapshot.activeCreatureId == null ? null : this.creatures[snapshot.activeCreatureId] ?? null;
+		if (inPlace) {
+			return;
+		}
 		if (this.activeCreature) {
 			this.activeCreature._restoringFromSnapshot = true;
 			this.activeCreature.activate();
@@ -4236,6 +4654,7 @@ export default class Game {
 			e.specialHint = eSnap.specialHint;
 		}
 		e.triggeredThisChain = eSnap.triggeredThisChain ?? false;
+		(e as { contagionVisual?: { remove?: () => void } }).contagionVisual?.remove?.();
 		this.restoreSnapshotEffectBehavior(e, eSnap.snapshotBehaviorId, eSnap.snapshotBehaviorData);
 		e.owner = this.resolveSnapshotEffectReference(
 			eSnap.ownerType,

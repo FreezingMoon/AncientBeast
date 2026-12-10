@@ -226,6 +226,22 @@ export class Trap {
 		this.onDestroyFn?.(destroyer);
 	}
 
+	/**
+	 * Immediately remove the trap and its sprites without running destroy tweens
+	 * or `onDestroyFn` side effects (used when reverting an action via Undo Move).
+	 */
+	destroySilent() {
+		this._idleTweens.forEach((t) => t.stop());
+		this._idleTweens = [];
+
+		this.display?.destroy();
+		this.displayOver?.destroy();
+		this._overlaySprites.forEach((s) => s?.destroy());
+		this._overlaySprites = [];
+
+		this.game.traps = this.game.traps.filter((trap) => trap !== this);
+	}
+
 	hide(duration = 0) {
 		this.game.gameEngine.tween(this.display).to({ alpha: 0 }, duration, Easing.Linear.None).start();
 	}
