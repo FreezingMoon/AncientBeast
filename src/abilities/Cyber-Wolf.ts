@@ -9,6 +9,7 @@ import {
 	applyDamageModifiers,
 	dealDamage,
 	defineAbilities,
+	resolveCosts,
 	scaleBy,
 	targetChoice,
 	targetCreature,
@@ -191,7 +192,13 @@ export default (G: Game) => {
 				base: { energy: 30 },
 			},
 
-			usability: [hasMissedRockets],
+			require() {
+				resolveCosts(this, this.costSpec);
+				if (!hasMissedRockets(this)) {
+					return false;
+				}
+				return this.canUse();
+			},
 
 			targeting: targetCreature({
 				team: Team.Enemy,
