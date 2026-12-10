@@ -31,7 +31,11 @@ type BonfireSpringSnapshotData = {
 
 const FIERY_TOUCH_RANGE = { regular: 3, upgraded: 6 } as const;
 const BONFIRE_SPRING_BASE_RANGE = 6;
-const GREATER_PYRE_TARGETING = targetArea({ distance: 1, requireCreature: false });
+const GREATER_PYRE_TARGETING = targetArea({
+	distance: 1,
+	requireCreature: false,
+	previewOnHover: true,
+});
 
 const bindBonfireSpringEffect = (
 	G: Game,
@@ -118,6 +122,7 @@ function getBonfireSpringRange(ability: Ability): number {
 const BONFIRE_SPRING_TARGETING = targetHex({
 	flyingRange: (ability) => getBonfireSpringRange(ability),
 	requireNonEmpty: false,
+	previewOnHover: true,
 });
 
 export default (G: Game) => {

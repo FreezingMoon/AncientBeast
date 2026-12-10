@@ -82,6 +82,7 @@ export interface HexTargetSpec {
 	hexes?: (ability: Ability) => Hex[];
 	hideNonTarget?: boolean;
 	requireNonEmpty?: boolean;
+	previewOnHover?: boolean;
 }
 
 export interface AreaTargetSpec {
@@ -95,6 +96,7 @@ export interface AreaTargetSpec {
 	hideNonTarget?: boolean;
 	targeting?: boolean;
 	fillHexOnHover?: boolean;
+	previewOnHover?: boolean;
 }
 
 export interface DirectionTargetSpec {

@@ -187,6 +187,9 @@ export function hasValidTarget(ability: Ability, spec: TargetSpec): boolean {
 
 		case 'hex': {
 			if (spec.requireNonEmpty === false) {
+				if (spec.previewOnHover === true) {
+					ability._abilityRangeHexes = getTargetHexes(ability, spec);
+				}
 				return true;
 			}
 			const hexes = getTargetHexes(ability, spec);
@@ -199,15 +202,22 @@ export function hasValidTarget(ability: Ability, spec: TargetSpec): boolean {
 				}
 				return false;
 			}
+			if (spec.previewOnHover === true) {
+				ability._abilityRangeHexes = hexes;
+			}
 			return true;
 		}
 
 		case 'area': {
 			const hexes = getTargetHexes(ability, spec);
 			if (spec.requireCreature) {
-				return ability.atLeastOneTarget(hexes, {
+				const found = ability.atLeastOneTarget(hexes, {
 					team: spec.team ?? Team.Both,
 				});
+				if (found && spec.previewOnHover === true) {
+					ability._abilityRangeHexes = hexes;
+				}
+				return found;
 			}
 			if (hexes.length === 0) {
 				ability._abilityRangeHexes = hexes;
@@ -215,6 +225,9 @@ export function hasValidTarget(ability: Ability, spec: TargetSpec): boolean {
 					ability.message = ability.game.msg.abilities.noTarget;
 				}
 				return false;
+			}
+			if (spec.previewOnHover === true) {
+				ability._abilityRangeHexes = hexes;
 			}
 			return true;
 		}
