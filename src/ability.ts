@@ -428,6 +428,8 @@ export class Ability {
 		this.setUsed(false);
 		this.token = 0;
 		this.timesUsedThisTurn = 0;
+		this._postActivatedSinceEnd = false;
+		this._endCalledBeforePostActivate = false;
 	}
 
 	/**
