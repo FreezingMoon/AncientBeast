@@ -995,7 +995,6 @@ export class UI {
 			!this.dashopen &&
 			!this.isUndoButtonMode() &&
 			!game.turnThrottle &&
-			!game.turnHadCommittedAction &&
 			!game.botController.isBotTurn() &&
 			Boolean(game.activeCreature?.canWait) &&
 			(game.queue.getCurrentQueueLength?.() ?? game.queue.queue.length) > 1;
@@ -1027,7 +1026,6 @@ export class UI {
 
 						if (
 							game.turnThrottle ||
-							game.turnHadCommittedAction ||
 							!game.activeCreature?.canWait ||
 							game.queue.isCurrentEmpty() ||
 							(game.queue.getCurrentQueueLength?.() ?? game.queue.queue.length) <= 1
@@ -1624,7 +1622,7 @@ export class UI {
 			$j(document).off('keydown.ingameHotkeys');
 			$j(document).on('keydown.ingameHotkeys', (rawEvent) => {
 				const e = rawEvent as unknown as KeyboardEvent;
-				if (isEditableTarget(e.target)) {
+				if (isEditableTarget(e.target) && e.code !== 'Escape') {
 					return;
 				}
 				const keydownAction = ingameHotkeys[e.code] && ingameHotkeys[e.code].onkeydown;
@@ -1705,7 +1703,7 @@ export class UI {
 			$j(document).off('keyup.ingameHotkeys');
 			$j(document).on('keyup.ingameHotkeys', (rawEvent) => {
 				const e = rawEvent as unknown as KeyboardEvent;
-				if (isEditableTarget(e.target) || game.freezedInput) {
+				if ((isEditableTarget(e.target) && e.code !== 'Escape') || game.freezedInput) {
 					return;
 				}
 
@@ -5595,7 +5593,6 @@ export class UI {
 		const canDelay =
 			!turnDisabled &&
 			!game.turnThrottle &&
-			!game.turnHadCommittedAction &&
 			Boolean(creature?.canWait) &&
 			(game.queue?.getCurrentQueueLength?.() ?? game.queue?.queue?.length ?? 0) > 1;
 
