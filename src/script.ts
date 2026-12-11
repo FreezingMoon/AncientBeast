@@ -8,10 +8,20 @@ import Game from './game';
 import { PreMatchAudioPlayer } from './sound/pre-match-audio';
 import { Fullscreen } from './ui/fullscreen';
 import { buttonSlide } from './ui/button';
-import { getRandomDemoSettings, installDemoMode } from './ui/demo-mode';
+import {
+	getRandomDemoSettings,
+	installDemoMode,
+	isDemoRunning,
+	stopRunningDemo,
+} from './ui/demo-mode';
 import { normalizeLobbyCode } from './multiplayer/types';
 import { applyPortraitScale, refreshScale } from './display/scale';
 import { installTouchSlideHover } from './input/touch-slide-hover';
+import {
+	bindPreMatchCompanionEntry,
+	getCompanionView,
+	showSwamplerBalloonError,
+} from './ui/companion-view';
 
 import { installAvatarStyles } from './style/avatar-styles';
 import { printSourceHello } from './utility/source-hello';
@@ -849,6 +859,59 @@ $j(() => {
 	// Create new Object to play audio in pre-match screen
 	const beastAudio = new PreMatchAudioPlayer();
 
+	// Reuse the existing pre-match Swampler (#contribute in index.ejs) as the
+	// companion entry point — same element, same size/position/styles, no duplicate.
+	bindPreMatchCompanionEntry();
+
+	// Typed Swampler sandbox requests build a real local match: start a bot
+	// match (1v1, or the scenario's stated format like 2vs2) from the current
+	// pre-match form, sized/boosted for the scenario, and let the companion
+	// materialize everything once it loads.
+	getCompanionView({ persona: 'swampler', mode: 'pre-match' }).setSandboxStarter(
+		async (scenario) => {
+			const base = getGameConfig();
+			const materializeCost = (unit: { size: number; level: number }) => unit.size + unit.level;
+			const seatCount = scenario.gameMode ?? 2;
+			const plasmaNeeded =
+				(scenario.caster ? materializeCost(scenario.caster) : 0) +
+				(scenario.starterCreature ? materializeCost(scenario.starterCreature) * seatCount : 0) +
+				(scenario.starterRandom || (!scenario.starterCreature && scenario.starterCount)
+					? ((scenario.starterLevel ?? 3) + 3) * (scenario.starterCount ?? 1) * seatCount
+					: 0) +
+				scenario.targets.reduce((sum, target) => sum + materializeCost(target), 0);
+			G.multiplayer = false;
+			// A demo match may already be running (its idle fuse beats a slow
+			// reader to it): end it first, loadGame cannot replace a live match.
+			if (isDemoRunning()) {
+				await stopRunningDemo();
+			} else if (G.gameState === 'playing' || G.gameState === 'ended') {
+				G.resetGame();
+				G.UI?.closeScoreboard();
+				G.soundsys?.stopAllSFX();
+				G.soundsys?.stopMusic();
+			}
+			await G.loadGame({
+				...base,
+				gameMode: seatCount,
+				players: [0],
+				unitDrops: scenario.drops ? 1 : 0,
+				plasma_amount: Math.max(base.plasma_amount || 0, plasmaNeeded + 20),
+				creaLimitNbr: Math.max(
+					base.creaLimitNbr || 0,
+					scenario.targetCount + 1,
+					(scenario.starterCount ?? (scenario.starterCreature || scenario.starterRandom ? 1 : 0)) +
+						1,
+					2,
+				),
+				abilityUpgrades:
+					scenario.upgradeAll || scenario.upgradedAbilities.length ? 0 : base.abilityUpgrades,
+				turnTimePool: scenario.powers.timersOff ? -1 : base.turnTimePool,
+				timePool: scenario.powers.timersOff ? -1 : base.timePool,
+			});
+			return G;
+		},
+	);
+
 	let previousLobbyPlayers = new Map<string, import('./multiplayer').LobbyPlayer>();
 	let lobbyNoticeTimer: number | undefined;
 
@@ -857,7 +920,10 @@ $j(() => {
 		if (lobbyNoticeTimer !== undefined) {
 			window.clearTimeout(lobbyNoticeTimer);
 		}
+		// Visually the notice appears in Swampler's speech balloon;
+		// #lobbyError stays as the screen-reader live region (visually hidden).
 		$lobbyError.text(message).removeClass('hide');
+		showSwamplerBalloonError(message, duration);
 		lobbyNoticeTimer = window.setTimeout(() => {
 			$lobbyError.addClass('hide').text('');
 			lobbyNoticeTimer = undefined;
@@ -1340,6 +1406,7 @@ $j(() => {
 			const errorMessage = error instanceof Error ? error.message : String(error);
 			const $lobbyError = $j('#lobbyError');
 			$lobbyError.text(errorMessage).removeClass('hide');
+			showSwamplerBalloonError(errorMessage, 10000);
 			window.setTimeout(() => {
 				$lobbyError.addClass('hide').text('');
 				$joinButton.val('Join Match');

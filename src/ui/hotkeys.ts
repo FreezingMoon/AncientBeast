@@ -418,6 +418,14 @@ export class Hotkeys {
 	}
 
 	pressEscape() {
+		if (this.ui.companionViewOpen) {
+			this.ui.closeCompanionView();
+			return;
+		}
+		if (this.ui.isViewOpen('recco')) {
+			this.ui.closeReccoView();
+			return;
+		}
 		const tutorial = this.ui.tutorial;
 		if (isFramedModalOpen()) {
 			return;
@@ -474,6 +482,14 @@ export class Hotkeys {
 
 	pressSlash() {
 		this.ui.toggleHotkeysScreen();
+	}
+
+	pressC() {
+		this.ui.toggleCompanionView();
+	}
+
+	pressO() {
+		this.ui.toggleObserveView();
 	}
 
 	pressSpace(event: KeyboardEvent) {
@@ -555,6 +571,16 @@ export function getHotKeys(hk) {
 		KeyF: {
 			onkeydown(event) {
 				hk.pressF(event);
+			},
+		},
+		KeyC: {
+			onkeydown() {
+				hk.pressC();
+			},
+		},
+		KeyO: {
+			onkeydown() {
+				hk.pressO();
 			},
 		},
 		KeyX: {

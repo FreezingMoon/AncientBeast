@@ -29,6 +29,9 @@ import ChimeraStrategy from './bots/Chimera';
 import MissCreeperStrategy from './bots/Miss-Creeper';
 import AsherStrategy from './bots/Asher';
 import SwamplerStrategy from './bots/Swampler';
+import type { BotConfig } from './agents/types';
+import { createLLMBotController, type LLMBotController } from './agents/bots/LLMBotController';
+import { getDefaultBotConfig } from './agents/provider-settings';
 
 /**
  * Optional per-unit behaviour overrides for BotController.
@@ -203,6 +206,11 @@ export default class BotController {
 	/** Minimum stagnant rounds before forcing one side offensive. */
 	forcedOffensiveThreshold = 3;
 
+	// LLM Bot integration
+	private llmBot: LLMBotController | null = null;
+	private useLLMBot = false;
+	private llmBotConfig: BotConfig | null = null;
+
 	constructor(game: Game) {
 		this.game = game;
 		// One subscription per message this controller acts on. The former single
@@ -217,6 +225,52 @@ export default class BotController {
 		this.game.channels.creature.on('movementComplete', (payload: { creature: Creature }) =>
 			this.onCreatureTurnIdle(payload),
 		);
+
+		this.initializeLLMBot();
+	}
+
+	private initializeLLMBot(): void {
+		try {
+			this.llmBotConfig = getDefaultBotConfig();
+			this.useLLMBot = this.llmBotConfig.provider.apiKey.length > 0;
+
+			if (this.useLLMBot) {
+				this.llmBot = createLLMBotController(this.game, this.llmBotConfig);
+				console.log('[BotController] LLM Bot initialized');
+			} else {
+				console.log('[BotController] LLM Bot not configured, using deterministic bot');
+			}
+		} catch (e) {
+			console.warn('[BotController] Failed to initialize LLM bot:', e);
+			this.useLLMBot = false;
+		}
+	}
+
+	enableLLMBot(config: BotConfig): void {
+		this.llmBotConfig = config;
+		this.useLLMBot = true;
+		if (this.llmBot) {
+			this.llmBot.stop();
+		}
+		this.llmBot = createLLMBotController(this.game, config);
+		console.log('[BotController] LLM Bot enabled');
+	}
+
+	disableLLMBot(): void {
+		this.useLLMBot = false;
+		if (this.llmBot) {
+			this.llmBot.stop();
+			this.llmBot = null;
+		}
+		console.log('[BotController] LLM Bot disabled');
+	}
+
+	isLLMBotEnabled(): boolean {
+		return this.useLLMBot && this.llmBot !== null;
+	}
+
+	getLLMBotStats() {
+		return this.llmBot?.getStats() ?? null;
 	}
 
 	/** Returns the unit-specific strategy for the given creature, if one exists. */
@@ -246,6 +300,11 @@ export default class BotController {
 		this.decisionCount = 0;
 		this.moveAttempted = false;
 		this.failedAbilityIds.clear();
+
+		if (this.useLLMBot && this.llmBot) {
+			this.llmBot.startTurn(creature);
+			return;
+		}
 
 		if (this.isBotTurn()) {
 			if (creature?.player.hasLost) {
@@ -515,6 +574,9 @@ export default class BotController {
 		this.clearPendingAction();
 		this.isResolvingQuery = false;
 		this.activeCreatureId = null;
+		if (this.llmBot) {
+			this.llmBot.stop();
+		}
 	}
 
 	/**

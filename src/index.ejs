@@ -66,8 +66,11 @@
 					</a>
 				</div>
 				<div id="contribute">
-					<a href="https://discord.gg/x78rKen" target="_blank" title="Join us on Discord" rel="noopener">
+					<a title="Talk to Swampler" aria-label="Open Swampler companion">
 						<div></div>
+						<span class="swampler-balloon" aria-hidden="true" style="visibility: hidden"
+							><span class="swampler-balloon-text"></span></span
+						>
 					</a>
 				</div>
 				<%= require('./templates/pre-match.html').default %>
@@ -99,6 +102,7 @@
 					.join('\n');
 			%>
 			<%= require('./templates/scoreboard.html').default %>
+			<%= require('./templates/recco.html').default %>
 			<%= require('./templates/hotkeys.html').default %>
 			<%= require('./templates/dashboard.html').default.replace(/__CARD_MARGIN__/g, cardMargin) %>
 			<%= require('./templates/musicplayer.html').default.replace('__MUSIC_GENRES__', musicGenresMarkup).replace('__MUSIC_PLAYLIST__', musicPlaylistMarkup) %>

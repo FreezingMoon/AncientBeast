@@ -14,7 +14,7 @@
 		"esModuleInterop": true,
 		"noImplicitAny": false,
 		"strict": false,
-		"types": ["jest", "vite/client"]
+		"types": ["jest", "vite/client", "jquery"]
 	},
 	"include": ["src", "types"]
 }

@@ -101,6 +101,8 @@ export const isUtilityHotkey = (event: KeyboardEvent, context: HotkeyGateContext
 	isViewSwitchHotkey(event) ||
 	isDevAutoPlayHotkey(event) ||
 	(event.code === 'Escape' && context.interfaceViewOpen) ||
+	(event.code === 'KeyC' && hasNoModifierKeys(event)) ||
+	(event.code === 'KeyO' && hasNoModifierKeys(event)) ||
 	(isScoreboardActionHotkey(event) && context.scoreboardOpen) ||
 	(event.code === 'KeyX' && event.shiftKey && event.ctrlKey && !event.metaKey && !event.altKey) ||
 	(event.code === 'KeyS' && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) ||

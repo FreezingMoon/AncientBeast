@@ -15,6 +15,9 @@ import { getUrl } from '../assets';
 import { MetaPowers } from './meta-powers';
 import { Queue, isTutorialEntryTurn } from './queue';
 import { QuickInfo } from './quickinfo';
+import { CompanionView, getCompanionView } from './companion-view';
+import { buildReccoHtml } from '../agents/recco';
+import { isDemoRunning, stopRunningDemo } from './demo-mode';
 import { pretty as version } from '../utility/version';
 import { getDevvitAppVersion } from '../utility/clientVersion';
 import { capitalize } from '../utility/string';
@@ -41,7 +44,6 @@ import {
 	isTablessLandscapeDash,
 } from '../utility/compact-dash-layout';
 
-const SECRET_VIEW_ID = 'ab-secret-view';
 const TUTORIAL_DESCRIPTION_HTML =
 	'<span class="tutorial-intro">You will learn to:</span><br>- create units<br>- move around<br>- use abilities<br>- skip turn';
 
@@ -500,79 +502,14 @@ const confirmManualRefresh = (event: KeyboardEvent) => {
 	showRefreshPrompt();
 };
 
-const createSecretViewOverlay = () => {
-	const overlay = document.createElement('div');
-	overlay.id = SECRET_VIEW_ID;
-	overlay.setAttribute('role', 'dialog');
-	overlay.setAttribute('aria-modal', 'true');
-	overlay.setAttribute('aria-label', 'Secret view');
-	overlay.style.cssText =
-		'position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.9);';
-
-	const closeButton = document.createElement('button');
-	const closeWrapper = document.createElement('div');
-	closeWrapper.className = 'framed-modal__return';
-
-	closeButton.type = 'button';
-	closeButton.className = 'close-button';
-	closeButton.setAttribute('aria-label', 'Close secret view');
-
-	const image = document.createElement('img');
-	let lotusUrl = 'assets/interface/Lotus.png';
-	try {
-		lotusUrl = getUrl('interface/Lotus');
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	} catch (error) {
-		// Keep raw-path fallback if asset map is unavailable.
-	}
-
-	image.src = lotusUrl;
-	image.alt = 'Dark Priest in lotus position';
-	image.style.cssText =
-		'max-width:min(90vw,920px);max-height:90vh;width:auto;height:auto;display:block;';
-
-	closeButton.addEventListener('click', (event) => {
-		event.preventDefault();
-		event.stopPropagation();
-		toggleSecretView();
-	});
-
-	overlay.addEventListener('click', () => {
-		toggleSecretView();
-	});
-
-	overlay.addEventListener('contextmenu', (event) => {
-		event.preventDefault();
-		event.stopPropagation();
-		toggleSecretView();
-	});
-
-	image.addEventListener('click', (event) => {
-		event.stopPropagation();
-	});
-
-	closeWrapper.appendChild(closeButton);
-	overlay.appendChild(closeWrapper);
-	overlay.appendChild(image);
-	document.body.appendChild(overlay);
-
-	return overlay;
-};
-
-const toggleSecretView = () => {
-	const overlay =
-		(document.getElementById(SECRET_VIEW_ID) as HTMLDivElement | null) || createSecretViewOverlay();
-	overlay.style.display = overlay.style.display === 'flex' ? 'none' : 'flex';
-};
-
-type InterfaceView = 'dash' | 'score' | 'audio' | 'secret' | 'hotkeys';
+type InterfaceView = 'dash' | 'score' | 'audio' | 'hotkeys' | 'recco';
 
 const interfaceViewSignals = {
 	dash: 'toggleDash',
 	score: 'toggleScore',
 	audio: 'toggleMusicPlayer',
-	secret: 'toggleSecretView',
 	hotkeys: 'toggleHotkeys',
+	recco: 'toggleRecco',
 } as const;
 
 type Config = {
@@ -620,6 +557,7 @@ export class UI {
 	$activebox: JQuery<HTMLElement>; //eslint-disable-line no-undef
 	$scoreboard: JQuery<HTMLElement>; //eslint-disable-line no-undef
 	$hotkeys: JQuery<HTMLElement>; //eslint-disable-line no-undef
+	$recco: JQuery<HTMLElement>; //eslint-disable-line no-undef
 	brandlogo: SpriteHandle;
 	active: boolean;
 	queue: Queue;
@@ -686,6 +624,8 @@ export class UI {
 	scoreboardConfirmTimer: ReturnType<typeof setTimeout> | null;
 	private compactCardSide: 'A' | 'B' = 'A';
 	private pendingCardSide: 'A' | 'B' | null = null;
+	companionView: CompanionView | null = null;
+	companionViewOpen = false;
 	// Guards the deferred pointer-events disable in closeDash(): a re-open
 	// before the fade callback runs must not have pointer-events yanked by
 	// the stale close's timeout.
@@ -746,6 +686,7 @@ export class UI {
 		this.$activebox = $j('#activebox');
 		this.$scoreboard = $j('#scoreboard');
 		this.$hotkeys = $j('#hotkeys');
+		this.$recco = $j('#recco');
 		this.scoreboardConfirmAction = null;
 		this.scoreboardConfirmTimer = null;
 		this.animationUpgradeTimeOutID = null;
@@ -832,6 +773,10 @@ export class UI {
 		) {
 			this.metaPowers = new MetaPowers(this.game);
 		}
+
+		// Companion view (Swampler / Dark Priest) is a shared singleton
+		// obtained lazily in openCompanionView() so the same instance serves
+		// the pre-match screen and in-game.
 
 		// Buttons Objects
 		this.buttons = [];
@@ -1409,6 +1354,11 @@ export class UI {
 			this.closeHotkeysScreen();
 		});
 
+		// Recco view close button
+		$j('.togglerecco.close-button').on('click', () => {
+			this.closeReccoView();
+		});
+
 		// ProgressBar
 		this.healthBar = new ProgressBar({
 			$bar: $j('#leftpanel .progressbar .bar.healthbar'),
@@ -1456,7 +1406,7 @@ export class UI {
 		//    (gestures without a preceding mousedown); otherwise a no-op, so a
 		//    single press can never close twice.
 		const openViews = () => {
-			const open: Array<'music' | 'score' | 'meta' | 'dash' | 'hotkeys'> = [];
+			const open: Array<'music' | 'score' | 'meta' | 'dash' | 'hotkeys' | 'recco'> = [];
 			if (!this.$scoreboard.hasClass('hide')) {
 				open.push('score');
 			}
@@ -1472,9 +1422,19 @@ export class UI {
 			if (!this.$hotkeys.hasClass('hide')) {
 				open.push('hotkeys');
 			}
+			if (!this.$recco.hasClass('hide')) {
+				open.push('recco');
+			}
 			return open;
 		};
-		const topmostOpenView = (): 'music' | 'score' | 'meta' | 'dash' | 'hotkeys' | null => {
+		const topmostOpenView = ():
+			| 'music'
+			| 'score'
+			| 'meta'
+			| 'dash'
+			| 'hotkeys'
+			| 'recco'
+			| null => {
 			// Topmost mirrors z-order: scoreboard > music > meta > hotkeys > dash.
 			const open = openViews();
 			if (open.includes('score')) {
@@ -1489,12 +1449,15 @@ export class UI {
 			if (open.includes('hotkeys')) {
 				return 'hotkeys';
 			}
+			if (open.includes('recco')) {
+				return 'recco';
+			}
 			if (open.includes('dash')) {
 				return 'dash';
 			}
 			return null;
 		};
-		const closeViewName = (view: 'music' | 'score' | 'meta' | 'dash' | 'hotkeys') => {
+		const closeViewName = (view: 'music' | 'score' | 'meta' | 'dash' | 'hotkeys' | 'recco') => {
 			if (view === 'music') {
 				this.toggleMusicPlayer(false);
 			} else if (view === 'score') {
@@ -1503,6 +1466,8 @@ export class UI {
 				this.metaPowers?._closeModal();
 			} else if (view === 'hotkeys') {
 				this.closeHotkeysScreen();
+			} else if (view === 'recco') {
+				this.closeReccoView();
 			} else {
 				this.closeDash();
 			}
@@ -1618,7 +1583,7 @@ export class UI {
 					return;
 				}
 
-				if (this.isViewOpen('secret') && !isUtilityHotkey) {
+				if (this.companionViewOpen && !isUtilityHotkey) {
 					return;
 				}
 
@@ -1941,11 +1906,8 @@ export class UI {
 		this.game.channels.ui.on('toggleDash', () => this.toggleDash(false));
 		this.game.channels.ui.on('toggleScore', () => this.toggleScoreboard(false));
 		this.game.channels.ui.on('toggleMusicPlayer', () => this.toggleMusicPlayer());
-		this.game.channels.ui.on('toggleSecretView', () => {
-			toggleSecretView();
-			this.tutorial?.syncOverlayVisibility();
-		});
 		this.game.channels.ui.on('toggleHotkeys', () => this.toggleHotkeysScreen());
+		this.game.channels.ui.on('toggleRecco', () => this.toggleReccoView());
 		this.game.channels.ui.on('toggleMetaPowers', () => {
 			if (!this.canToggleMetaPowers()) {
 				return;
@@ -1956,13 +1918,11 @@ export class UI {
 			this.tutorial?.syncOverlayVisibility();
 		});
 		this.game.channels.ui.on('closeInterfaceScreens', () => {
-			if (this.isViewOpen('secret')) {
-				toggleSecretView();
-			}
 			this.closeDash();
 			this.toggleMusicPlayer(false);
 			this.closeScoreboard();
 			this.closeHotkeysScreen();
+			this.closeReccoView();
 			this.tutorial?.syncOverlayVisibility();
 		});
 	}
@@ -4354,6 +4314,72 @@ export class UI {
 		this.tutorial?.syncOverlayVisibility();
 	}
 
+	openCompanionView(): void {
+		if (!this.companionViewOpen) {
+			this.closeOpenInterfaceViews();
+			this.companionView = getCompanionView({
+				persona: 'swampler',
+				mode: this.game.multiplayer ? 'online' : 'local',
+			});
+			this.companionView.setGame(this.game);
+			this.companionView.setBotController?.((this.game as any).botController);
+			// In-game sandbox requests build on the running local game; an
+			// online multiplayer match can never be mutated by a sandbox.
+			this.companionView.setSandboxStarter(async (scenario, options) => {
+				if (this.game.multiplayer) return null;
+				// A running demo is a bot exhibition, not the user's match: end
+				// it and build the sandbox in a fresh local match instead of
+				// mutating the demo board.
+				if (isDemoRunning()) {
+					const demoConfig = { ...this.game.configData };
+					await stopRunningDemo();
+					await this.game.loadGame({
+						...demoConfig,
+						gameMode: scenario.gameMode ?? demoConfig.gameMode ?? 2,
+						players: [0],
+					});
+					return this.game;
+				}
+				if (options?.fresh) this.game.restartMatch();
+				return this.game;
+			});
+			this.companionView.open({
+				context: 'in-game',
+				persona: 'swampler',
+				mode: this.game.multiplayer ? 'online' : 'local',
+				onClose: () => {
+					this.companionViewOpen = false;
+				},
+			});
+			this.companionViewOpen = true;
+		}
+	}
+
+	closeCompanionView(): void {
+		if (this.companionView && this.companionViewOpen) {
+			this.companionView.close();
+			this.companionViewOpen = false;
+		}
+	}
+
+	toggleCompanionView(): void {
+		if (this.companionViewOpen) {
+			this.closeCompanionView();
+		} else {
+			this.openCompanionView();
+		}
+	}
+
+	// O ("Observe"): toggle the standard Recco view (this turn's legal
+	// moves and threats). The Recco is a first-class interface view, not a
+	// companion tab, so observing first dismisses the companion overlay.
+	toggleObserveView(): void {
+		if (this.companionViewOpen) {
+			this.closeCompanionView();
+		}
+		this.toggleView('recco');
+	}
+
 	toggleView(view: InterfaceView) {
 		if (this.isViewOpen(view)) {
 			this.closeView(view);
@@ -4383,13 +4409,11 @@ export class UI {
 			case 'audio':
 				this.toggleMusicPlayer(false);
 				break;
-			case 'secret':
-				if (this.isViewOpen('secret')) {
-					toggleSecretView();
-				}
-				break;
 			case 'hotkeys':
 				this.closeHotkeysScreen();
+				break;
+			case 'recco':
+				this.closeReccoView();
 				break;
 		}
 		this.tutorial?.syncOverlayVisibility();
@@ -4398,6 +4422,7 @@ export class UI {
 	isInterfaceViewOpen() {
 		return (
 			this.chat.isOpen ||
+			this.companionViewOpen ||
 			(Object.keys(interfaceViewSignals) as InterfaceView[]).some((view) => this.isViewOpen(view))
 		);
 	}
@@ -4410,10 +4435,10 @@ export class UI {
 				return !this.$scoreboard.hasClass('hide');
 			case 'audio':
 				return !$j('#musicplayerwrapper').hasClass('hide');
-			case 'secret':
-				return document.getElementById(SECRET_VIEW_ID)?.style.display === 'flex';
 			case 'hotkeys':
 				return !this.$hotkeys.hasClass('hide');
+			case 'recco':
+				return !this.$recco.hasClass('hide');
 		}
 	}
 
@@ -5075,6 +5100,30 @@ export class UI {
 		this.$hotkeys.addClass('hide');
 		this.hotkeysOpenCollectiveBanner.onViewClose();
 		this.tutorial?.syncOverlayVisibility();
+	}
+
+	toggleReccoView() {
+		if (!this.$recco.hasClass('hide')) {
+			this.closeReccoView();
+			return;
+		}
+		this.closeOpenInterfaceViews();
+		this.renderReccoView();
+		this.$recco.removeClass('hide');
+		this.tutorial?.syncOverlayVisibility();
+	}
+
+	closeReccoView() {
+		this.$recco?.addClass('hide');
+		this.tutorial?.syncOverlayVisibility();
+	}
+
+	renderReccoView() {
+		const html = buildReccoHtml(this.game);
+		$j('#recco-content').html(
+			html ||
+				'<p class="recco-empty">No active creature right now — the Recco fills in as soon as a match turn is running.</p>',
+		);
 	}
 
 	/**
@@ -6529,13 +6578,25 @@ export class UI {
 			onTurnEndClick: (turnNumber: number) =>
 				ui.game.channels.ui.emit(SIGNAL_TURN_END_CLICK, { turnNumber }),
 			onTurnEndMarkerMouseDown: (button, turnNumber) => {
-				if (button === 0) {
-					if (turnNumber >= 1 && turnNumber <= 3) {
-						ui.tutorial.toggle();
-					}
+				const isTutorialRound = turnNumber >= 1 && turnNumber <= 3;
+				const isLeftClick = button === 0;
+				const isMiddleClick = button === 1;
+				const isRightClick = button === 2;
+
+				if (isLeftClick && isTutorialRound) {
+					ui.tutorial.toggle();
 					return;
 				}
-				ui.toggleView('secret');
+
+				if (isLeftClick && !isTutorialRound) {
+					ui.openCompanionView();
+					return;
+				}
+
+				if (isMiddleClick || isRightClick) {
+					ui.openCompanionView();
+					return;
+				}
 			},
 			onTurnEndMouseEnter: (turnNumber: number) =>
 				ui.game.channels.ui.emit(SIGNAL_TURN_END_MOUSE_ENTER, { turnNumber }),

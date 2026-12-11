@@ -139,6 +139,19 @@ type DemoModeOptions = {
  * tutorial in the log. Any interaction cancels the demo and goes straight back
  * to the main menu, and so does the end of the demo match.
  */
+/**
+ * The demo installed by installDemoMode, if any. Kept module level so other
+ * entry points (the Swampler sandbox starter) can end a running demo match
+ * cleanly instead of trying to load a new match over it.
+ */
+let runningDemo: { stop: () => Promise<void>; isRunning: () => boolean } | null = null;
+
+/** Whether a demo match is currently running. */
+export const isDemoRunning = () => runningDemo?.isRunning() ?? false;
+
+/** Ends the demo match (back to the main menu); resolves once torn down. */
+export const stopRunningDemo = () => runningDemo?.stop() ?? Promise.resolve();
+
 export function installDemoMode(game: Game, options: DemoModeOptions) {
 	const idleMs = options.idleMs ?? DEMO_IDLE_MS;
 	const fuseMs = options.fuseMs ?? DEMO_FUSE_MS;
@@ -155,6 +168,9 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		!game.multiplayer &&
 		!game.lobby &&
 		!$j('body').hasClass('in-game') &&
+		// Reading/typing in the Swampler companion counts as being at the menu:
+		// never light the demo fuse while it is open.
+		$j('.companion-overlay').filter(':visible').length === 0 &&
 		$j('#gameSetupContainer').is(':visible');
 
 	const putOutFuse = () => {
@@ -196,6 +212,33 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		game.UI?.chat?.hide();
 		leaveDemoMatch(game);
 		armIdleTimer();
+	};
+
+	runningDemo = {
+		isRunning: () => running,
+		stop: async () => {
+			if (!running) {
+				return;
+			}
+			cancelRequested = true;
+			if (game.gameState === 'playing' || game.gameState === 'ended') {
+				stopDemo();
+				return;
+			}
+			// During loading the watcher tears the demo down once the match is
+			// up; a demo that never got that far can be dropped right away.
+			await new Promise<void>((resolve) => {
+				const check = setInterval(() => {
+					if (!running || !['loading', 'playing', 'ended'].includes(game.gameState)) {
+						clearInterval(check);
+						resolve();
+					}
+				}, 100);
+			});
+			if (running) {
+				stopDemo();
+			}
+		},
 	};
 
 	const startDemo = () => {
@@ -266,6 +309,21 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 				}
 				// Browser shortcuts (Ctrl/Cmd + key, e.g. reload) are left alone
 				if (event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey)) {
+					return;
+				}
+				// The companion is part of the menu screen: talking to it (its
+				// inputs and toggle, the pre-match Swampler, or C/O/Escape while it
+				// is open) must reach it instead of raising this prompt.
+				const target = event.target instanceof Element ? event.target : null;
+				if (target?.closest('.companion-overlay, #contribute')) {
+					return;
+				}
+				if (
+					event instanceof KeyboardEvent &&
+					(event.code === 'KeyC' ||
+						event.code === 'KeyO' ||
+						(event.code === 'Escape' && $j('.companion-overlay').filter(':visible').length > 0))
+				) {
 					return;
 				}
 				// The input only asks, it must not also act in the match

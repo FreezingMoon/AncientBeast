@@ -90,6 +90,7 @@ export class Chat {
 			'toggleScore',
 			'toggleMusicPlayer',
 			'toggleMetaPowers',
+			'toggleRecco',
 			'closeInterfaceScreens',
 		] as const) {
 			this.game.channels.ui.on(message, () => this.hide());

@@ -336,6 +336,17 @@ body {
 		}
 	}
 
+/* Lobby notices are shown visually in Swampler's speech balloon instead;
+   #lobbyError remains only as a screen-reader live region. */
+#lobbyError.use-balloon {
+	position: fixed;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	opacity: 0;
+	pointer-events: none;
+}
+
 @media (min-width: 1024px) and (min-height: 556px) {
 	.lobby-error {
 		position: fixed;
@@ -786,11 +797,63 @@ body {
 	z-index: 100;
 	transform: none !important; /* cancel styles.less landscape scale/translate so Swampler stays fully visible at bottom-left */
 
+	a {
+		display: block;
+		cursor: pointer;
+		position: relative;
+	}
+
 	div {
-		background: url('assets/interface/Swampler.gif') no-repeat;
+		background: url('assets/agents/Swampler.gif') no-repeat;
 		width: 120px;
 		height: 162px;  /* 120 * 195/144 = 162.5 */
 		background-size: contain;
+	}
+
+	.swampler-balloon {
+		position: absolute;
+		left: 4%;
+		bottom: 104%;
+		width: max-content;
+		max-width: 210px;
+		box-sizing: border-box;
+		padding: 13px 16px;
+		background: rgba(18, 18, 18, 0.94);
+		border: 2px solid #d6625e;
+		border-radius: 12px;
+		color: #ff9d9d;
+		font-size: 0.9rem;
+		line-height: 1.35;
+		text-shadow: none;
+		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+		pointer-events: none;
+		z-index: 2;
+		opacity: 0;
+		visibility: hidden;
+		transition: opacity 0.3s ease, visibility 0.3s ease;
+
+		&.is-visible {
+			opacity: 1;
+			visibility: visible;
+		}
+
+		&::after {
+			content: '';
+			position: absolute;
+			bottom: -34px;
+			left: 100px;
+			width: 0;
+			height: 0;
+			border-style: solid;
+			border-width: 34px 10px 0 4px;
+			border-color: #d6625e transparent transparent transparent;
+		}
+	}
+
+	.swampler-balloon-text {
+		display: block;
+		white-space: pre-line;
+		word-break: break-word;
 	}
 }
 
@@ -798,6 +861,19 @@ body {
 	#contribute div {
 		width: 90px;
 		height: 122px;  /* 90 * 195/144 = 121.875 */
+	}
+
+	#contribute .swampler-balloon {
+		max-width: 160px;
+		font-size: 0.78rem;
+		line-height: 1.25;
+		padding: 8px 10px;
+		left: 6%;
+		bottom: 112%;
+
+		&::after {
+			left: 72px;
+		}
 	}
 }
 
@@ -1040,11 +1116,11 @@ a {
    START prompt. Setting cards are hidden from the bottom by script.ts only when
    the prompt and the remaining rows do not fit the viewport. */
 @media (max-width: 555px) and (max-height: 400px) {
-	/* Hide fixed UI elements on right side */
+	/* Hide fixed UI elements on right side (#contribute/Swampler stays:
+	   companion entry point must remain reachable at any viewport) */
 	#fullscreen,
 	#start,
-	#version,
-	#contribute {
+	#version {
 		display: none !important;
 	}
 
@@ -1877,10 +1953,11 @@ body.in-game #ui #fullscreen div {
 	#websiteButton,
 	#fullscreen,
 	#start,
-	#version,
-	#contribute {
+	#version {
 		display: none !important;
 	}
+	/* #contribute (Swampler) intentionally stays visible: he is the
+	   companion entry point and must never be hidden by viewport size. */
 
 	#start-btn {
 		display: flex !important;
@@ -1925,4 +2002,793 @@ body.prematch-prompt-only #start-btn {
 	width: 100% !important;
 	height: 32px !important;
 	margin: 0 !important;
+}
+
+/* Companion Panel (Swampler lotus layout, shared by pre-match and in-game) */
+.companion-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 99999;
+	display: none;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.85);
+	animation: companion-fade-in 0.2s ease;
+}
+
+@keyframes companion-fade-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+.companion-panel {
+	position: relative;
+	box-sizing: border-box;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: 'main';
+	width: min(96vw, 1150px);
+	height: min(94vh, 900px);
+	max-height: 94vh;
+	margin: 0;
+	overflow: hidden;
+	animation: companion-slide-up 0.25s ease;
+}
+
+@keyframes companion-slide-up {
+	from { opacity: 0; transform: translateY(20px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+.companion-overlay > .framed-modal__return {
+	position: fixed;
+	top: 0;
+	right: 0;
+	height: 100px;
+	width: 100px;
+	z-index: 100001;
+}
+
+.persona-toggle {
+	flex: none;
+	width: 76px;
+	height: 76px;
+	padding: 0;
+	border: 2px solid rgba(255, 80, 80, 0.95);
+	border-radius: 16px;
+	background: rgba(0, 0, 0, 0.45);
+	box-shadow: 0 0 0 2px rgba(200, 9, 9, 0.55), 0 0 16px rgba(200, 9, 9, 0.75);
+	cursor: pointer;
+	outline: 0;
+	-webkit-perspective: 800px;
+	perspective: 800px;
+	transition: filter 0.15s ease-in-out;
+}
+
+.persona-toggle-inner {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	-webkit-transform-style: preserve-3d;
+	transform-style: preserve-3d;
+	transition: transform 0.6s ease-in-out;
+}
+
+.persona-toggle-face {
+	display: block;
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	overflow: hidden;
+	border-radius: 14px;
+	-webkit-backface-visibility: hidden;
+	backface-visibility: hidden;
+}
+
+.persona-toggle-face.is-hidden {
+	visibility: hidden;
+}
+
+.persona-toggle-back {
+	transform: rotateY(180deg);
+}
+
+.persona-toggle-face img {
+	width: 100%;
+	height: 100%;
+	display: block;
+	object-fit: cover;
+	pointer-events: none;
+}
+
+.persona-toggle:hover,
+.persona-toggle:focus-visible {
+	filter: brightness(1.15);
+}
+
+.persona-toggle:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+}
+
+.companion-bottom-btn {
+	width: 76px;
+	height: 52px;
+	padding: 6px 8px;
+	font-size: 0.8rem;
+}
+
+.companion-bottom-btn[hidden] {
+	display: none;
+}
+
+.companion-tab[hidden] {
+	display: none;
+}
+
+.companion-suggestions-start {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	padding: 16px 8px 4px;
+}
+
+.companion-panel.has-messages .companion-suggestions-start {
+	display: none;
+}
+
+.companion-suggestions-title {
+	color: #fff;
+	font-size: 0.85rem;
+	font-weight: bold;
+	letter-spacing: 1px;
+	text-transform: uppercase;
+	text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+}
+
+.companion-quick-actions {
+	width: 100%;
+}
+
+.quick-actions-grid {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: 10px;
+	max-width: 660px;
+	margin: 0 auto;
+}
+
+/* START-button look (small_button.png) for tabs, suggestions and settings actions */
+.companion-tab,
+.quick-action-btn,
+.dark-priest-settings-btn {
+	background-color: transparent;
+	background-image: url('assets/interface/small_button.png');
+	background-size: 190px 74px;
+	background-position: center;
+	background-repeat: no-repeat;
+	border: 0;
+	width: 190px;
+	height: 74px;
+	max-width: 100%;
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	padding: 8px 24px;
+	line-height: 1.15;
+	color: #fff;
+	font-family: inherit;
+	font-size: 0.95rem;
+	font-weight: bold;
+	text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+	cursor: pointer;
+	outline: 0;
+	transition: filter 0.15s ease-in-out;
+}
+
+.companion-tab:hover,
+.quick-action-btn:hover,
+.dark-priest-settings-btn:hover {
+	filter: brightness(135%);
+}
+
+.companion-tab:focus,
+.quick-action-btn:focus,
+.dark-priest-settings-btn:focus {
+	color: #fff;
+	filter: brightness(135%);
+	text-shadow: 0 0 10px rgb(214, 98, 94), 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000,
+		-1px 1px 0 #000;
+}
+
+.companion-tab.active {
+	filter: brightness(135%);
+	text-shadow: 0 0 10px rgb(214, 98, 94), 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000,
+		-1px 1px 0 #000;
+}
+
+.companion-main {
+	grid-area: main;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	min-width: 0;
+	padding: 10px 28px 18px;
+}
+
+.companion-lotus {
+	flex: none;
+	text-align: center;
+}
+
+.companion-lotus-img,
+.dark-priest-lotus-img {
+	height: clamp(120px, 22vh, 200px);
+	width: auto;
+	max-width: 100%;
+	object-fit: contain;
+	filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.75));
+}
+
+/* The chat lotus sits big at the top of the chat log and scrolls away
+   as the conversation grows. The Dark Priest settings lotus is big too. */
+.chat-lotus-img,
+.settings-lotus-img {
+	height: clamp(170px, 36vh, 400px);
+}
+
+.companion-tab-panels {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	margin-top: 10px;
+}
+
+.companion-tab-panel {
+	display: none;
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	flex-direction: column;
+}
+
+.companion-tab-panel.active {
+	display: flex;
+}
+
+.companion-chat-messages {
+	flex: 1;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 10px 6px;
+}
+
+.chat-message {
+	padding: 10px 14px;
+	border-radius: 12px;
+	max-width: 80%;
+	line-height: 1.5;
+	font-size: 0.95rem;
+	color: #fff;
+	white-space: pre-line;
+	animation: message-appear 0.2s ease;
+}
+
+@keyframes message-appear {
+	from { opacity: 0; transform: translateY(10px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+.chat-message.user {
+	align-self: flex-end;
+	background: linear-gradient(135deg, #c80909, #a32d00);
+	border-bottom-right-radius: 4px;
+}
+
+.chat-message.assistant {
+	align-self: flex-start;
+	max-width: 94%;
+	background: rgba(0, 0, 0, 0.62);
+	border: 1px solid rgba(255, 255, 255, 0.4);
+	border-bottom-left-radius: 4px;
+}
+
+.chat-message.assistant.loading {
+	color: #ddd;
+	font-style: italic;
+}
+
+.chat-message a {
+	color: #ffb3b3;
+	font-weight: bold;
+	text-decoration: underline;
+	word-break: break-all;
+}
+
+.chat-message a:hover {
+	color: #fff;
+}
+
+.companion-chat-input-wrapper {
+	display: flex;
+	gap: 10px;
+	justify-content: center;
+	align-items: center;
+	flex: none;
+	width: 100%;
+	margin-top: 12px;
+}
+
+.companion-panel.is-tables .companion-chat-input-wrapper {
+	display: none;
+}
+
+.framed-modal--recco {
+	width: min(720px, calc(100vw - 32px));
+	max-height: 820px;
+}
+
+/* The shared framed-modal wrapper fades over 0.7s, which feels like an
+   eternity on a toggle you mash every turn; Recco opens/closes snappily. */
+#recco.framed-modal__wrapper {
+	transition:
+		opacity 0.15s ease-out,
+		visibility 0.15s;
+}
+
+#recco.framed-modal__wrapper.hide {
+	transition:
+		opacity 0.1s ease-in,
+		visibility 0.1s;
+}
+
+.recco-inner {
+	padding: 0 20px 22px;
+	overflow-y: auto;
+	max-height: min(78vh, 760px);
+}
+
+.recco-inner h2 {
+	color: #fff;
+	text-align: center;
+}
+
+.recco-empty {
+	color: #fff;
+	text-align: center;
+}
+
+.companion-chat-input {
+	flex: 1 1 auto;
+	max-width: 680px;
+	min-height: 52px;
+	max-height: 120px;
+	padding: 12px 16px;
+	background: rgba(0, 0, 0, 0.72);
+	border: 1px solid #999;
+	border-radius: 8px;
+	color: #fff;
+	font-family: inherit;
+	font-size: 0.95rem;
+	resize: none;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.companion-chat-input::placeholder {
+	color: #ccc;
+}
+
+.companion-chat-input:focus {
+	outline: none;
+	border-color: #ff4d4d;
+	box-shadow: 0 0 0 2px rgba(200, 9, 9, 0.4);
+}
+
+.companion-send-button {
+	flex: none;
+	position: relative;
+	width: 120px;
+	height: 74px;
+	border: 0;
+	background-color: transparent;
+	color: #fff;
+	font-size: 1.3rem;
+	cursor: pointer;
+	outline: 0;
+	transition: filter 0.15s ease-in-out;
+}
+
+/* Both end caps at native scale, middle of the artwork cut out */
+.companion-send-button::before,
+.companion-send-button::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 50%;
+	background-image: url('assets/interface/small_button.png');
+	background-size: 190px 74px;
+	background-repeat: no-repeat;
+}
+
+.companion-send-button::before {
+	left: 0;
+	background-position: left center;
+}
+
+.companion-send-button::after {
+	right: 0;
+	background-position: right center;
+}
+
+.companion-send-arrow {
+	position: relative;
+	z-index: 1;
+}
+
+.companion-send-button:hover,
+.companion-send-button:focus {
+	filter: brightness(135%);
+}
+
+.companion-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.9rem;
+	color: #fff;
+}
+
+.companion-table th,
+.companion-table td {
+	padding: 9px 12px;
+	text-align: left;
+	color: #fff;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.companion-table th {
+	background: rgba(200, 9, 9, 0.5);
+	font-weight: bold;
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+}
+
+.companion-table tbody tr:nth-child(even) td,
+.companion-table tbody tr:nth-child(even) th {
+	background: rgba(255, 255, 255, 0.09);
+}
+
+.companion-table tbody tr:hover td,
+.companion-table tbody tr:hover th {
+	background: rgba(255, 255, 255, 0.22);
+}
+
+.no-data {
+	text-align: center;
+	color: #eee;
+	padding: 40px 20px;
+	font-style: italic;
+}
+
+.dark-priest-view {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.companion-settings-container {
+	width: 100%;
+	max-width: 640px;
+	margin: 0 auto;
+}
+
+.setting-row-group {
+	display: flex;
+	gap: 12px;
+	width: 100%;
+}
+
+.setting-row-group .setting-row {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.settings-section {
+	padding: 8px 0;
+}
+
+.settings-section h3 {
+	margin: 0 0 4px;
+	color: #fff;
+	font-size: 1.05rem;
+	text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+}
+
+.settings-description {
+	margin: 0 0 16px;
+	color: #ddd;
+	font-size: 0.85rem;
+	line-height: 1.4;
+}
+
+.setting-row {
+	margin-bottom: 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.setting-row label {
+	color: #fff;
+	font-size: 0.85rem;
+	font-weight: bold;
+}
+
+.setting-row select,
+.setting-row input {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 10px 12px;
+	background: rgba(0, 0, 0, 0.72);
+	border: 1px solid #999;
+	border-radius: 6px;
+	color: #fff;
+	font-family: inherit;
+	font-size: 0.9rem;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.setting-row select option {
+	color: #000;
+}
+
+.setting-row select:focus,
+.setting-row input:focus {
+	outline: none;
+	border-color: #ff4d4d;
+	box-shadow: 0 0 0 2px rgba(200, 9, 9, 0.4);
+}
+
+/* Number fields get custom chevron steppers (native spinners hidden). */
+.setting-row input[type='number'] {
+	-moz-appearance: textfield;
+	appearance: textfield;
+}
+
+.setting-row input[type='number']::-webkit-outer-spin-button,
+.setting-row input[type='number']::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	display: none;
+	margin: 0;
+}
+
+.number-field {
+	position: relative;
+}
+
+.number-field input {
+	padding-right: 34px;
+}
+
+.number-arrows {
+	position: absolute;
+	right: 6px;
+	top: 50%;
+	transform: translateY(-50%);
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.number-arrow {
+	width: 22px;
+	height: 13px;
+	padding: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(255, 255, 255, 0.08);
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	border-radius: 4px;
+	color: #fff;
+	cursor: pointer;
+	transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.number-arrow:hover {
+	background: rgba(255, 77, 77, 0.35);
+	border-color: rgba(255, 120, 120, 0.8);
+}
+
+.number-arrow:active {
+	background: rgba(255, 77, 77, 0.55);
+}
+
+.number-arrow svg {
+	display: block;
+}
+
+/* Settings status speaks from the Dark Priest head on the persona toggle
+   (the switch button left of the chat input) as a speech bubble: green for
+   success, red for errors, neutral blue-grey for info. Anchored above the
+   button so it overlays the panel without pushing the layout around, and
+   stays visible on small screens where the lotus artwork shrinks away. */
+.persona-toggle-anchor {
+	position: relative;
+	flex: none;
+	display: inline-flex;
+}
+
+.dark-priest-balloon {
+	position: absolute;
+	bottom: calc(100% + 12px);
+	left: -6px;
+	width: max-content;
+	max-width: min(320px, 78vw);
+	box-sizing: border-box;
+	padding: 10px 14px;
+	background: rgba(18, 18, 18, 0.94);
+	border: 2px solid #8fa3bf;
+	border-radius: 12px;
+	color: #dbe7f5;
+	font-size: 0.85rem;
+	line-height: 1.35;
+	text-align: left;
+	text-shadow: none;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+	pointer-events: none;
+	z-index: 3;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity 0.25s ease, visibility 0.25s ease;
+
+	&.is-visible {
+		opacity: 1;
+		visibility: visible;
+	}
+
+	&.success {
+		border-color: #3fae6a;
+		color: #a9ffc4;
+	}
+
+	&.error {
+		border-color: #d6625e;
+		color: #ff9d9d;
+	}
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: 100%;
+		left: 34px;
+		width: 0;
+		height: 0;
+		border-style: solid;
+		border-width: 14px 10px 0 10px;
+		border-color: #8fa3bf transparent transparent transparent;
+	}
+
+	&.success::after {
+		border-top-color: #3fae6a;
+	}
+
+	&.error::after {
+		border-top-color: #d6625e;
+	}
+}
+
+/* Small screens: drop the div.png frame (40px border is too costly there). */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 500px) {
+	.companion-panel.framed-modal {
+		border: none;
+		border-image: none;
+		background: rgba(8, 8, 12, 0.94);
+		border-radius: 12px;
+	}
+}
+
+@media (max-width: 700px) {
+	.companion-panel {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+		grid-template-areas: 'main';
+		width: 96vw;
+		height: 96vh;
+	}
+
+	.companion-main {
+		padding: 8px 14px 10px;
+	}
+
+	.companion-chat-input-wrapper {
+		flex-wrap: wrap;
+	}
+
+	.persona-toggle {
+		width: 64px;
+		height: 64px;
+	}
+
+	.dark-priest-balloon::after {
+		left: 28px;
+	}
+
+	.companion-bottom-btn {
+		width: 64px;
+		height: 44px;
+		font-size: 0.75rem;
+	}
+
+	.companion-lotus-img,
+	.dark-priest-lotus-img {
+		height: clamp(90px, 18vh, 140px);
+	}
+
+	.chat-lotus-img {
+		height: clamp(120px, 24vh, 220px);
+	}
+
+	.companion-suggestions-start {
+		padding: 12px 4px 2px;
+	}
+
+	.quick-actions-grid {
+		max-width: 100%;
+	}
+
+	.companion-tab,
+	.quick-action-btn {
+		width: 160px;
+		height: 56px;
+		font-size: 0.8rem;
+	}
+
+	.companion-overlay > .framed-modal__return {
+		height: 64px;
+		width: 64px;
+	}
+
+	.companion-chat-input {
+		min-height: 44px;
+	}
+
+	.companion-send-button {
+		width: 96px;
+	}
+
+	.setting-row-group {
+		flex-wrap: wrap;
+	}
+
+	.setting-row-group .setting-row {
+		min-width: 130px;
+	}
+
+	.companion-table th,
+	.companion-table td {
+		padding: 7px 8px;
+		font-size: 0.78rem;
+	}
+}
+
+@media (max-height: 500px) {
+	.companion-lotus-img,
+	.dark-priest-lotus-img {
+		height: clamp(70px, 15vh, 110px);
+	}
 }

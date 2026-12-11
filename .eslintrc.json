@@ -45,6 +45,9 @@
 		"afterEach": true,
 		"describe": true,
 		"test": true,
-		"expect": true
+		"expect": true,
+		"JQuery": true,
+		"$": true,
+		"jQuery": true
 	}
 }
