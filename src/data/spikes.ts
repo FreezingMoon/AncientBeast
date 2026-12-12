@@ -38,22 +38,22 @@ export const spikes: Unit = {
 			title: 'Spiked Fence',
 			desc: 'Melee attackers get severly punished, receiving some of the damage as well.',
 			info: '1/4 melee damage returned (piercing).',
-			upgrade: 'Half melee damage returned.',
+			upgrade: '1/3 melee damage returned.',
 		},
 		{
 			title: 'Trident Forehead',
-			desc: 'Pokes nearby foe with its forehead, 200% damage if hitting same spot.',
+			desc: 'Pokes a nearby foe with its forehead, +100% damage if hitting the same way.',
 			info: '15 pierce damage done per attack.',
-			upgrade: '300% spot bonus damage.',
+			upgrade: '+150% spot bonus damage.',
 			costs: {
 				energy: 15,
 			},
 		},
 		{
 			title: 'Crocodile Clip',
-			desc: 'Bite cripples nearby foe for one turn, increasing ability energy cost by 25%.',
+			desc: 'Bite cripples nearby foe for one round, increasing ability energy cost by 10%.',
 			info: '10% of target total health as damage.',
-			upgrade: '50% increase of energy cost.',
+			upgrade: '20% increase of energy cost.',
 			costs: {
 				energy: 30,
 			},
