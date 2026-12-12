@@ -16,6 +16,7 @@ import {
 	PlayerID,
 	getDarkPriestCardboardKey,
 	getDarkPriestDisplayOffsetX,
+	getPlayerColor,
 } from './player';
 import { Damage, DamageResult } from './damage';
 import { AugmentedMatrix } from './utility/matrices';
@@ -1324,7 +1325,7 @@ export class Creature {
 	}
 
 	highlightCurrentHexesAsDashed() {
-		const dashedTexture = `hex_dashed_p${this.player.id}`;
+		const dashedTexture = `hex_dashed_${getPlayerColor(this.player.id)}`;
 		this.hexagons.forEach((hex) => {
 			if (typeof hex._swamplerHomeOwner === 'number') return;
 			if (hex.display.key !== dashedTexture) {
@@ -1334,7 +1335,7 @@ export class Creature {
 	}
 
 	clearDashedOverlayOnHexes() {
-		const playerTexture = `hex_p${this.player.id}`;
+		const playerTexture = `hex_${getPlayerColor(this.player.id)}`;
 		this.hexagons.forEach((hex) => {
 			if (typeof hex._swamplerHomeOwner === 'number') return;
 			if (hex.display.key !== playerTexture) {
@@ -3082,7 +3083,7 @@ class CreatureSprite {
 		const healthIndicatorSprite = gameEngine.add.sprite(
 			healthIndicatorX,
 			healthIndicatorY,
-			'p' + team + '_health',
+			getPlayerColor(team as PlayerID) + '_health',
 			undefined,
 			healthIndicatorGroup,
 		);
@@ -4133,7 +4134,7 @@ class CreatureSprite {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const spriteObj: any = (this as any)._healthIndicatorSprite;
 		if (spriteObj && typeof spriteObj.setTexture === 'function') {
-			spriteObj.setTexture(`p${this._creatureTeam}_${type}`);
+			spriteObj.setTexture(`${getPlayerColor(this._creatureTeam)}_${type}`);
 		}
 	}
 

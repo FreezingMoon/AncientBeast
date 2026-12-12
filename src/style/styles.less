@@ -12,13 +12,13 @@
 	pointer-events: auto;
 
 	div {
-		background-image: url('assets/interface/frame.png'), url('assets/icons/tutorial.svg');
+		background-image: url('assets/interface/frames/frame.png'), url('assets/icons/tutorial.svg');
 		background-color: rgba(0, 0, 0, 0.85);
 	}
 }
 
 body.tutorial-active #fullscreen.tutorial-only div {
-	background-image: url('assets/interface/frame.png'), url('assets/icons/cancel.svg');
+	background-image: url('assets/interface/frames/frame.png'), url('assets/icons/cancel.svg');
 	background-color: rgba(0, 0, 0, 0.85);
 }
 
@@ -221,7 +221,7 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 }
 
 #hexesDisplay .displayhex {
-	background: url('assets/interface/hex.png');
+	background: url('assets/interface/hexes/hex.png');
 	transition: opacity 250ms;
 }
 
@@ -284,19 +284,19 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 }
 
 #hexesDisplay .adj {
-	background: url('assets/interface/hex_path.png');
+	background: url('assets/interface/hexes/hex_path.png');
 	z-index: 5;
 	opacity: 1;
 }
 
 #hexesDisplay .displayhex.dashed {
-	background: url('assets/interface/hex_dashed.png');
+	background: url('assets/interface/hexes/hex_dashed.png');
 	z-index: 5;
 	opacity: 1 !important;
 }
 
 #hexesDisplay .displayhex.deadzone {
-	background: url('assets/interface/hex_deadzone.png');
+	background: url('assets/interface/hexes/hex_deadzone.png');
 	z-index: 5;
 	opacity: 1 !important;
 }
@@ -317,55 +317,55 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 }
 
 #hexesOverlay .displayhex.hover {
-	background: url('assets/interface/input.png');
+	background: url('assets/interface/hexes/input.png');
 }
 
 /*p0*/
 #hexesOverlay .displayhex.creature.player0.ownCreatureHexShade,
 #hexesOverlay .displayhex.hover.h_player0 {
-	background: url('assets/interface/hex_p0.png') !important;
+	background: url('assets/interface/hexes/hex_red.png') !important;
 }
 
 #hexesDisplay .displayhex.creature.player0,
 #hexesOverlay .displayhex.creature.active.player0,
 #hexesOverlay .displayhex.creature.selected.player0 {
-	background: url('assets/interface/hex_hover_p0.png');
+	background: url('assets/interface/hexes/hex_hover_red.png');
 }
 
 /*p1*/
 #hexesOverlay .displayhex.creature.player1.ownCreatureHexShade,
 #hexesOverlay .displayhex.hover.h_player1 {
-	background: url('assets/interface/hex_p1.png') !important;
+	background: url('assets/interface/hexes/hex_blue.png') !important;
 }
 
 #hexesDisplay .displayhex.creature.player1,
 #hexesOverlay .displayhex.creature.active.player1,
 #hexesOverlay .displayhex.creature.selected.player1 {
-	background: url('assets/interface/hex_hover_p1.png');
+	background: url('assets/interface/hexes/hex_hover_blue.png');
 }
 
 /*p2*/
 #hexesOverlay .displayhex.creature.player2.ownCreatureHexShade,
 #hexesOverlay .displayhex.hover.h_player2 {
-	background: url('assets/interface/hex_p2.png') !important;
+	background: url('assets/interface/hexes/hex_orange.png') !important;
 }
 
 #hexesDisplay .displayhex.creature.player2,
 #hexesOverlay .displayhex.creature.active.player2,
 #hexesOverlay .displayhex.creature.selected.player2 {
-	background: url('assets/interface/hex_hover_p2.png');
+	background: url('assets/interface/hexes/hex_hover_orange.png');
 }
 
 /*p3*/
 #hexesOverlay .displayhex.creature.player3.ownCreatureHexShade,
 #hexesOverlay .displayhex.hover.h_player3 {
-	background: url('assets/interface/hex_p3.png') !important;
+	background: url('assets/interface/hexes/hex_green.png') !important;
 }
 
 #hexesDisplay .displayhex.creature.player3,
 #hexesOverlay .displayhex.creature.active.player3,
 #hexesOverlay .displayhex.creature.selected.player3 {
-	background: url('assets/interface/hex_hover_p3.png');
+	background: url('assets/interface/hexes/hex_hover_green.png');
 }
 
 #hexesDisplay .displayhex.creature.hidden {
@@ -373,7 +373,7 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 }
 
 #hexesDisplay .displayhex.creature.dashed {
-	background: url('assets/interface/hex_dashed.png');
+	background: url('assets/interface/hexes/hex_dashed.png');
 	z-index: 5;
 	opacity: 1 !important;
 }
@@ -491,7 +491,7 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 		height: 80px;
 		width: 80px;
 		background-size: 100% 100%;
-		background-image: url('assets/interface/frame.png');
+		background-image: url('assets/interface/frames/frame.png');
 	}
 
 	&.disabled {
@@ -525,7 +525,7 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 	}
 
 	&.upgraded:before {
-		background-image: url('assets/interface/frame_upgrade.png');
+		background-image: url('assets/interface/frames/frame_upgrade.png');
 	}
 
 	&.disabled {
@@ -561,14 +561,14 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 		width: 100px;
 		height: 100px;
 		background-color: rgba(0, 0, 0, 0.55);
-		background-image: url('assets/interface/frame.png'), url('assets/icons/fullscreen.svg');
+		background-image: url('assets/interface/frames/frame.png'), url('assets/icons/fullscreen.svg');
 		background-repeat: no-repeat;
 		background-size: cover;
 		margin-bottom: 3px;
 	}
 
 	&.fullscreenMode div {
-		background-image: url('assets/interface/frame.png'), url('assets/icons/contract.svg');
+		background-image: url('assets/interface/frames/frame.png'), url('assets/icons/contract.svg');
 	}
 }
 
@@ -826,7 +826,7 @@ body:has(.framed-modal__wrapper:not(.hide)) .tutorial-overlay {
 }
 
 .hexinfo .vignette.hex .frame {
-	background-image: url('assets/interface/frame.png');
+	background-image: url('assets/interface/frames/frame.png');
 }
 
 .alert {
@@ -1247,7 +1247,7 @@ body.time-panic .close-button {
 	height: 85px;
 	margin: 0 5px;
 	cursor: default;
-	background-image: url('assets/interface/long_button.png');
+	background-image: url('assets/interface/buttons/long_button.png');
 	background-repeat: no-repeat;
 	background-position: center;
 	display: inline-block;
@@ -1407,7 +1407,7 @@ body.time-panic .close-button {
 	height: 100%;
 	border-radius: 999px;
 	background-color: transparent;
-	background-image: url('assets/interface/small_button.png');
+	background-image: url('assets/interface/buttons/small_button.png');
 	background-repeat: no-repeat;
 	background-size: 100% 100%;
 	border: 0;
@@ -1432,7 +1432,7 @@ body.time-panic .close-button {
 	border-radius: 999px;
 	text-align: center;
 	background-color: transparent;
-	background-image: url('assets/interface/small_button.png');
+	background-image: url('assets/interface/buttons/small_button.png');
 	background-repeat: no-repeat;
 	background-size: 100% 100%;
 	border: 0;
@@ -1541,7 +1541,7 @@ body.time-panic .close-button {
 }
 
 .vignette .overlay_frame {
-	background-image: url('assets/interface/frame_white.png');
+	background-image: url('assets/interface/frames/frame_white.png');
 	opacity: 0;
 }
 
@@ -1893,22 +1893,22 @@ body.time-panic .close-button {
 
 #abilities.p0 .ability.active::before,
 .vignette.p0 .frame {
-	background-image: url('assets/interface/frame_red.png');
+	background-image: url('assets/interface/frames/frame_red.png');
 }
 
 #abilities.p1 .ability.active::before,
 .vignette.p1 .frame {
-	background-image: url('assets/interface/frame_blue.png');
+	background-image: url('assets/interface/frames/frame_blue.png');
 }
 
 #abilities.p2 .ability.active::before,
 .vignette.p2 .frame {
-	background-image: url('assets/interface/frame_orange.png');
+	background-image: url('assets/interface/frames/frame_orange.png');
 }
 
 #abilities.p3 .ability.active::before,
 .vignette.p3 .frame {
-	background-image: url('assets/interface/frame_green.png');
+	background-image: url('assets/interface/frames/frame_green.png');
 }
 
 // Upgraded frame tint: keep selected upgraded buttons free of dark backing/filter
@@ -1924,19 +1924,19 @@ body.time-panic .close-button {
 
 // Upgraded frame tinted to player color when selected.
 #abilities.p0 .ability.upgraded.active::before {
-	background-image: url('assets/interface/frame_upgrade_red.png');
+	background-image: url('assets/interface/frames/frame_upgrade_red.png');
 }
 
 #abilities.p1 .ability.upgraded.active::before {
-	background-image: url('assets/interface/frame_upgrade_blue.png');
+	background-image: url('assets/interface/frames/frame_upgrade_blue.png');
 }
 
 #abilities.p2 .ability.upgraded.active::before {
-	background-image: url('assets/interface/frame_upgrade_orange.png');
+	background-image: url('assets/interface/frames/frame_upgrade_orange.png');
 }
 
 #abilities.p3 .ability.upgraded.active::before {
-	background-image: url('assets/interface/frame_upgrade_green.png');
+	background-image: url('assets/interface/frames/frame_upgrade_green.png');
 }
 
 .vignette.type--.p0 {
@@ -1972,28 +1972,28 @@ body.time-panic .close-button {
 }
 
 .vignette.roundmarker .frame {
-	background-image: url('assets/interface/frame.png'), url('assets/interface/round.jpg');
+	background-image: url('assets/interface/frames/frame.png'), url('assets/interface/buttons/round.jpg');
 	cursor: help;
 }
 
 .vignette.roundmarker.tutorial-entry .frame {
-	background-image: url('assets/interface/frame.png'), url('assets/icons/tutorial.svg');
+	background-image: url('assets/interface/frames/frame.png'), url('assets/icons/tutorial.svg');
 	background-color: rgba(0, 0, 0, 0.85);
 	cursor: pointer;
 }
 
 .tutorial-active .vignette.roundmarker.tutorial-entry .frame {
-	background-image: url('assets/interface/frame.png'), url('assets/icons/cancel.svg');
+	background-image: url('assets/interface/frames/frame.png'), url('assets/icons/cancel.svg');
 	background-color: rgba(0, 0, 0, 0.85);
 }
 
 .vignette.delaymarker .frame {
-	background-image: url('assets/interface/frame.png'), url('assets/icons/delay.svg');
+	background-image: url('assets/interface/frames/frame.png'), url('assets/icons/delay.svg');
 	background-color: rgba(0, 0, 0, 0.85);
 }
 
 .vignette.hex .frame {
-	background-image: url('assets/interface/frame.png');
+	background-image: url('assets/interface/frames/frame.png');
 	background-color: rgba(0, 0, 0, 0.85);
 }
 
@@ -3037,7 +3037,7 @@ span.pure {
 /* Modal window with graphical border and close button. */
 .framed-modal {
 	border: 40px solid transparent;
-	border-image: url('assets/interface/div.png') 40 fill stretch;
+	border-image: url('assets/interface/frames/div.png') 40 fill stretch;
 	color: white;
 	margin: 15px auto 0;
 	max-height: 560px;
@@ -3304,7 +3304,7 @@ span.pure {
 			.button {
 				text-indent: -9999px;
 				&.active:before {
-					background-image: url('assets/interface/frame_red.png');
+					background-image: url('assets/interface/frames/frame_red.png');
 				}
 			}
 
@@ -3314,21 +3314,21 @@ span.pure {
 			}
 
 			#execute-monster-button {
-				background-image: url('assets/interface/frame.png'), url('assets/icons/execute.svg');
+				background-image: url('assets/interface/frames/frame.png'), url('assets/icons/execute.svg');
 				background-position: center, center;
 				background-repeat: no-repeat, no-repeat;
 				background-size: 100% 100%, 100% 100%;
 			}
 
 			#reset-cooldowns-button {
-				background-image: url('assets/interface/frame.png'), url('assets/icons/tv-remote.svg');
+				background-image: url('assets/interface/frames/frame.png'), url('assets/icons/tv-remote.svg');
 				background-position: center, center;
 				background-repeat: no-repeat, no-repeat;
 				background-size: 100% 100%, 100% 100%;
 			}
 
 			#disable-materialization-sickness-button {
-				background-image: url('assets/interface/frame.png'),
+				background-image: url('assets/interface/frames/frame.png'),
 					url('assets/icons/miracle-medicine.svg');
 				background-position: center, center;
 				background-repeat: no-repeat, no-repeat;
@@ -3336,7 +3336,7 @@ span.pure {
 			}
 
 			#infinite-energy-button {
-				background-image: url('assets/interface/frame.png'), url('assets/icons/battery.svg');
+				background-image: url('assets/interface/frames/frame.png'), url('assets/icons/battery.svg');
 				background-position: center, center;
 				background-repeat: no-repeat, no-repeat;
 				background-size: 100% 100%, 100% 100%;
@@ -4719,7 +4719,7 @@ input {
 		height: auto;
 	}
 	div {
-		background-image: url('assets/interface/AncientBeast.png');
+		background-image: url('assets/interface/branding/AncientBeast.png');
 		background-repeat: no-repeat;
 		background-position-x: center;
 		background-position-y: top;

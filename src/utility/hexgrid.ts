@@ -13,7 +13,12 @@ import { GHOST_PREVIEW_ALPHA, HEX_WIDTH_PX } from './const';
 import { Point } from './pointfacade';
 import { AugmentedMatrix } from './matrices';
 import { PierceThroughBehavior } from '../ability';
-import { getDarkPriestCardboardKey, getDarkPriestDisplayOffsetX } from '../player';
+import {
+	getDarkPriestCardboardKey,
+	getDarkPriestDisplayOffsetX,
+	getPlayerColor,
+	type PlayerID,
+} from '../player';
 import { ensureCardboard, isTextureReady } from '../assets';
 import { getFrameSize } from '../display/texture';
 import { getHoveredHex, isPointerWithinBoard, setHoveredHex } from '../input/input';
@@ -1375,7 +1380,7 @@ export class HexGrid {
 		if (rings.length === 0) {
 			return;
 		}
-		const texture = `hex_p${creature.team}`;
+		const texture = 'hex_' + getPlayerColor(creature.team as PlayerID);
 		const stepMS = totalMS / rings.length;
 		const fadeMS = Math.max(stepMS * 1.5, 100);
 

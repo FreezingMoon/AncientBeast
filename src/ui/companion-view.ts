@@ -527,7 +527,12 @@ export class CompanionView {
 		let html = '<div class="quick-actions-grid">';
 
 		actions.forEach((action) => {
-			html += `<button class="quick-action-btn" data-action="${action.id}">${action.label}</button>`;
+			const iconUrl = this.quickActionIcon(action.id);
+			let iconHtml = '';
+			if (iconUrl) {
+				iconHtml = `<img class="quick-action-img" src="${iconUrl}" alt="${action.label}" aria-hidden="true" width="56" height="56">`;
+			}
+			html += `<button class="quick-action-btn" data-action="${action.id}" type="button" aria-label="${action.label}">${iconHtml}<span class="quick-action-label">${action.label}</span></button>`;
 		});
 
 		html += '</div>';
@@ -540,20 +545,46 @@ export class CompanionView {
 		});
 	}
 
+	private assetSrc(key: string, fallback: string): string {
+		try {
+			return getUrl(key);
+		} catch {
+			return fallback;
+		}
+	}
+
+	private quickActionIcon(actionId: string): string | null {
+		// Local companion suggestion icons in assets/icons/ (file name may differ
+		// from the action id).
+		const iconByAction: Record<string, string> = {
+			match: 'match',
+			creatures: 'creatures',
+			tutorial: 'tutorial',
+			sandbox: 'sandbox',
+			community: 'community',
+			contribute: 'contribute',
+			about: 'about',
+		};
+		const name = iconByAction[actionId];
+		if (!name) return null;
+		try {
+			return getUrl(`icons/${name}`);
+		} catch {
+			return null;
+		}
+	}
+
 	private getQuickActions(): Array<{ id: string; label: string }> {
 		if (this.persona === 'swampler') {
 			const actions = [
-				{ id: 'setup-match', label: 'Game Setup Help' },
-				{ id: 'creature-browser', label: 'Creature Browser' },
+				{ id: 'match', label: 'Match' },
+				{ id: 'creatures', label: 'Creatures' },
 				{ id: 'tutorial', label: 'Tutorial' },
 				{ id: 'sandbox', label: 'Sandbox' },
 				{ id: 'community', label: 'Community' },
 				{ id: 'contribute', label: 'Contribute' },
-				{ id: 'history', label: 'Project History' },
+				{ id: 'about', label: 'About' },
 			];
-			if (!!this.game && this.game.gameState === 'playing') {
-				actions.push({ id: 'show-tables', label: 'Show me the tables' });
-			}
 			if (this.lastSandboxScenario) {
 				actions.push({ id: 'restart-sandbox', label: 'Restart Sandbox' });
 			}
@@ -568,7 +599,7 @@ export class CompanionView {
 				{ id: 'companion-help', label: 'What Can You Do?' },
 				{ id: 'queue-explainer', label: 'How the Queue Works' },
 				{ id: 'creature-roster', label: 'Creature Roster' },
-				{ id: 'setup-match', label: 'Game Setup Help' },
+				{ id: 'match', label: 'Game Setup Help' },
 				{ id: 'tutorial', label: 'Tutorial' },
 				{ id: 'community', label: 'Community' },
 				{ id: 'llm-settings', label: 'LLM Settings' },
@@ -794,7 +825,7 @@ export class CompanionView {
 					'Ancient Beast is free and open source (CC-BY-SA 4.0 / AGPL-3.0), and contributions are welcome — code, art, music, balance work and translations all help. The source lives on GitHub at https://github.com/FreezingMoon/AncientBeast — grab the code, pick an issue that looks fun and jump in!',
 				);
 				break;
-			case 'history':
+			case 'about':
 				this.talk(
 					'Tell me about the project history',
 					[
@@ -809,10 +840,10 @@ export class CompanionView {
 					].join('\n\n'),
 				);
 				break;
-			case 'setup-match':
+			case 'match':
 				this.talk('Help me set up a match', this.setupSummaryText());
 				break;
-			case 'creature-browser':
+			case 'creatures':
 			case 'creature-roster':
 				this.talk('Show me the units', this.creatureRosterText());
 				break;

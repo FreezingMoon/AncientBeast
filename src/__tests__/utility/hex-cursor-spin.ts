@@ -182,7 +182,7 @@ describe('Hover cursor over occupied overlays', () => {
 
 		style(' hover h_player0 ');
 
-		expect(overlay.key).toBe('hex_hover_p0');
+		expect(overlay.key).toBe('hex_hover_red');
 		expect(addedSprites).toHaveLength(1);
 		expect(addedSprites[0].key).toBe('input');
 		expect(addedSprites[0].visible).toBe(true);
@@ -198,7 +198,7 @@ describe('Hover cursor over occupied overlays', () => {
 
 		style(' active reachable hover player0 h_player0 ');
 
-		expect(overlay.key).toBe('hex_p0');
+		expect(overlay.key).toBe('hex_red');
 		expect(overlay.alpha).toBe(0.42);
 		expect(addedSprites).toHaveLength(1);
 		expect(addedSprites[0].key).toBe('input');
@@ -443,7 +443,7 @@ describe('Hover cursor over occupied overlays', () => {
 				});
 				hexes[0].onSelectFn(hexes[0]);
 
-				expect(first.overlay.key).toBe('hex_p0');
+				expect(first.overlay.key).toBe('hex_red');
 				expect(first.hex.overlayClasses).not.toMatch(/\bhover\b/);
 				expect(first.addedSprites).toHaveLength(0);
 				expect(first.hex.isSpinning).toBe(false);
@@ -469,7 +469,7 @@ describe('Hover cursor over occupied overlays', () => {
 		// Same classes, but this hex is not the grid's selected hex.
 		style(' hover h_player0 ');
 
-		expect(overlay.key).toBe('hex_hover_p0');
+		expect(overlay.key).toBe('hex_hover_red');
 		expect(addedSprites).toHaveLength(0);
 	});
 
@@ -495,7 +495,7 @@ describe('Hover cursor over occupied overlays', () => {
 		// Untouched viable target spot: centered, non-spinning cursor hint.
 		style(' reachable targetCursor h_player1 ');
 
-		expect(display.key).toBe('hex_p1');
+		expect(display.key).toBe('hex_blue');
 		expect(overlay.key).toBe('input');
 		expect(overlay.alpha).toBe(1);
 		expect(overlay.originX).toBe(0.5);
@@ -511,8 +511,8 @@ describe('Hover cursor over occupied overlays', () => {
 		grid.selectedHex = hex;
 		style(' reachable targetCursor selected h_player1 hover ');
 
-		expect(display.key).toBe('hex_p1');
-		expect(overlay.key).toBe('hex_p1');
+		expect(display.key).toBe('hex_blue');
+		expect(overlay.key).toBe('hex_blue');
 		expect(addedSprites).toHaveLength(1);
 		expect(addedSprites[0].key).toBe('input');
 		expect(addedSprites[0].visible).toBe(true);
@@ -553,15 +553,15 @@ describe('Hover cursor over occupied overlays', () => {
 
 		// Idle: filled outline only, no cursor overlay
 		style(' targetOverflow h_player2 ');
-		expect(display.key).toBe('hex_p2');
+		expect(display.key).toBe('hex_orange');
 		expect(display.alpha).toBe(1);
 		expect(overlay.alpha).toBe(0);
 		expect(hex.isSpinning).toBe(false);
 
 		// Hovered: display stays filled outline (never replaced by hex_path), overlay gets hover outline
 		style(' targetOverflow h_player2 hover ');
-		expect(display.key).toBe('hex_p2');
-		expect(overlay.key).toBe('hex_hover_p2');
+		expect(display.key).toBe('hex_orange');
+		expect(overlay.key).toBe('hex_hover_orange');
 		expect(overlay.alpha).toBe(1);
 	});
 
@@ -612,12 +612,12 @@ describe('Hover cursor over occupied overlays', () => {
 		});
 
 		// Affected hex gets filled outline + static cursor hint until hovered
-		expect(first.display.key).toBe('hex_p1');
+		expect(first.display.key).toBe('hex_blue');
 		expect(first.overlay.key).toBe('input');
 		expect(first.hex.isSpinning).toBe(false);
 
 		// Unaffected base hex gets filled outline without cursor overlay, and is reachable
-		expect(second.display.key).toBe('hex_p1');
+		expect(second.display.key).toBe('hex_blue');
 		expect(second.overlay.alpha).toBe(0);
 		expect(second.hex.reachable).toBe(true);
 		expect(second.hex.overlayClasses).not.toMatch(/\btargetCursor\b/);
@@ -626,7 +626,7 @@ describe('Hover cursor over occupied overlays', () => {
 		// outlines, and spins the cursor on the hex under the pointer.
 		grid.selectedHex = hexes[1];
 		hexes[1].onSelectFn(hexes[1]);
-		expect(first.display.key).toBe('hex_p1');
+		expect(first.display.key).toBe('hex_blue');
 		expect(first.overlay.key).toBe('hex_path');
 		expect(first.hex.isSpinning).toBe(false);
 		expect(second.hex.isSpinning).toBe(true);
@@ -637,16 +637,16 @@ describe('Hover cursor over occupied overlays', () => {
 				(sprite) => sprite.visible,
 			),
 		).toBe(true);
-		expect(second.display.key).toBe('hex_p1');
-		expect(third.display.key).toBe('hex_p1');
+		expect(second.display.key).toBe('hex_blue');
+		expect(third.display.key).toBe('hex_blue');
 		expect(third.overlay.key).toBe('input');
 
 		// Hovering off restores both affected (static cursor + outline) and overflow (outline only)
 		grid.clearTransientCreatureHoverVisual(multiUnit);
-		expect(first.display.key).toBe('hex_p1');
+		expect(first.display.key).toBe('hex_blue');
 		expect(first.overlay.key).toBe('input');
 		expect(first.hex.isSpinning).toBe(false);
-		expect(second.display.key).toBe('hex_p1');
+		expect(second.display.key).toBe('hex_blue');
 		expect(second.overlay.alpha).toBe(0);
 		expect(second.hex.overlayClasses).not.toMatch(/\btargetCursor\b/);
 
@@ -694,28 +694,28 @@ describe('Hover cursor over occupied overlays', () => {
 		});
 
 		// Initial state: affected hex has a static cursor + outline; overflow hex has outline only
-		expect(first.display.key).toBe('hex_p1');
+		expect(first.display.key).toBe('hex_blue');
 		expect(first.overlay.key).toBe('input');
 		expect(first.hex.isSpinning).toBe(false);
-		expect(second.display.key).toBe('hex_p1');
+		expect(second.display.key).toBe('hex_blue');
 		expect(second.overlay.alpha).toBe(0);
 
 		// Hover the first hex of the target: the player cursor spins over the
 		// filled outline, without fillHexOnHover/tracePosition clobbering it.
 		grid.selectedHex = hexes[0];
 		hexes[0].onSelectFn(hexes[0]);
-		expect(first.display.key).toBe('hex_p1');
+		expect(first.display.key).toBe('hex_blue');
 		expect(first.overlay.key).toBe('hex_path');
 		expect(first.addedSprites[0].visible).toBe(true);
 		expect(first.hex.isSpinning).toBe(true);
-		expect(second.display.key).toBe('hex_p1');
+		expect(second.display.key).toBe('hex_blue');
 
 		// Hover off: restores the static affected cursor and overflow outline cleanly
 		grid.clearTransientCreatureHoverVisual(targetUnit);
-		expect(first.display.key).toBe('hex_p1');
+		expect(first.display.key).toBe('hex_blue');
 		expect(first.overlay.key).toBe('input');
 		expect(first.hex.isSpinning).toBe(false);
-		expect(second.display.key).toBe('hex_p1');
+		expect(second.display.key).toBe('hex_blue');
 		expect(second.overlay.alpha).toBe(0);
 
 		// Clicking overflow hex still confirms the target creature

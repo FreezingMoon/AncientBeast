@@ -1008,7 +1008,7 @@ export default class Game {
 			this.configData.combatLocation ||
 			locationPaths[0];
 		load.image('background', getUrl('locations/' + backgroundImage));
-		load.image('AncientBeastLogo', getUrl('interface/AncientBeast'));
+		load.image('AncientBeastLogo', getUrl('interface/branding/AncientBeast'));
 
 		// Prime the browser cache for the shout, artwork and avatar of each unit
 		// that can appear. These are UI sounds and art rather than Phaser

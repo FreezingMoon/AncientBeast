@@ -16,7 +16,7 @@
 
 	div {
 		height: 125px;
-		background-image: url('assets/interface/AncientBeast.png');
+		background-image: url('assets/interface/branding/AncientBeast.png');
 		background-repeat: no-repeat;
 		cursor: pointer;
 		margin-top: 20px;
@@ -51,7 +51,7 @@
 	top: 0;
 	z-index: 98;
 	text-align: center;
-	background: black url('assets/interface/Reaper.jpg') no-repeat center top;
+	background: black url('assets/interface/bgs/Reaper.jpg') no-repeat center top;
 	background-size: cover;
 	color: white;
 	overflow-x: hidden;
@@ -81,7 +81,7 @@
 		#barLoader {
 			position: relative;
 			/*margin-left: -60px;*/
-			background-image: url('assets/interface/loadingEmpty.png');
+			background-image: url('assets/interface/loading/loadingEmpty.png');
 			background-repeat: no-repeat;
 			height: 54px;
 			width: 355px;
@@ -90,7 +90,7 @@
 				display: block;
 				height: 100%;
 				width: 0;
-				background-image: url('assets/interface/loadingFull.png');
+				background-image: url('assets/interface/loading/loadingFull.png');
 				background-repeat: no-repeat;
 			}
 		}
@@ -102,7 +102,7 @@ div#pre-match:focus {
 }
 
 body {
-	background: black url('assets/interface/skulls.jpg') repeat;
+	background: black url('assets/interface/bgs/skulls.jpg') repeat;
 	margin: 0;
 	overflow: hidden;
 	padding: 0;
@@ -275,7 +275,7 @@ body {
 
 .border-frame {
 	border: 40px solid transparent;
-	border-image: url('assets/interface/div.png') 40 fill stretch;
+		border-image: url('assets/interface/frames/div.png') 40 fill stretch;
 	background: none;
 	position: relative;
 	overflow: visible;
@@ -552,7 +552,7 @@ body {
 
 	.crimson-button {
 		background-color: transparent !important;
-		background-image: url('assets/interface/small_button.png');
+		background-image: url('assets/interface/buttons/small_button.png');
 		background-size: 190px;
 		border: 0;
 		width: 190px;
@@ -585,7 +585,7 @@ body {
 	// chrome frame is preserved) rather than a CSS filter, which would otherwise
 	// tint the chrome as well.
 	.crimson-button.green-button {
-		background-image: url('assets/interface/small_button_green.png');
+		background-image: url('platforms/devvit/assets/interface/small_button_green.png');
 
 		&:focus {
 			text-shadow: 0 0 10px rgb(94, 214, 118);
@@ -769,7 +769,7 @@ body {
 		width: 100px;
 		height: 100px;
 		background-color: rgba(0, 0, 0, 0.55);
-		background-image: url('assets/interface/frame.png'), url('assets/icons/fullscreen.svg');
+		background-image: url('assets/interface/frames/frame.png'), url('assets/icons/fullscreen.svg');
 		background-repeat: no-repeat;
 		background-size: cover;
 		margin-bottom: 3px;
@@ -785,7 +785,7 @@ body {
 	}
 
 	&.fullscreenMode div {
-		background-image: url('assets/interface/frame.png'), url('assets/icons/contract.svg');
+		background-image: url('assets/interface/frames/frame.png'), url('assets/icons/contract.svg');
 	}
 }
 
@@ -910,7 +910,7 @@ body {
 			width: 100px;
 			height: 100px;
 			background-color: rgba(0, 0, 0, 0.55);
-			background-image: url('assets/interface/frame.png'), url('assets/icons/version.svg');
+			background-image: url('assets/interface/frames/frame.png'), url('assets/icons/version.svg');
 			background-repeat: no-repeat;
 			background-size: cover;
 			flex-shrink: 0;
@@ -1037,7 +1037,7 @@ a {
 
 		div {
 			display: block;
-			background-image: url('assets/interface/AB.png');
+			background-image: url('assets/interface/branding/AB.png');
 			background-repeat: no-repeat;
 			background-size: cover;
 			height: 100px;
@@ -1255,7 +1255,7 @@ a {
 			display: block !important;
 			width: 100px !important;
 			height: 100px !important;
-			background-image: url('assets/interface/AB.png') !important;
+			background-image: url('assets/interface/branding/AB.png') !important;
 			background-repeat: no-repeat !important;
 			background-size: cover !important;
 			margin: 0 !important;
@@ -1292,7 +1292,7 @@ a {
 			width: 100px !important;
 			height: 100px !important;
 			background-color: rgba(0, 0, 0, 0.55) !important;
-			background-image: url('assets/interface/frame.png'), url('assets/icons/fullscreen.svg') !important;
+			background-image: url('assets/interface/frames/frame.png'), url('assets/icons/fullscreen.svg') !important;
 			background-repeat: no-repeat !important;
 			background-size: cover !important;
 			margin-bottom: 3px !important;
@@ -1413,7 +1413,7 @@ a {
 			border: none;
 			cursor: pointer;
 			background-color: rgba(0, 0, 0, 0.55);
-			background-image: url('assets/interface/frame.png'), url('assets/icons/start.svg');
+			background-image: url('assets/interface/frames/frame.png'), url('assets/icons/start.svg');
 			background-repeat: no-repeat;
 			background-size: cover;
 		}
@@ -1454,7 +1454,7 @@ a {
 		border: none;
 		cursor: pointer;
 		background-color: rgba(0, 0, 0, 0.55);
-		background-image: url('assets/interface/frame.png'), url('assets/icons/start.svg');
+		background-image: url('assets/interface/frames/frame.png'), url('assets/icons/start.svg');
 		background-repeat: no-repeat;
 		background-size: cover;
 	}
@@ -1467,7 +1467,7 @@ a {
 
 @media (max-height: 555px) and (max-width: 1023px) {
 	#matchMaking {
-		background: black url('assets/interface/skulls.jpg') repeat;
+		background: black url('assets/interface/bgs/skulls.jpg') repeat;
 	}
 }
 
@@ -1515,7 +1515,7 @@ a {
 			display: block !important;
 			width: 100px !important;
 			height: 100px !important;
-			background-image: url('assets/interface/AB.png') !important;
+			background-image: url('assets/interface/branding/AB.png') !important;
 			background-repeat: no-repeat !important;
 			background-size: cover !important;
 			margin: 0 !important;
@@ -1556,7 +1556,7 @@ a {
 			width: 100px !important;
 			height: 100px !important;
 			background-color: rgba(0, 0, 0, 0.55) !important;
-			background-image: url('assets/interface/frame.png'), url('assets/icons/fullscreen.svg') !important;
+			background-image: url('assets/interface/frames/frame.png'), url('assets/icons/fullscreen.svg') !important;
 			background-repeat: no-repeat !important;
 			background-size: cover !important;
 			margin-bottom: 3px !important;
@@ -1706,7 +1706,7 @@ a {
 			display: block !important;
 			width: 100px !important;
 			height: 100px !important;
-			background-image: url('assets/interface/AB.png') !important;
+			background-image: url('assets/interface/branding/AB.png') !important;
 			background-repeat: no-repeat !important;
 			background-size: cover !important;
 			margin: 0 !important;
@@ -1743,7 +1743,7 @@ a {
 			width: 100px !important;
 			height: 100px !important;
 			background-color: rgba(0, 0, 0, 0.55) !important;
-			background-image: url('assets/interface/frame.png'), url('assets/icons/fullscreen.svg') !important;
+			background-image: url('assets/interface/frames/frame.png'), url('assets/icons/fullscreen.svg') !important;
 			background-repeat: no-repeat !important;
 			background-size: cover !important;
 			margin-bottom: 3px !important;
@@ -1918,7 +1918,7 @@ body.devvit-mode {
 	}
 
 	#matchMaking {
-		background: black url('assets/interface/splash.jpg') no-repeat center top;
+		background: black url('platforms/devvit/assets/interface/splash.jpg') no-repeat center top;
 		background-size: cover;
 		background-position: center;
 		overflow-x: hidden;
@@ -2157,20 +2157,19 @@ body.prematch-prompt-only #start-btn {
 
 .quick-actions-grid {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	justify-content: center;
 	align-items: center;
 	gap: 10px;
-	max-width: 660px;
+	max-width: 100%;
 	margin: 0 auto;
 }
 
-/* START-button look (small_button.png) for tabs, suggestions and settings actions */
+/* START-button look (small_button.png) for tabs and settings actions */
 .companion-tab,
-.quick-action-btn,
 .dark-priest-settings-btn {
 	background-color: transparent;
-	background-image: url('assets/interface/small_button.png');
+	background-image: url('assets/interface/buttons/small_button.png');
 	background-size: 190px 74px;
 	background-position: center;
 	background-repeat: no-repeat;
@@ -2195,18 +2194,69 @@ body.prematch-prompt-only #start-btn {
 	transition: filter 0.15s ease-in-out;
 }
 
+/* Companion suggestions: big uniform square icon on top, label under it — like
+   in-game ability icons but with text. Tiled in rows. Clean icon buttons with no
+   frame background behind them. */
+.quick-action-btn {
+	background: none;
+	border: 0;
+	width: 110px;
+	height: auto;
+	max-width: 100%;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	text-align: center;
+	padding: 6px 4px 4px;
+	line-height: 1.15;
+	color: #fff;
+	font-family: inherit;
+	font-size: 0.68rem;
+	font-weight: bold;
+	text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+	cursor: pointer;
+	outline: 0;
+	transition: filter 0.15s ease-in-out;
+}
+
+.quick-action-img {
+	width: 56px;
+	height: 56px;
+	display: block;
+	filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+	flex-shrink: 0;
+}
+
+.quick-action-label {
+	font-size: 0.68rem;
+	line-height: 1.1;
+	max-width: 100px;
+	white-space: normal;
+}
+
+.quick-action-btn:hover {
+	filter: brightness(135%);
+}
+
+.quick-action-btn:focus {
+	color: #fff;
+	text-shadow: 0 0 10px rgb(214, 98, 94);
+	filter: brightness(135%);
+}
+
 .companion-tab:hover,
-.quick-action-btn:hover,
 .dark-priest-settings-btn:hover {
 	filter: brightness(135%);
 }
 
 .companion-tab:focus,
-.quick-action-btn:focus,
 .dark-priest-settings-btn:focus {
 	color: #fff;
 	filter: brightness(135%);
-	text-shadow: 0 0 10px rgb(214, 98, 94), 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000,
+	text-shadow: 0 0 10px rgb(214, 98, 94), 1px 1px 0 #000, -1px -1px 0 #000,
 		-1px 1px 0 #000;
 }
 
@@ -2418,7 +2468,7 @@ body.prematch-prompt-only #start-btn {
 	top: 0;
 	bottom: 0;
 	width: 50%;
-	background-image: url('assets/interface/small_button.png');
+	background-image: url('assets/interface/buttons/small_button.png');
 	background-size: 190px 74px;
 	background-repeat: no-repeat;
 }
@@ -2751,11 +2801,23 @@ body.prematch-prompt-only #start-btn {
 		max-width: 100%;
 	}
 
-	.companion-tab,
-	.quick-action-btn {
+	.companion-tab {
 		width: 160px;
 		height: 56px;
 		font-size: 0.8rem;
+	}
+
+	.quick-action-btn {
+		width: 96px;
+		height: auto;
+		font-size: 0.64rem;
+		padding: 5px 4px 3px;
+		gap: 5px;
+	}
+
+	.quick-action-img {
+		width: 46px;
+		height: 46px;
 	}
 
 	.companion-overlay > .framed-modal__return {

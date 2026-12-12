@@ -456,10 +456,11 @@ export class Animations {
 
 	private _shouldAffectOverlayAlpha(hexagon: Hex): boolean {
 		const overlayKey = hexagon.overlay?.key;
-		const isPlayerOverlayKey = typeof overlayKey === 'string' && /^hex_p[0-3]$/.test(overlayKey);
+		const isPlayerOverlayKey =
+			typeof overlayKey === 'string' && /^hex_(red|blue|orange|green)$/.test(overlayKey);
 		const isMovementOverlayKey =
 			typeof overlayKey === 'string' &&
-			(overlayKey === 'hex_path' || /^hex_dashed_p[0-3]$/.test(overlayKey));
+			(overlayKey === 'hex_path' || /^hex_dashed_(red|blue|orange|green)$/.test(overlayKey));
 		return (
 			Boolean(hexagon.overlayClasses.match(/\bcreature\b/)) ||
 			Boolean(hexagon.overlayClasses.match(/\breachable\b|\bdashed\b/)) ||

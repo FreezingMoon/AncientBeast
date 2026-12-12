@@ -226,7 +226,7 @@ export class HoverPanel {
 		let frameUrl: string;
 		try {
 			iconUrl = getUrl(`units/abilities/${ability.creature.name} ${ability.id}`);
-			frameUrl = getUrl(`interface/frame_${getPlayerColor(playerId as 0 | 1 | 2 | 3)}`);
+			frameUrl = getUrl(`interface/frame/frame_${getPlayerColor(playerId as 0 | 1 | 2 | 3)}`);
 		} catch {
 			return '';
 		}
