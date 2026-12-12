@@ -26,6 +26,7 @@
     "@babel/runtime": "^7.29.7",
     "@devvit/web": "0.13.7",
     "@hono/node-server": "2.0.8",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "compression": "^1.8.1",
     "devvit": "0.13.7",
     "hono": "4.12.28",
@@ -35,7 +36,8 @@
     "node-emoji": "^1.10.0",
     "peerjs": "^1.5.4",
     "phaser": "^4.2.1",
-    "semver": "^7.5.2"
+    "semver": "^7.5.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
@@ -84,14 +86,14 @@
   },
   "packageManager": "bun@1.4.2",
   "scripts": {
-    "dev": "echo '\ud83d\udee0\ufe0f  Starting Vite dev server with HMR' && vite",
-    "build": "echo '\ud83d\udce6 Production build using Vite' && vite build",
-    "preview": "echo '\ud83d\udd0d Previewing production build locally' && vite preview",
-    "platform": "echo '\ud83c\udf10 Opening platform tools for supported websites & apps' && bun tools/platform.ts",
-    "lint": "echo '\u270f\ufe0f  Running ESLint and auto-fixing issues' && eslint --fix \"src/**/*.{js,ts}\"",
-    "test": "echo '\ud83e\uddea Full test suite: typecheck, lint, build, then Jest' && tsc --noEmit --project tsconfig.typecheck.json && eslint --fix \"src/**/*.{js,ts}\" && vite build && jest",
-    "simulate": "echo '\ud83e\udd16 Running headless game simulation tests' && (jest --config jest.simulation.config.js --runInBand &>/dev/null &) && sleep 2 && tail -f src/__tests__/simulation/results/simulation-progress-*.log | grep --line-buffered -E '\\\\\\[[\u2588\u2591]+] [0-9]+/[0-9]+'",
-    "multiplayer": "echo '\ud83d\udce1 Testing online multiplayer: two headless clients over PeerJS' && node tools/multiplayer-e2e.mjs"
+    "dev": "echo '🛠️  Starting Vite dev server with HMR' && vite",
+    "build": "echo '📦 Production build using Vite' && vite build",
+    "preview": "echo '🔍 Previewing production build locally' && vite preview",
+    "platform": "echo '🌐 Opening platform tools for supported websites & apps' && bun tools/platform.ts",
+    "lint": "echo '✏️  Running ESLint and auto-fixing issues' && eslint --fix \"src/**/*.{js,ts}\"",
+    "test": "echo '🧪 Full test suite: typecheck, lint, build, then Jest' && tsc --noEmit --project tsconfig.typecheck.json && eslint --fix \"src/**/*.{js,ts}\" && vite build && jest",
+    "simulate": "echo '🤖 Running headless game simulation tests' && (jest --config jest.simulation.config.js --runInBand &>/dev/null &) && sleep 2 && tail -f src/__tests__/simulation/results/simulation-progress-*.log | grep --line-buffered -E '\\\\\\[[█░]+] [0-9]+/[0-9]+'",
+    "multiplayer": "echo '📡 Testing online multiplayer: two headless clients over PeerJS' && node tools/multiplayer-e2e.mjs"
   },
   "lint-staged": {
     "*.{ts,js}": [
