@@ -5728,7 +5728,7 @@ export class UI {
 		const tooltipText = modeLabel;
 
 		if (mode === 'sfx') {
-			iconKey = 'icons/SFX';
+			iconKey = 'icons/sfx';
 		} else if (mode === 'muted') {
 			iconKey = 'icons/muted';
 		}
