@@ -2,12 +2,15 @@ import { describe, expect, test } from '@jest/globals';
 
 import {
 	BOARD_DEPTH_SCALE_Y,
+	BOARD_ORIGIN_X,
 	LAYER_SPEC,
 	createBoardLayersWithFactory,
 	getDepthAtBand,
 	rowDepthBase,
 	sortLayerByDepth,
 } from '../../display/layer';
+import { GAME_WIDTH } from '../../phaser/boot';
+import { HEX_WIDTH_PX, offsetCoordsToPx } from '../../utility/const';
 
 type MockLayer = {
 	name: string;
@@ -88,6 +91,13 @@ describe('board layer tree', () => {
 				expect(layers[spec.name].parent).toBe(layers[spec.parent]);
 			}
 		}
+	});
+
+	test('the board origin centres the grid horizontally on the canvas', () => {
+		const left = offsetCoordsToPx({ x: 0, y: 1 }).x;
+		const right = offsetCoordsToPx({ x: 15, y: 1 }).x + HEX_WIDTH_PX;
+
+		expect(BOARD_ORIGIN_X + (left + right) / 2).toBe(GAME_WIDTH / 2);
 	});
 });
 
