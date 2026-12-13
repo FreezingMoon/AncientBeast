@@ -28,6 +28,7 @@ import {
 	sortLayerByDepth,
 	type DepthBand,
 } from '../display/layer';
+import { BLEND_MODE_ADD } from '../phaser/runtime';
 
 export type { DepthBand };
 
@@ -2098,7 +2099,16 @@ export class HexGrid {
 		const hoveredTrapSprites = this.game.traps
 			.filter((trap) => trap.x === hex.x && trap.y === hex.y)
 			.flatMap((trap) => trap.getVisualSprites())
-			.filter((sprite) => sprite.active && typeof sprite.getBounds === 'function');
+			// Additive glow overlays (scorched-ground inner/outer glow) are light
+			// halos larger than the trap itself. As xray refs they made blockers
+			// fade over the whole halo and let the glow blaze through them; the
+			// normally-blended base sprite alone defines the reveal area.
+			.filter(
+				(sprite) =>
+					sprite.active &&
+					typeof sprite.getBounds === 'function' &&
+					sprite.blendMode !== BLEND_MODE_ADD,
+			);
 		const hoveredTrap =
 			hoveredTrapSprites.length > 0 ||
 			this.game.traps.some((trap) => trap.x === hex.x && trap.y === hex.y);
@@ -2143,6 +2153,12 @@ export class HexGrid {
 				return {
 					sprite,
 					grp: this.creatureGroup,
+					// Trap/drop sprites render behind creatures, so the xray must
+					// only fade the obstructor to reveal the real sprite showing
+					// through. Blending its snapshot colours onto the obstructor
+					// (as creature refs do) paints flames/a drop onto the unit in
+					// front — the trap looked like it was burning Uncle Fungus.
+					xrayFadeOnly: true,
 				} as unknown as Creature;
 			});
 			if (hoveredRevealCreature) {

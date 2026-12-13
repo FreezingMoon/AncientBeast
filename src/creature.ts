@@ -2990,10 +2990,14 @@ class CreatureSprite {
 			width: number;
 			height: number;
 			xrayDepth: number;
+			/** Sprite alpha at snapshot time; trap overlays are semi-transparent. */
+			alphaScale: number;
 		} | null>;
 	} | null = null;
 	/** Union of ref-creature cardboard silhouettes, in obstructor bitmap pixels. */
 	private _xrayMaskAlpha: Uint8Array | null = null;
+	/** Strongest fade-only ref coverage (texture alpha × sprite alpha) per pixel. */
+	private _xrayFadeAlpha: Uint8Array | null = null;
 	private _xrayRefCreatures: Creature[] = []; // all ref creatures whose shape we cut out
 
 	private _postUpdateHooks: Array<() => void> = [];
@@ -3420,6 +3424,7 @@ class CreatureSprite {
 			// Re-snap both the obstructor and the refs: a rebuilt bitmap is only
 			// correct when every silhouette comes from the pre-swap cardboards.
 			this._xrayMaskAlpha = null;
+			this._xrayFadeAlpha = null;
 			this._xrayRefCreatures = nextRefCreatures.slice();
 			this._buildXrayTexture(this._xrayRefCreatures);
 		} else if (enable) {
@@ -3478,6 +3483,7 @@ class CreatureSprite {
 		this._xrayOriginalAlpha = null;
 		this._xrayRefAlpha = null;
 		this._xrayMaskAlpha = null;
+		this._xrayFadeAlpha = null;
 		this._restoreOriginalTexture();
 	}
 
@@ -3493,6 +3499,7 @@ class CreatureSprite {
 		this._xrayOriginalAlpha = null;
 		this._xrayRefAlpha = null;
 		this._xrayMaskAlpha = null;
+		this._xrayFadeAlpha = null;
 		this._postUpdateHooks.length = 0;
 		if (this._xrayBmd) {
 			this._xrayBmd.destroy();
@@ -3525,6 +3532,7 @@ class CreatureSprite {
 			width: number;
 			height: number;
 			xrayDepth: number;
+			alphaScale: number;
 		} | null> = [];
 		for (const refCreature of refCreatures) {
 			const refSprite = (refCreature as Creature)?.sprite;
@@ -3545,11 +3553,15 @@ class CreatureSprite {
 			const depthValue = Number(
 				(refCreature as unknown as { grp?: { depth?: unknown } })?.grp?.depth,
 			);
+			// Snapshot pixels carry texture alpha only; trap overlays render at
+			// fractions of that, so record the sprite alpha to weight the fade.
+			const snapshotAlpha = Number(refSprite?.alpha);
 			refEntries.push({
 				rgba: snapshot.rgba,
 				width: snapshot.width,
 				height: snapshot.height,
 				xrayDepth: Number.isFinite(depthValue) ? depthValue : 0,
+				alphaScale: Number.isFinite(snapshotAlpha) ? Math.min(1, Math.max(0, snapshotAlpha)) : 1,
 			});
 		}
 		if (!refEntries.some((entry) => entry !== null)) {
@@ -3558,6 +3570,7 @@ class CreatureSprite {
 		this._xrayOriginalAlpha = original.rgba;
 		this._xrayRefAlpha = { size: refCreatures.length, entries: refEntries };
 		this._xrayMaskAlpha = null;
+		this._xrayFadeAlpha = null;
 
 		let bmd = this._xrayBmd;
 		if (!bmd || bmd.width !== otw || bmd.height !== oth) {
@@ -3888,15 +3901,119 @@ class CreatureSprite {
 			return false;
 		}
 
-		// Like the Phaser 2 original, position comes from the local sprite
-		// transform, not `getBounds()` (which is world-space and, post-migration,
-		// snaps to the opaque-pixel box instead of the full cardboard). Both
-		// live under the same `display` parent, so the parent terms cancel and
-		// only the relative group/sprite offsets remain.
+		// Like the Phaser 2 original, position comes from the sprite transform,
+		// not `getBounds()` (which snaps to the opaque-pixel box instead of the
+		// full cardboard). The anchor is resolved in world space through each
+		// sprite's real parent chain rather than assuming one shared local
+		// space: creature cardboards live under the unscaled `creatureGroup`,
+		// while trap sprites live under `trapGroup` inside the 0.75-squashed
+		// `gridGroup`, and bonfire overlays carry fractional scales of their
+		// own. The old local-space offsets shifted a hovered bonfire trap
+		// roughly a row down the obstructing unit, blending flames from a trap
+		// two rows above Uncle Fungus onto his feet.
 		const anchorX = Number(oSprite.anchor?.x ?? 0.5);
 		const anchorY = Number(oSprite.anchor?.y ?? 1);
-		const oLeft = Number(oGroup.x ?? 0) + Number(oSprite.x ?? 0) - otw * anchorX;
-		const oTop = Number(oGroup.y ?? 0) + Number(oSprite.y ?? 0) - oth * anchorY;
+		const finiteScale = (value: unknown): number => {
+			const n = Number(value);
+			return Number.isFinite(n) && n !== 0 ? n : 1;
+		};
+		const chainParent = (node: unknown): unknown => {
+			if (!node || typeof node !== 'object') {
+				return null;
+			}
+			const candidate = node as Record<string, unknown>;
+			return candidate.parent ?? candidate.parentContainer ?? null;
+		};
+		const effectiveScale = (sprite: SpriteHandle, fallbackParent: unknown) => {
+			let scaleX = finiteScale(sprite?.scale?.x ?? sprite?.scaleX);
+			let scaleY = finiteScale(sprite?.scale?.y ?? sprite?.scaleY);
+			const seen = new Set<unknown>();
+			let node: unknown = sprite?.parent ?? fallbackParent ?? null;
+			while (node && typeof node === 'object' && !seen.has(node) && seen.size < 32) {
+				seen.add(node);
+				const parent = node as {
+					scale?: { x?: unknown; y?: unknown };
+					scaleX?: unknown;
+					scaleY?: unknown;
+				};
+				scaleX *= finiteScale(parent.scale?.x ?? parent.scaleX);
+				scaleY *= finiteScale(parent.scale?.y ?? parent.scaleY);
+				node = chainParent(node);
+			}
+			return { x: scaleX, y: scaleY };
+		};
+		const worldAnchor = (
+			sprite: SpriteHandle,
+			fallbackParent: { x?: unknown; y?: unknown } | undefined,
+		) => {
+			const localX = Number(sprite?.x ?? 0);
+			const localY = Number(sprite?.y ?? 0);
+			// Only the sprite's own parent may convert its local point: the
+			// fallback group is a stand-in for trap/drop refs (the shared
+			// creatureGroup), whose space the sprite coordinates are not in.
+			const candidates = [sprite?.parent ?? fallbackParent] as Array<
+				| {
+						x?: unknown;
+						y?: unknown;
+						toGlobal?: (point: { x: number; y: number }) => { x?: unknown; y?: unknown };
+				  }
+				| undefined
+			>;
+			for (const candidate of candidates) {
+				if (!candidate || typeof candidate.toGlobal !== 'function') {
+					continue;
+				}
+				try {
+					const point = candidate.toGlobal({ x: localX, y: localY });
+					const wx = Number(point?.x);
+					const wy = Number(point?.y);
+					if (Number.isFinite(wx) && Number.isFinite(wy)) {
+						return { x: wx, y: wy };
+					}
+				} catch {
+					continue;
+				}
+			}
+			return {
+				x: Number(fallbackParent?.x ?? 0) + localX,
+				y: Number(fallbackParent?.y ?? 0) + localY,
+			};
+		};
+		const oScale = effectiveScale(oSprite, oGroup);
+		const oWorld = worldAnchor(oSprite, oGroup);
+		const placementFor = (refCreature: Creature, refIndex: number) => {
+			const entry = this._xrayRefAlpha?.entries[refIndex] ?? null;
+			const refSprite = (refCreature as Creature)?.sprite;
+			if (!entry || !refSprite || !hasLiveSceneObject(refSprite)) {
+				return null;
+			}
+			const refGrp = ((refCreature as Creature)?.grp ?? this._creature.game.grid.creatureGroup) as {
+				x?: unknown;
+				y?: unknown;
+			};
+			const rScale = effectiveScale(refSprite, refGrp);
+			const rWorld = worldAnchor(refSprite, refGrp);
+			const ratioX = rScale.x / oScale.x;
+			const ratioY = rScale.y / oScale.y;
+			const safeRatioX = Number.isFinite(ratioX) && ratioX !== 0 ? ratioX : 1;
+			const safeRatioY = Number.isFinite(ratioY) && ratioY !== 0 ? ratioY : 1;
+			const refAnchorX = Number(refSprite.anchor?.x ?? 0.5);
+			const refAnchorY = Number(refSprite.anchor?.y ?? 1);
+			return {
+				entry,
+				ratioX: safeRatioX,
+				ratioY: safeRatioY,
+				// Trap/drop stand-in refs (see HexGrid.xray) fade the obstructor
+				// only: their real sprites render behind it, so fading reveals
+				// them in place instead of painting their colours onto the unit.
+				fadeOnly: (refCreature as unknown as { xrayFadeOnly?: unknown })?.xrayFadeOnly === true,
+				offX:
+					anchorX * otw + (rWorld.x - oWorld.x) / oScale.x - refAnchorX * entry.width * safeRatioX,
+				offY:
+					anchorY * oth + (rWorld.y - oWorld.y) / oScale.y - refAnchorY * entry.height * safeRatioY,
+			};
+		};
+		const refPlacement = refCreatures.map(placementFor);
 
 		// Union of ref silhouettes in obstructor bitmap pixels, rebuilt every
 		// frame so the cutout tracks movement. Reuse the buffer across frames.
@@ -3908,6 +4025,12 @@ class CreatureSprite {
 			this._xrayMaskAlpha.fill(0);
 		}
 		const union = this._xrayMaskAlpha;
+		if (!this._xrayFadeAlpha || this._xrayFadeAlpha.length !== otw * oth) {
+			this._xrayFadeAlpha = new Uint8Array(otw * oth);
+		} else {
+			this._xrayFadeAlpha.fill(0);
+		}
+		const fadeCoverage = this._xrayFadeAlpha;
 		let drewAnyRef = false;
 
 		// Back rows paint first; nearer (lower-row, higher-depth) refs overwrite
@@ -3918,48 +4041,46 @@ class CreatureSprite {
 		order.sort((a, b) => depthOf(a) - depthOf(b));
 
 		for (const i of order) {
-			const refCreature = refCreatures[i];
-			const refSprite = (refCreature as Creature)?.sprite;
-			if (!hasLiveSceneObject(refSprite)) {
+			const placed = refPlacement[i];
+			if (!placed) {
 				continue;
 			}
-			const cached = this._xrayRefAlpha.entries[i];
-			if (!cached) {
-				continue;
-			}
-			const refGrp = ((refCreature as Creature)?.grp ?? this._creature.game.grid.creatureGroup) as {
-				x?: unknown;
-				y?: unknown;
-			};
-			const refAnchorX = Number(refSprite.anchor?.x ?? 0.5);
-			const refAnchorY = Number(refSprite.anchor?.y ?? 1);
-			const rLeft = Number(refGrp?.x ?? 0) + Number(refSprite.x ?? 0) - cached.width * refAnchorX;
-			const rTop = Number(refGrp?.y ?? 0) + Number(refSprite.y ?? 0) - cached.height * refAnchorY;
-			// Bitmap pixels map 1:1 onto the local transform (same cardboard at
-			// native size), so only the relative group/sprite offset matters.
-			const offX = Math.round(rLeft - oLeft);
-			const offY = Math.round(rTop - oTop);
-			const oFlipped = Number(oSprite.scale?.x ?? 1) < 0;
-			const rFlipped = Number(refSprite.scale?.x ?? 1) < 0;
-			const { rgba, width: rw, height: rh } = cached;
-			for (let y = 0; y < rh; y++) {
-				const dstY = y + offY;
-				if (dstY < 0 || dstY >= oth) continue;
-				for (let x = 0; x < rw; x++) {
+			const { entry, offX, offY, ratioX, ratioY } = placed;
+			const { rgba, width: rw, height: rh } = entry;
+			const rawAlphaScale = Number(entry.alphaScale);
+			const entryAlphaScale = Number.isFinite(rawAlphaScale)
+				? Math.min(1, Math.max(0, rawAlphaScale))
+				: 1;
+			const dstXMin = Math.max(0, Math.floor(Math.min(offX, offX + (rw - 1) * ratioX)));
+			const dstXMax = Math.min(otw - 1, Math.ceil(Math.max(offX, offX + (rw - 1) * ratioX)));
+			const dstYMin = Math.max(0, Math.floor(Math.min(offY, offY + (rh - 1) * ratioY)));
+			const dstYMax = Math.min(oth - 1, Math.ceil(Math.max(offY, offY + (rh - 1) * ratioY)));
+			for (let dstY = dstYMin; dstY <= dstYMax; dstY++) {
+				const ry = Math.round((dstY - offY) / ratioY);
+				if (ry < 0 || ry >= rh) {
+					continue;
+				}
+				for (let dstX = dstXMin; dstX <= dstXMax; dstX++) {
+					const rx = Math.round((dstX - offX) / ratioX);
+					if (rx < 0 || rx >= rw) {
+						continue;
+					}
 					// Cardboard edges are anti-aliased: weight the cutout by the
 					// ref pixel's own alpha so soft fringes blend instead of
 					// stamping a hard rectangle.
-					const refA = rgba[(y * rw + x) * 4 + 3];
-					if (refA <= 0) continue;
-					// The ref's own texture column lands at `offX + srcX` on screen;
-					// only the ref's own mirror matters here. The obstructor's mirror
-					// is applied by the renderer, so the destination column is the
-					// one whose rendered position lands on the ref.
-					const srcX = rFlipped ? rw - 1 - x : x;
-					const dstX = (oFlipped ? otw - 1 - (srcX + offX) : srcX + offX) | 0;
-					if (dstX < 0 || dstX >= otw) continue;
-					union[dstY * otw + dstX] = i + 1;
+					const refA = rgba[(ry * rw + rx) * 4 + 3];
+					if (refA <= 0) {
+						continue;
+					}
+					const dstIndex = dstY * otw + dstX;
+					union[dstIndex] = i + 1;
 					drewAnyRef = true;
+					if (placed.fadeOnly) {
+						const effA = Math.round(refA * entryAlphaScale);
+						if (effA > fadeCoverage[dstIndex]) {
+							fadeCoverage[dstIndex] = effA;
+						}
+					}
 				}
 			}
 		}
@@ -3968,6 +4089,10 @@ class CreatureSprite {
 		}
 
 		const XRAY_OVERLAP_OPACITY = 0.2;
+		// Fade-only refs (traps/drops) keep the obstructor far more present than
+		// creature xray: at full coverage it drops only to this floor, and
+		// semi-transparent trap overlays fade it proportionally less.
+		const XRAY_FADE_ONLY_OPACITY = 0.5;
 		const overlapAlpha = Math.round(255 * (1.0 - (1.0 - XRAY_OVERLAP_OPACITY) * this._xrayAlpha));
 
 		const out = ctx.createImageData(otw, oth);
@@ -3977,30 +4102,9 @@ class CreatureSprite {
 		// renderer mirrors it through `sprite.scaleX`, so the cardboard
 		// snapshot is copied 1:1. Pre-mirroring it here would flip a flipped
 		// (blue) unit's cardboard a second time and it would face backwards
-		// for as long as it stays xrayed.
-		const oFlipped = Number(oSprite.scale?.x ?? 1) < 0;
-		// Cache the winning ref's placement once per frame: the union pass
-		// above already resolved overlaps, so the compositor must reuse the
-		// same offsets instead of re-deriving them per pixel.
-		const refPlacement = refCreatures.map((refCreature, refIndex) => {
-			const entry = this._xrayRefAlpha?.entries[refIndex] ?? null;
-			const refSprite = (refCreature as Creature)?.sprite;
-			if (!entry || !refSprite) return null;
-			const refGrp = ((refCreature as Creature)?.grp ?? this._creature.game.grid.creatureGroup) as {
-				x?: unknown;
-				y?: unknown;
-			};
-			const refAnchorX = Number(refSprite?.anchor?.x ?? 0.5);
-			const refAnchorY = Number(refSprite?.anchor?.y ?? 1);
-			const rLeft = Number(refGrp?.x ?? 0) + Number(refSprite?.x ?? 0) - entry.width * refAnchorX;
-			const rTop = Number(refGrp?.y ?? 0) + Number(refSprite?.y ?? 0) - entry.height * refAnchorY;
-			return {
-				entry,
-				offX: Math.round(rLeft - oLeft),
-				offY: Math.round(rTop - oTop),
-				flipped: Number(refSprite?.scale?.x ?? 1) < 0,
-			};
-		});
+		// for as long as it stays xrayed. `refPlacement` (above) already maps
+		// each ref's texture into this space, flips and scales included, and
+		// the union pass resolved overlaps against those same placements.
 		for (let y = 0; y < oth; y++) {
 			for (let x = 0; x < otw; x++) {
 				const refIndex = union[y * otw + x] - 1;
@@ -4015,16 +4119,27 @@ class CreatureSprite {
 					dst[d + 3] = a;
 					continue;
 				}
+				if (placed.fadeOnly) {
+					// Reveal in place: keep the obstructor's colours, drop its
+					// alpha toward the fade-only floor in proportion to the
+					// strongest covering trap/drop pixel (texture × sprite
+					// alpha), so the real sprite behind shows through a unit
+					// that is still clearly there.
+					const coverage = (fadeCoverage[y * otw + x] ?? 0) / 255;
+					dst[d] = src[s];
+					dst[d + 1] = src[s + 1];
+					dst[d + 2] = src[s + 2];
+					dst[d + 3] = Math.round(
+						a * (1 - (1 - XRAY_FADE_ONLY_OPACITY) * this._xrayAlpha * coverage),
+					);
+					continue;
+				}
 				// Map the output pixel back into the winning ref's cardboard so
-				// its silhouette can be multiplied over the obstructor.
-				// `x` is the obstructor's texture column, so the matching point
-				// on screen is the same one the union pass resolved; a flipped
-				// ref reads that point back out of its own mirrored cardboard.
+				// its silhouette can be multiplied over the obstructor, inverting
+				// the placement the union pass resolved this pixel against.
 				const refEntry = placed.entry;
-				const unobX = oFlipped ? otw - 1 - x : x;
-				let rx = unobX - placed.offX;
-				if (placed.flipped) rx = refEntry.width - 1 - rx;
-				const ry = y - placed.offY;
+				const rx = Math.round((x - placed.offX) / placed.ratioX);
+				const ry = Math.round((y - placed.offY) / placed.ratioY);
 				const refOff =
 					rx >= 0 && rx < refEntry.width && ry >= 0 && ry < refEntry.height
 						? (ry * refEntry.width + rx) * 4
@@ -4040,6 +4155,7 @@ class CreatureSprite {
 				}
 				// Overlay composite: the revealed unit's cardboard modulates the
 				// faded obstructor instead of punching a flat translucent hole.
+				// (Fade-only trap/drop refs took their own branch above.)
 				// Multiply turned every semi-transparent shadow pixel (black,
 				// low alpha) into solid black regardless of its alpha, so the
 				// active unit's shadow stamped an awkward dark box. Overlay
