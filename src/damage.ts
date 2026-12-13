@@ -25,6 +25,8 @@ export class Damage {
 	isFromGreaterPyre: boolean | undefined = undefined;
 	// Damage from Asher's Heat Haze burn - prevents onDamage re-trigger loop
 	isFromHazeBurn: boolean | undefined = undefined;
+	// Damage from Abolished's Fiery Touch - triggers impact explosion instead of creature burn explosion
+	isFromFieryTouch: boolean | undefined = undefined;
 
 	noLog = false;
 

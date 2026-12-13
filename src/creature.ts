@@ -1883,7 +1883,8 @@ export class Creature {
 			}
 
 			// Burn hit effect (#1125): an explosion when burn is the main kind of damage
-			if ((dmg.burn ?? 0) > 0 && (dmg.burn ?? 0) * 2 >= dmgAmount) {
+			// Skip for Fiery Touch which has its own impact explosion
+			if (!damage.isFromFieryTouch && (dmg.burn ?? 0) > 0 && (dmg.burn ?? 0) * 2 >= dmgAmount) {
 				(
 					game as unknown as { animations: { burnExplosion?: (c: Creature) => void } }
 				).animations.burnExplosion?.(this);

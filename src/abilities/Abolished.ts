@@ -264,11 +264,15 @@ export default (G: Game) => {
 				const sprite = projectileInstance[1];
 				const damage = this._getDamage(path);
 				damage.isFromBurningSpirit = true;
+				damage.isFromFieryTouch = true;
 
 				tween.onComplete.add(function () {
 					// `this` refers to the animation object, _not_ the ability
 					// @ts-expect-error 'this' defauls to type 'any'
 					this.destroy();
+
+					// Explosion at impact location (projectile sprite position)
+					G.animations.fieryTouchImpactExplosion(sprite.x, sprite.y);
 
 					target.takeDamage(damage);
 				}, sprite);
