@@ -39,8 +39,8 @@ export const DEFAULT_PROVIDERS: Record<
 	},
 	groq: {
 		name: 'Groq',
-	models: ['llama-3.3-70b-versatile', 'llama3-8b-8192', 'mixtral-8x7b-32768', 'gemma2-9b-it'],
-	defaultModel: 'llama-3.3-70b-versatile',
+		models: ['llama-3.3-70b-versatile', 'llama3-8b-8192', 'mixtral-8x7b-32768', 'gemma2-9b-it'],
+		defaultModel: 'llama-3.3-70b-versatile',
 		baseUrl: 'https://api.groq.com/openai/v1',
 	},
 	custom: {
@@ -144,9 +144,9 @@ export function validateProviderSettings(settings: ProviderSettings): {
 
 export function getDefaultBotConfig(overrides: Partial<BotConfig> = {}): BotConfig {
 	const stored = loadProviderSettings();
-		const provider = stored || {
-			provider: 'groq' as LLMProvider,
-			model: DEFAULT_PROVIDERS.groq.defaultModel,
+	const provider = stored || {
+		provider: 'groq' as LLMProvider,
+		model: DEFAULT_PROVIDERS.groq.defaultModel,
 		apiKey: '',
 		temperature: 0.1,
 		maxTokens: 500,
@@ -252,10 +252,18 @@ export async function testProviderApiKey(settings: ProviderSettings): Promise<Ap
 			case 'groq':
 			case 'openai':
 			default:
-				response = await fetch(`${providerBaseUrl(settings, settings.provider === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1')}/models`, {
-					headers: { Authorization: `Bearer ${settings.apiKey}` },
-					signal,
-				});
+				response = await fetch(
+					`${providerBaseUrl(
+						settings,
+						settings.provider === 'groq'
+							? 'https://api.groq.com/openai/v1'
+							: 'https://api.openai.com/v1',
+					)}/models`,
+					{
+						headers: { Authorization: `Bearer ${settings.apiKey}` },
+						signal,
+					},
+				);
 				break;
 		}
 
@@ -361,8 +369,8 @@ export async function callProviderChat(
 				settings.provider === 'openrouter'
 					? 'https://openrouter.ai/api/v1'
 					: settings.provider === 'groq'
-						? 'https://api.groq.com/openai/v1'
-						: 'https://api.openai.com/v1';
+					? 'https://api.groq.com/openai/v1'
+					: 'https://api.openai.com/v1';
 			response = await fetch(`${providerBaseUrl(settings, fallback)}/chat/completions`, {
 				method: 'POST',
 				headers: {
