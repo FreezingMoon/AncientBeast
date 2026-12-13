@@ -251,10 +251,32 @@ export default (G: Game) => {
 				});
 
 				tween.onComplete.add(function () {
-					// @ts-expect-error 'this' refers to the animation object, _not_ the ability
-					this.destroy();
 					spinTween.stop();
-					note.destroy();
+
+					// Impact bloom: instead of vanishing on the hit, the missile
+					// expands from its centre (the hit location, both sprites are
+					// centred on it) while fading out, then is destroyed. Scaling
+					// each sprite's current scale preserves the note's leftward
+					// flip (scale.x = -1), so it just grows to -2 on that axis.
+					const IMPACT_EXPANSION_MS = 250;
+					const IMPACT_EXPANSION_SCALE = 2;
+					for (const sprite of [circle, note]) {
+						G.gameEngine.tween(sprite.scale).to(
+							{
+								x: sprite.scale.x * IMPACT_EXPANSION_SCALE,
+								y: sprite.scale.y * IMPACT_EXPANSION_SCALE,
+							},
+							IMPACT_EXPANSION_MS,
+							Easing.Quadratic.Out,
+							true,
+						);
+						G.gameEngine
+							.tween(sprite)
+							.to({ alpha: 0 }, IMPACT_EXPANSION_MS, Easing.Quadratic.Out, true)
+							.onComplete.add(() => {
+								sprite.destroy();
+							});
+					}
 
 					const hexes = G.grid.getHexLine(target.x, target.y, args.direction, target.flipped);
 
