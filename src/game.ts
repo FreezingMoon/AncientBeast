@@ -1472,10 +1472,11 @@ export default class Game {
 	/**
 	 * Move the fight to a different combat location, chosen at random.
 	 *
-	 * Backs the secret Ctrl + click-on-the-logo gesture in {@link UI}. The new
-	 * backdrop is cross-faded over the old one so the board never flashes, and
-	 * the location is only recorded locally: it is cosmetic scenery, not
-	 * gameplay state, so a peer that never switched keeps its own backdrop.
+	 * Backs the Ctrl + click-on-the-logo gesture in {@link UI} and its
+	 * Ctrl+Space hotkey twin. The new backdrop is cross-faded over the old one
+	 * so the board never flashes, and the location is only recorded locally: it
+	 * is cosmetic scenery, not gameplay state, so a peer that never switched
+	 * keeps its own backdrop.
 	 */
 	randomizeCombatLocation(): string | undefined {
 		if (!this.backgroundSprite) {

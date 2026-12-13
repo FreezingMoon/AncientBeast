@@ -514,6 +514,15 @@ export class Hotkeys {
 			return;
 		}
 
+		// Ctrl+Space (the keyboard twin of Ctrl+clicking the revealed brand
+		// logo): move the fight to a different combat location instead of
+		// confirming the hovered hex or materializing. The repeat guard above
+		// keeps a held chord to a single switch.
+		if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
+			this.ui.game.randomizeCombatLocation();
+			return;
+		}
+
 		if (this.ui.dashopen) {
 			this.ui.materializeButton.triggerClick();
 		} else {
@@ -646,7 +655,12 @@ export function getHotKeys(hk) {
 		},
 		Space: {
 			onkeydown(event) {
-				if (hk.ui.tutorial?.isActive && !event.shiftKey && hk.ui.tutorial.allowsEnterConfirmation) {
+				if (
+					hk.ui.tutorial?.isActive &&
+					!event.shiftKey &&
+					!event.ctrlKey &&
+					hk.ui.tutorial.allowsEnterConfirmation
+				) {
 					hk.pressEnter();
 					return;
 				}
