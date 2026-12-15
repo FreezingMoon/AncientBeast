@@ -332,6 +332,12 @@ export class HexGrid {
 	materialize_overlay: any;
 	secondary_overlay: any;
 	lastQueryOpt: any;
+	/**
+	 * Mirror of the live query closure's post-confirm lock (see
+	 * `isQueryLockedAfterConfirm` in `queryHexes()`), so pointer-out handling
+	 * in `hex.ts` can honour it without reaching into that closure.
+	 */
+	queryLockedAfterConfirm = false;
 	private movementRangeFadeTweens = new Map<Hex, TweenHandle>();
 
 	/**
@@ -1489,7 +1495,9 @@ export class HexGrid {
 				game.activeCreature?.queryMove();
 			},
 			fnOnSelect: (hex: Hex) => {
-				game.activeCreature.faceHex(hex);
+				if (!o.keepFacing) {
+					game.activeCreature.faceHex(hex);
+				}
 				if (
 					!(
 						o.targeting &&
@@ -1520,6 +1528,7 @@ export class HexGrid {
 			hideNonTarget: false,
 			ownCreatureHexShade: false,
 			fadeInMovementRange: false,
+			keepFacing: false,
 			targeting: true,
 			fillHexOnHover: true,
 			fillOnlyHoveredCreature: false,
@@ -1737,6 +1746,7 @@ export class HexGrid {
 		// Once a reachable hex is confirmed, ignore any late hover callbacks tied to
 		// this query instance until queryHexes() installs a fresh set of handlers.
 		let isQueryLockedAfterConfirm = false;
+		this.queryLockedAfterConfirm = false;
 
 		// ONCLICK
 		const onConfirmFn = (hex: Hex) => {
@@ -1823,8 +1833,11 @@ export class HexGrid {
 				}
 
 				hex = this.hexes[y][x]; // New coords
-				game.activeCreature.faceHex(hex);
+				if (!o.keepFacing) {
+					game.activeCreature.faceHex(hex);
+				}
 				isQueryLockedAfterConfirm = true;
+				this.queryLockedAfterConfirm = true;
 				this.lastMouseHex = undefined;
 
 				if (game.activeCreature === hex.creature && hex.creature.noActionPossible) {
@@ -2335,6 +2348,28 @@ export class HexGrid {
 		if (this.lastQueryOpt?.targeting) {
 			this.applyTargetingHexVisual(hex, this.lastQueryOpt);
 		}
+	}
+
+	/**
+	 * Tell the live query the pointer has left the hovered hex entirely
+	 * (off the board, or onto canvas with no hex under it), via its
+	 * `fnOnHoverOutside` callback when it defines one.
+	 *
+	 * Transient cleanup alone only restores the single hex that was left,
+	 * which is enough for queries whose reachable visuals are rebuilt by
+	 * `restoreReachableHexVisual()`. Area-preview queries (e.g. Greater
+	 * Pyre) instead paint the whole blast in `fnOnSelect`, so cleaning only
+	 * the departed hex leaves it plain `hex.png` while every other hex in
+	 * the blast keeps its hover art. Re-running the query's own
+	 * hover-outside render resets the whole area to its base state; the
+	 * next pointer-over repaints it. No-op once the query is locked by a
+	 * confirm, mirroring the hover handlers' lock check.
+	 */
+	notifyHoverOutsideArea() {
+		if (this.queryLockedAfterConfirm) {
+			return;
+		}
+		this.lastQueryOpt?.fnOnHoverOutside?.();
 	}
 
 	/**
@@ -2908,7 +2943,10 @@ export class HexGrid {
 				const occupiedByOwnerCreature =
 					occupyingCreature instanceof Creature && occupyingCreature === trap.ownerCreature;
 				const shouldRenderOverUnits = Boolean(
-					trap.typeOver || (trap.type === 'bonfire-spring' && occupiedByOwnerCreature),
+					trap.typeOver ||
+						(trap.type === 'bonfire-spring' &&
+							occupiedByOwnerCreature &&
+							!trap.suppressOwnerOverUnits),
 				);
 				if (typeof trap.syncTypeOverVisual === 'function') {
 					trap.syncTypeOverVisual(shouldRenderOverUnits);

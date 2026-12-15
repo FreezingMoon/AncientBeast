@@ -8,19 +8,36 @@ import { getPointFacade } from '../utility/pointfacade';
 import Game from '../game';
 import { shakeBoard } from '../display/camera';
 import { SnapshotCompatibilityError } from '../engine/GameSnapshot';
-import { ABOLISHED_BONFIRE_SPRING_EFFECT } from '../engine/snapshotBehaviors';
+import {
+	GREATER_PYRE_FLARE_HOLD_MS,
+	GREATER_PYRE_FLARE_SETTLE_MS,
+	GREATER_PYRE_FLARE_TOWER_MS,
+} from '../animations';
+import {
+	ABOLISHED_BONFIRE_SPRING_EFFECT,
+	ABOLISHED_GREATER_PYRE_EFFECT,
+} from '../engine/snapshotBehaviors';
 
-type BonfireSpringSnapshotData = {
+type FirewallSnapshotData = {
 	attackerId: number;
 	damages: DamageStats;
+	// Greater Pyre only: laid under an occupant who takes the pyre hit itself,
+	// so the flame must never also fire as a step-in trap. Flipped to false
+	// once the hex settles empty and the firewall lingers for real.
+	transient?: boolean;
 };
 
-const bindBonfireSpringEffect = (
+/** Burn damage of a lingering Abolished firewall (Bonfire Spring / upgraded Greater Pyre). */
+const FIREWALL_DAMAGES: DamageStats = { burn: 10 };
+
+const bindAbolishedFirewallEffect = (
 	G: Game,
 	effect: Effect,
 	data: Record<string, unknown> | undefined,
+	behaviorId: string,
+	sourceLabel: string,
 ) => {
-	const candidate = data as Partial<BonfireSpringSnapshotData> | undefined;
+	const candidate = data as Partial<FirewallSnapshotData> | undefined;
 	const attackerId = candidate?.attackerId;
 	const attacker = Number.isInteger(attackerId) && G.creatures?.[attackerId as number];
 	const damages = candidate?.damages;
@@ -32,24 +49,33 @@ const bindBonfireSpringEffect = (
 		!damages ||
 		typeof damages !== 'object' ||
 		Array.isArray(damages) ||
-		Object.values(damages).some((amount) => typeof amount !== 'number' || !Number.isFinite(amount))
+		Object.values(damages).some(
+			(amount) => typeof amount !== 'number' || !Number.isFinite(amount),
+		) ||
+		(candidate?.transient !== undefined && typeof candidate.transient !== 'boolean')
 	) {
 		throw new SnapshotCompatibilityError(
-			'Cannot restore Abolished Bonfire Spring: effect data is invalid.',
+			`Cannot restore Abolished ${sourceLabel}: effect data is invalid.`,
 		);
 	}
 
-	const behaviorData: BonfireSpringSnapshotData = {
+	const behaviorData: FirewallSnapshotData = {
 		attackerId: attacker.id,
 		damages: { ...damages },
+		...(candidate?.transient !== undefined ? { transient: candidate.transient } : {}),
 	};
 	effect.attacker = attacker;
-	effect.snapshotBehaviorId = ABOLISHED_BONFIRE_SPRING_EFFECT;
+	effect.snapshotBehaviorId = behaviorId;
 	effect.snapshotBehaviorData = behaviorData;
 	effect.requireFn = function () {
+		// Transient Greater Pyre flames only burn visually during the cast;
+		// the occupant already took the pyre damage itself.
+		if (behaviorData.transient) {
+			return false;
+		}
 		if (!this.trap) {
 			throw new SnapshotCompatibilityError(
-				'Cannot activate Abolished Bonfire Spring without its trap.',
+				`Cannot activate Abolished ${sourceLabel} without its trap.`,
 			);
 		}
 		const creature = this.trap.hex.creature;
@@ -60,7 +86,7 @@ const bindBonfireSpringEffect = (
 		const creature = creatureOrHex instanceof Creature ? creatureOrHex : creatureOrHex?.creature;
 		if (!(creature instanceof Creature)) {
 			throw new SnapshotCompatibilityError(
-				'Cannot activate Abolished Bonfire Spring without a creature target.',
+				`Cannot activate Abolished ${sourceLabel} without a creature target.`,
 			);
 		}
 
@@ -70,13 +96,20 @@ const bindBonfireSpringEffect = (
 		creature.creatureSprite.showBonfireSpringHint();
 		if (!activeEffect.trap) {
 			throw new SnapshotCompatibilityError(
-				'Cannot activate Abolished Bonfire Spring without its trap.',
+				`Cannot activate Abolished ${sourceLabel} without its trap.`,
 			);
 		}
 		activeEffect.trap.destroy();
 		activeEffect.deleteEffect();
 	};
 };
+
+const bindBonfireSpringEffect = (
+	G: Game,
+	effect: Effect,
+	data: Record<string, unknown> | undefined,
+) =>
+	bindAbolishedFirewallEffect(G, effect, data, ABOLISHED_BONFIRE_SPRING_EFFECT, 'Bonfire Spring');
 
 /** Creates the abilities
  * @param {Object} G the game object
@@ -85,6 +118,9 @@ const bindBonfireSpringEffect = (
 export default (G: Game) => {
 	G.registerSnapshotEffectBehavior(ABOLISHED_BONFIRE_SPRING_EFFECT, (effect, data) =>
 		bindBonfireSpringEffect(G, effect, data),
+	);
+	G.registerSnapshotEffectBehavior(ABOLISHED_GREATER_PYRE_EFFECT, (effect, data) =>
+		bindAbolishedFirewallEffect(G, effect, data, ABOLISHED_GREATER_PYRE_EFFECT, 'Greater Pyre'),
 	);
 	G.abilities['42ei5e6'] = [
 		//	First Ability: Burning Spirit
@@ -281,6 +317,7 @@ export default (G: Game) => {
 			getAnimationData: function () {
 				return {
 					duration: 425,
+					sound: 'sounds/fireball',
 				};
 			},
 
@@ -340,6 +377,9 @@ export default (G: Game) => {
 			getAnimationData: function () {
 				return {
 					noTilt: true,
+					// No cast swing: the teleport curtains whoosh (sounds/teleport)
+					// at both ends of the jump instead.
+					sound: '',
 				};
 			},
 			query() {
@@ -435,6 +475,9 @@ export default (G: Game) => {
 		{
 			//	Type : Can be "onQuery", "onStartPhase", "onDamage"
 			trigger: 'onQuery',
+			// All-around area cast (every adjacent hex): never turn toward the
+			// confirmed hex, even when it lies behind Abolished.
+			keepFacing: true,
 			require() {
 				if (!this.testRequirements()) {
 					return false;
@@ -444,8 +487,7 @@ export default (G: Game) => {
 				return true;
 			},
 			getAnimationData() {
-				G.animations.boostAbolishedGreaterPyre?.(this.creature);
-				return { noTilt: true };
+				return { noTilt: true, sound: 'sounds/pyre' };
 			},
 			query() {
 				const ability = this;
@@ -499,6 +541,9 @@ export default (G: Game) => {
 					callbackAfterQueryHexes: showDefaultArea,
 					id: this.creature.id,
 					hexes: range,
+					// Mirror Ability.keepFacing: the grid's hover/confirm facing
+					// must not spin Abolished toward the confirmed hex either.
+					keepFacing: true,
 					targeting: false,
 					fillHexOnHover: false,
 					hideNonTarget: true,
@@ -512,9 +557,46 @@ export default (G: Game) => {
 				const aoe = crea.adjacentHexes(1);
 				const targets = ability.getTargets(aoe);
 
-				if (this.isUpgraded()) {
-					this.damages.burn = 30;
-				}
+				// Upgraded: every adjacent hex catches fire, even occupied ones.
+				// Occupied flames are transient — the pyre damage below burns the
+				// occupant, then the flame vanishes; empty hexes keep a little
+				// firewall for a turn, like Bonfire Spring's. Laying a trap also
+				// overwrites any firewall already on the hex (see Trap).
+				const firewallTraps = this.isUpgraded()
+					? aoe.map((hex) => {
+							const transient = hex.creature instanceof Creature;
+							const effect = new Effect(
+								'Greater Pyre',
+								crea,
+								hex,
+								'onStepIn',
+								{
+									attacker: crea,
+									snapshotBehaviorId: ABOLISHED_GREATER_PYRE_EFFECT,
+									snapshotBehaviorData: {
+										attackerId: crea.id,
+										damages: { ...FIREWALL_DAMAGES },
+										transient,
+									},
+								},
+								G,
+							);
+							bindAbolishedFirewallEffect(
+								G,
+								effect,
+								effect.snapshotBehaviorData,
+								ABOLISHED_GREATER_PYRE_EFFECT,
+								'Greater Pyre',
+							);
+							return hex.createTrap('bonfire-spring', [effect], crea.player, {
+								turnLifetime: 1,
+								ownerCreature: crea,
+								sourceAbility: ability,
+								fullTurnLifetime: true,
+								destroyAnimation: 'shrinkDown',
+							});
+					  })
+					: [];
 
 				// Total hexes affected = sum of hexesHit across all targets
 				const totalHexesHit = targets.reduce((sum, item) => sum + item.hexesHit, 0);
@@ -583,6 +665,52 @@ export default (G: Game) => {
 					}
 					// Show buff count on caster
 					crea.hint(`❤️‍🔥 x${totalHexesHit}`, 'msg_effects');
+				}
+
+				// The fire-crown raises and comes down with the firewalls below:
+				// boost here in activate (same tick the flare launches), not at
+				// windup start in getAnimationData, which fired ~350ms before
+				// the walls. Upgraded casts stretch the boost over the flare's
+				// tower+hold+settle timeline so the crown's release finishes
+				// exactly as the walls settle back to idle; base casts keep the
+				// default.
+				G.animations.boostAbolishedGreaterPyre?.(
+					crea,
+					firewallTraps.length > 0
+						? GREATER_PYRE_FLARE_TOWER_MS +
+								GREATER_PYRE_FLARE_HOLD_MS +
+								GREATER_PYRE_FLARE_SETTLE_MS
+						: undefined,
+				);
+
+				if (firewallTraps.length > 0) {
+					// Once the flames have flared up and settled back down, a hex
+					// still occupied loses its fire (flat, like a stepped-on
+					// Bonfire Spring trap); an empty hex keeps its little firewall
+					// as a proper trap for the rest of the turn.
+					const settleFirewalls = () => {
+						firewallTraps.forEach((trap) => {
+							if (!G.traps?.includes(trap)) {
+								return; // overwritten or already gone
+							}
+							if (trap.hex.creature instanceof Creature) {
+								trap.effects.forEach((effect) => effect.deleteEffect());
+								trap.destroy();
+							} else {
+								trap.effects.forEach((effect) => {
+									if (effect.snapshotBehaviorData) {
+										effect.snapshotBehaviorData.transient = false;
+									}
+								});
+							}
+						});
+					};
+					const flare = G.animations?.flareGreaterPyreFirewalls?.(firewallTraps);
+					if (flare) {
+						flare.then(settleFirewalls, settleFirewalls);
+					} else {
+						settleFirewalls();
+					}
 				}
 			},
 		},

@@ -517,6 +517,7 @@ export class Hex {
 					} else {
 						grid.clearTransientHexHoverVisual(this);
 					}
+					grid.notifyHoverOutsideArea();
 					this.onHoverOffFn(this);
 					return;
 				}
@@ -532,6 +533,7 @@ export class Hex {
 				} else {
 					grid.clearTransientHexHoverVisual(this);
 				}
+				grid.notifyHoverOutsideArea();
 				this.onHoverOffFn(this);
 			});
 
