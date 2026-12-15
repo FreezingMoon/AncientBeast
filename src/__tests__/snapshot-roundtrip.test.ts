@@ -676,6 +676,85 @@ test('snapshot rehydrates Abolished Bonfire Spring damage and trap cleanup', asy
 	expect(restoredEffect.isDeleted).toBe(true);
 });
 
+test('snapshot rehydrates upgraded Greater Pyre firewalls and trap cleanup', async () => {
+	const { createGame } = await import('./simulation/botgeria');
+	const { default: loadAbolishedAbilities } = await import('../abilities/Abolished');
+	const game: any = await createGame([loadAbolishedAbilities]);
+	const abolishedData = game.creatureData.find((creature: any) => creature.name === 'Abolished');
+	const abolishedType = abolishedData.type ?? `${abolishedData.realm}${abolishedData.level}`;
+	game.players[0].summon(abolishedType, { x: 4, y: 4 });
+	const abolished = game.creatures.find(
+		(creature: any) => creature?.name === 'Abolished' && creature.team === 0,
+	);
+	const adjacent = abolished.adjacentHexes(1);
+	const occupiedHex = adjacent[0];
+	game.players[1].summon('G2', { x: occupiedHex.x, y: occupiedHex.y });
+	const enemy = game.creatures.find(
+		(creature: any) => creature?.name === 'Swampler' && creature.team === 1,
+	);
+	expect(enemy).toBeDefined();
+	const pyre = abolished.abilities[3];
+	expect(pyre.title).toBe('Greater Pyre');
+	pyre.setUpgraded();
+	pyre.timesUsed = game.abilityUpgrades;
+	expect(pyre.isUpgraded()).toBe(true);
+	expect(pyre.damages.burn).toBe(20);
+	const enemyHealth = enemy.health;
+
+	pyre.activate();
+
+	// Upgraded pyre no longer boosts damage; it burns for the base 20...
+	expect(pyre.damages.burn).toBe(20);
+	expect(enemy.health).toBeLessThan(enemyHealth);
+	// ...and every adjacent hex — occupied included — catches fire.
+	adjacent.forEach((hex: any) => {
+		expect(
+			game.traps.some(
+				(trap: any) => trap.type === 'bonfire-spring' && trap.x === hex.x && trap.y === hex.y,
+			),
+		).toBe(true);
+	});
+	const occupiedTrap = game.traps.find(
+		(trap: any) => trap.x === occupiedHex.x && trap.y === occupiedHex.y,
+	);
+	expect(occupiedTrap.sourceAbility).toBe(pyre);
+	expect(occupiedTrap.effects[0].snapshotBehaviorId).toBe('abolished.greater-pyre-effect.v1');
+	expect(occupiedTrap.effects[0].snapshotBehaviorData.transient).toBe(true);
+
+	const emptyHex = adjacent.find((hex: any) => !hex.creature);
+	expect(emptyHex).toBeDefined();
+	const emptyTrap = game.traps.find((trap: any) => trap.x === emptyHex.x && trap.y === emptyHex.y);
+	expect(emptyTrap).toBeDefined();
+	expect(emptyTrap.effects[0].snapshotBehaviorData.damages).toEqual({ burn: 10 });
+
+	const snapshot = GameSnapshotSerializer.from(
+		GameSnapshotSerializer.stringify(game.serializeSnapshot()),
+	);
+	const restoredGame: any = await createGame([loadAbolishedAbilities]);
+	restoredGame.soundsys.setEffectsMuted = () => {};
+	restoredGame.reconstructFromSnapshot(snapshot);
+	const restoredTrap = restoredGame.traps.find((trap: any) => trap.id === emptyTrap.id);
+	expect(restoredTrap).toBeDefined();
+	expect(restoredTrap.sourceAbility?.id).toBe(3);
+	const restoredOccupiedTrap = restoredGame.traps.find((trap: any) => trap.id === occupiedTrap.id);
+	expect(restoredOccupiedTrap.effects[0].snapshotBehaviorData.transient).toBe(true);
+	const restoredEffect = restoredTrap.effects[0];
+	expect(restoredEffect.hasCustomCallbacks).toBe(true);
+	expect(restoredEffect.trap).toBe(restoredTrap);
+
+	const restoredTarget = restoredGame.creatures[enemy.id];
+	restoredTarget.cleanHex();
+	restoredTarget.x = emptyHex.x;
+	restoredTarget.y = emptyHex.y;
+	restoredTarget.updateHex();
+	const health = restoredTarget.health;
+
+	restoredTrap.activate(/onStepIn/, restoredTarget);
+	expect(restoredTarget.health).toBeLessThan(health);
+	expect(restoredGame.traps).not.toContain(restoredTrap);
+	expect(restoredEffect.isDeleted).toBe(true);
+});
+
 test('snapshot rehydrates Nutcase Tentacle Bush and Hammered callbacks', async () => {
 	const { createGame } = await import('./simulation/botgeria');
 	const { default: loadNutcaseAbilities } = await import('../abilities/Nutcase');

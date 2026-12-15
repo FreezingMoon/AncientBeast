@@ -91,6 +91,20 @@ describe('Ability.animation2 re-facing', () => {
 		expect(faceHex).toHaveBeenCalledWith(targetHex);
 	});
 
+	test('a keepFacing ability does not turn toward a target behind it', () => {
+		const ability = makeAbility('onQuery');
+		ability.keepFacing = true;
+		const targetHex = Object.create(Hex.prototype) as Hex;
+
+		ability.animation2({ arg: [targetHex] });
+
+		expect(facePlayerDefault).not.toHaveBeenCalled();
+		expect(faceHex).not.toHaveBeenCalled();
+		// The cast itself still fires on schedule.
+		jest.advanceTimersByTime(350);
+		expect(ability.activate).toHaveBeenCalledTimes(1);
+	});
+
 	test('a passive trigger does not re-face the creature it fires on', () => {
 		const ability = makeAbility('onUnderAttack');
 

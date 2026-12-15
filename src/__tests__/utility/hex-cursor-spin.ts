@@ -364,6 +364,51 @@ describe('Hover cursor over occupied overlays', () => {
 			expect(first.addedSprites).toHaveLength(0);
 		});
 
+		test('pointer leaving the board resets the whole hovered area, not just the departed hex', () => {
+			const { grid, hexes, first, second } = createQueryGrid();
+			const showOutlinedArea = () => hexes.forEach((hex) => hex.displayVisualState('adj'));
+			const showDefaultArea = () => hexes.forEach((hex) => hex.cleanDisplayVisualState('adj'));
+			grid.queryHexes({
+				hexes,
+				targeting: false,
+				fillHexOnHover: false,
+				hideNonTarget: true,
+				fnOnSelect: showOutlinedArea,
+				fnOnHoverOutside: showDefaultArea,
+				callbackAfterQueryHexes: showDefaultArea,
+			});
+			hexes[0].onSelectFn(hexes[0]);
+
+			expect(first.display.key).toBe('hex_path');
+			expect(second.display.key).toBe('hex_path');
+
+			// The pointer-out-of-board path in hex.ts: transient cleanup of
+			// the departed hex, then the area-wide hover-outside notify.
+			// Cleanup alone would leave hexes[0] plain while hexes[1] stayed
+			// outlined — the Greater Pyre single-hex vanish.
+			grid.clearTransientHexHoverVisual(hexes[0]);
+			grid.notifyHoverOutsideArea();
+
+			expect(first.display.key).toBe('hex');
+			expect(second.display.key).toBe('hex');
+		});
+
+		test('does not repaint the hovered area once the query is locked by a confirm', () => {
+			const { grid, hexes } = createQueryGrid();
+			const onHoverOutside = jest.fn();
+			grid.queryHexes({
+				hexes,
+				targeting: false,
+				fillHexOnHover: false,
+				fnOnHoverOutside: onHoverOutside,
+			});
+			grid.queryLockedAfterConfirm = true;
+
+			grid.notifyHoverOutsideArea();
+
+			expect(onHoverOutside).not.toHaveBeenCalled();
+		});
+
 		test('fades a fresh movement range without touching the active footprint or redo', () => {
 			const { grid, hexes, first, second } = createQueryGrid();
 			const tweenTargets: { alpha: number }[] = [];

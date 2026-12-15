@@ -1,8 +1,16 @@
 import { describe, expect, jest, test } from '@jest/globals';
 
 import registerAbolishedAbilities from '../../abilities/Abolished';
-import type { Creature } from '../../creature';
+import {
+	Animations,
+	GREATER_PYRE_FLARE_HOLD_MS,
+	GREATER_PYRE_FLARE_SETTLE_MS,
+	GREATER_PYRE_FLARE_TOWER_MS,
+} from '../../animations';
+import { Creature } from '../../creature';
 import type Game from '../../game';
+import { Hex } from '../../utility/hex';
+import type { Trap } from '../../utility/trap';
 import { AbolishedCrownFire } from '../../vfx/abolished-fire';
 
 type AbolishedSpriteMock = {
@@ -506,7 +514,20 @@ describe('Abolished cardboard flame', () => {
 		}
 	});
 
-	test('Greater Pyre starts its crown boost when the ability animation begins', () => {
+	test('Greater Pyre keeps Abolished facing (all-around area cast)', () => {
+		const abilities: Record<string, unknown[]> = {};
+		const game = {
+			abilities,
+			animations: { boostAbolishedGreaterPyre: jest.fn() },
+			registerSnapshotEffectBehavior: jest.fn(),
+		} as unknown as Game;
+		registerAbolishedAbilities(game);
+
+		const greaterPyre = abilities['42ei5e6'][3] as { keepFacing?: boolean };
+		expect(greaterPyre.keepFacing).toBe(true);
+	});
+
+	test('Greater Pyre defers its crown boost to activate (sync with the firewall raise)', () => {
 		const boostAbolishedGreaterPyre = jest.fn();
 		const abilities: Record<string, unknown[]> = {};
 		const game = {
@@ -517,13 +538,38 @@ describe('Abolished cardboard flame', () => {
 		registerAbolishedAbilities(game);
 
 		const greaterPyre = abilities['42ei5e6'][3] as {
-			getAnimationData: (this: { creature: Creature }) => { noTilt: boolean };
+			getAnimationData: (this: { creature: Creature }) => { noTilt: boolean; sound: string };
 		};
 		const creature = { name: 'Abolished' } as Creature;
 		const animationData = greaterPyre.getAnimationData.call({ creature });
 
-		expect(boostAbolishedGreaterPyre).toHaveBeenCalledWith(creature);
+		// Windup start must NOT raise the crown early; activate() boosts it
+		// in the same tick the firewall flare launches (covered by the
+		// upgraded/base Greater Pyre tests below).
+		expect(boostAbolishedGreaterPyre).not.toHaveBeenCalled();
 		expect(animationData.noTilt).toBe(true);
+		expect(animationData.sound).toBe('sounds/pyre');
+	});
+
+	test('Fiery Touch casts with the fireball sound; Bonfire Spring casts silent', () => {
+		const abilities: Record<string, unknown[]> = {};
+		const game = {
+			abilities,
+			animations: {},
+			registerSnapshotEffectBehavior: jest.fn(),
+		} as unknown as Game;
+		registerAbolishedAbilities(game);
+
+		type WithAnimationData = {
+			getAnimationData: () => { sound: string };
+		};
+		const [fieryTouch, bonfireSpring] = abilities['42ei5e6'].slice(1, 3) as WithAnimationData[];
+
+		// No default swing2 hit for either ability: Fiery Touch throws a
+		// fireball; Bonfire Spring's cast swing is replaced by the teleport
+		// curtain whooshes at both ends of the jump.
+		expect(fieryTouch.getAnimationData().sound).toBe('sounds/fireball');
+		expect(bonfireSpring.getAnimationData().sound).toBe('');
 	});
 
 	test('keeps the normal cardboard unchanged on Canvas', () => {
@@ -576,5 +622,367 @@ describe('Abolished cardboard flame', () => {
 		expect(canvasContexts).toHaveLength(1);
 		expect(group.children).toEqual([sprite]);
 		expect(sprite.filters?.internal.list).toHaveLength(1);
+	});
+});
+
+describe('Abolished upgraded Greater Pyre firewalls', () => {
+	type GreaterPyreAbilityUnderTest = {
+		activate: (this: GreaterPyreAbilityUnderTest) => void;
+		creature: Creature;
+		damages: { burn: number };
+		end: jest.Mock;
+		getTargets: jest.Mock;
+		isUpgraded: jest.Mock;
+	};
+
+	const makeInstance = <T extends object>(prototype: object, props: Record<string, unknown>): T => {
+		const instance = Object.create(prototype) as T;
+		Object.assign(instance, props);
+		return instance;
+	};
+
+	const setupPyre = (upgraded: boolean) => {
+		const flareGreaterPyreFirewalls = jest.fn(() => Promise.resolve());
+		const boostAbolishedGreaterPyre = jest.fn();
+		const game = {
+			abilities: {} as Record<string, unknown[]>,
+			animations: {
+				boostAbolishedGreaterPyre,
+				flareGreaterPyreFirewalls,
+			},
+			creatures: {} as Record<number, unknown>,
+			effectId: 1,
+			effects: [] as unknown[],
+			grid: { queryHexes: jest.fn() },
+			registerSnapshotEffectBehavior: jest.fn(),
+			traps: [] as unknown[],
+			turn: 1,
+		};
+		registerAbolishedAbilities(game as unknown as Game);
+
+		const enemy = makeInstance<Creature>(Creature.prototype, {
+			id: 7,
+			name: 'Swampler',
+			team: 1,
+			type: 'G2',
+			addEffect: jest.fn(),
+			takeDamage: jest.fn(),
+		});
+
+		const makeHex = (x: number, y: number, creature?: Creature) => {
+			const hex = makeInstance<Hex>(Hex.prototype, { x, y });
+			// Hex.creature is a prototype accessor (setter is a no-op), so shadow
+			// it with an own data property.
+			Object.defineProperty(hex, 'creature', { value: creature, configurable: true });
+			const trap = {
+				type: 'bonfire-spring',
+				x,
+				y,
+				hex,
+				effects: [] as unknown[],
+				destroy: jest.fn(),
+			};
+			// Hex.trap is likewise a getter-only prototype accessor.
+			Object.defineProperty(hex, 'trap', { value: trap, configurable: true });
+			(hex as unknown as { createTrap: jest.Mock }).createTrap = jest.fn(
+				(_type: string, effects: unknown[]) => {
+					trap.effects = effects;
+					game.traps.push(trap);
+					return trap;
+				},
+			);
+			return { hex, trap };
+		};
+
+		const empty = makeHex(5, 4);
+		const occupied = makeHex(6, 4, enemy);
+
+		const crea = makeInstance<Creature>(Creature.prototype, {
+			id: 42,
+			name: 'Abolished',
+			team: 0,
+			type: 'P7',
+			player: { id: 0 },
+			adjacentHexes: jest.fn(() => [empty.hex, occupied.hex]),
+			addEffect: jest.fn(),
+			hint: jest.fn(),
+		});
+		game.creatures[crea.id] = crea;
+
+		const ability = game.abilities['42ei5e6'][3] as unknown as GreaterPyreAbilityUnderTest;
+		ability.creature = crea;
+		ability.damages = { burn: 20 };
+		ability.end = jest.fn();
+		ability.isUpgraded = jest.fn(() => upgraded);
+		ability.getTargets = jest.fn(() => [{ target: enemy, hexesHit: 1 }]);
+
+		return {
+			ability,
+			boostAbolishedGreaterPyre,
+			crea,
+			empty,
+			enemy,
+			flareGreaterPyreFirewalls,
+			game,
+			occupied,
+		};
+	};
+
+	test('lays transient fire on occupied hexes and lingering firewalls on empty ones', async () => {
+		const { ability, boostAbolishedGreaterPyre, crea, empty, flareGreaterPyreFirewalls, occupied } =
+			setupPyre(true);
+
+		ability.activate.call(ability);
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(ability.damages.burn).toBe(20);
+		expect(flareGreaterPyreFirewalls).toHaveBeenCalledWith([empty.trap, occupied.trap]);
+		// Crown raises and comes down with the firewall flare: boosted in the
+		// same activate tick, stretched over the flare timeline.
+		expect(boostAbolishedGreaterPyre).toHaveBeenCalledWith(
+			crea,
+			GREATER_PYRE_FLARE_TOWER_MS + GREATER_PYRE_FLARE_HOLD_MS + GREATER_PYRE_FLARE_SETTLE_MS,
+		);
+
+		const emptyCreate = (empty.hex as unknown as { createTrap: jest.Mock }).createTrap;
+		const occupiedCreate = (occupied.hex as unknown as { createTrap: jest.Mock }).createTrap;
+		expect(emptyCreate).toHaveBeenCalledTimes(1);
+		expect(occupiedCreate).toHaveBeenCalledTimes(1);
+
+		const [emptyType, emptyEffects, , emptyOpts] = emptyCreate.mock.calls[0];
+		const [occupiedType, occupiedEffects, , occupiedOpts] = occupiedCreate.mock.calls[0];
+		expect(emptyType).toBe('bonfire-spring');
+		expect(occupiedType).toBe('bonfire-spring');
+		for (const opts of [emptyOpts, occupiedOpts] as Array<Record<string, unknown>>) {
+			expect(opts.turnLifetime).toBe(1);
+			expect(opts.fullTurnLifetime).toBe(true);
+			expect(opts.destroyAnimation).toBe('shrinkDown');
+			expect(opts.sourceAbility).toBe(ability);
+		}
+
+		const emptyEffect = emptyEffects[0] as {
+			snapshotBehaviorId?: string;
+			snapshotBehaviorData?: Record<string, unknown>;
+			requireFn: (this: unknown) => boolean;
+			trap?: unknown;
+		};
+		const occupiedEffect = occupiedEffects[0] as typeof emptyEffect;
+		expect(emptyEffect.snapshotBehaviorId).toBe('abolished.greater-pyre-effect.v1');
+		expect(emptyEffect.snapshotBehaviorData).toMatchObject({
+			attackerId: 42,
+			damages: { burn: 10 },
+			transient: false,
+		});
+		expect(occupiedEffect.snapshotBehaviorData).toMatchObject({ transient: true });
+
+		// Settled: occupied flame vanishes, empty firewall lingers and can fire.
+		expect(occupied.trap.destroy).toHaveBeenCalledTimes(1);
+		expect(empty.trap.destroy).not.toHaveBeenCalled();
+		emptyEffect.trap = { hex: { creature: { type: 'G2' } } };
+		expect(emptyEffect.requireFn.call(emptyEffect)).toBe(true);
+	});
+
+	test('base Greater Pyre lays no firewalls and keeps its damage', async () => {
+		const { ability, boostAbolishedGreaterPyre, crea, empty, flareGreaterPyreFirewalls, occupied } =
+			setupPyre(false);
+
+		ability.activate.call(ability);
+		await Promise.resolve();
+
+		expect(ability.damages.burn).toBe(20);
+		expect(flareGreaterPyreFirewalls).not.toHaveBeenCalled();
+		expect(boostAbolishedGreaterPyre).toHaveBeenCalledWith(crea, undefined);
+		expect((empty.hex as unknown as { createTrap: jest.Mock }).createTrap).not.toHaveBeenCalled();
+		expect(
+			(occupied.hex as unknown as { createTrap: jest.Mock }).createTrap,
+		).not.toHaveBeenCalled();
+		expect(crea.addEffect).toHaveBeenCalled(); // Burning Spirit self-buff still applies
+	});
+
+	test('Greater Pyre query asks the grid to keep facing', () => {
+		const { ability, game } = setupPyre(true);
+		const query = (ability as unknown as { query?: (this: GreaterPyreAbilityUnderTest) => void })
+			.query;
+		expect(query).toBeDefined();
+		query?.call(ability);
+
+		const queryHexes = (game as unknown as { grid: { queryHexes: jest.Mock } }).grid.queryHexes;
+		expect(queryHexes).toHaveBeenCalledTimes(1);
+		expect(queryHexes.mock.calls[0][0]).toMatchObject({ keepFacing: true });
+	});
+
+	test('flare lifts empty lower-row firewalls over units, then restores them', async () => {
+		const sprite = {
+			active: true,
+			originX: 0.5,
+			originY: 0.5,
+			x: 100,
+			y: 200,
+			height: 50,
+			scaleX: 1,
+			scaleY: 1,
+			setOrigin: jest.fn(function (
+				this: { originX: number; originY: number },
+				x: number,
+				y: number,
+			) {
+				this.originX = x;
+				this.originY = y;
+			}),
+		};
+		const ownerCreature = { y: 5, creatureSprite: { sprite: { height: 180 } } };
+		const makeFlameTrap = (id: number, y: number) => ({
+			id,
+			y,
+			typeOver: false,
+			hex: { creature: undefined },
+			ownerCreature,
+			pauseIdleAnimation: jest.fn(),
+			resumeIdleAnimation: jest.fn(),
+			pauseIdleScaleAnimation: jest.fn(),
+			resumeIdleScaleAnimation: jest.fn(),
+			setTypeOver: jest.fn(function (this: { typeOver: boolean }, enabled: boolean) {
+				this.typeOver = enabled;
+			}),
+			getVisualSprites: jest.fn(() => [sprite]),
+		});
+		const lowerTrap = makeFlameTrap(99, 7); // below Abolished (row 5): in front of him
+		const higherTrap = makeFlameTrap(100, 3); // above him: must stay behind him
+		const orderCreatureZ = jest.fn();
+		const tweenHandle = {
+			onComplete: {
+				addOnce: (callback: () => void) => callback(),
+			},
+			onUpdateCallback: jest.fn(),
+		};
+		tweenHandle.onUpdateCallback.mockReturnValue(tweenHandle);
+		const fakeGame = {
+			traps: [lowerTrap, higherTrap],
+			replayMode: undefined,
+			grid: { orderCreatureZ },
+			gameEngine: {
+				tween: jest.fn(() => ({
+					to: jest.fn(() => tweenHandle),
+				})),
+			},
+		};
+		const animations = Object.create(Animations.prototype) as Animations;
+		(animations as unknown as { game: unknown }).game = fakeGame;
+
+		const flare = animations.flareGreaterPyreFirewalls([
+			lowerTrap,
+			higherTrap,
+		] as unknown as Trap[]);
+		// Empty lower-row hex: lifted over the units for the flare
+		// (creatureGroup depth couples to the trap owner) so the tower
+		// engulfs Abolished. The higher-row flame stays on the ground
+		// layer so it never draws over him.
+		expect(lowerTrap.setTypeOver).toHaveBeenCalledWith(true, false);
+		expect(higherTrap.setTypeOver).not.toHaveBeenCalled();
+		expect(orderCreatureZ).toHaveBeenCalled();
+		// Only the idle SCALE tweens pause for the flare (alpha/sway keep
+		// running); nothing is paused-all/resumed-recreated.
+		expect(lowerTrap.pauseIdleScaleAnimation).toHaveBeenCalled();
+		expect(lowerTrap.pauseIdleAnimation).not.toHaveBeenCalled();
+		expect(lowerTrap.resumeIdleAnimation).not.toHaveBeenCalled();
+
+		await flare;
+		expect(lowerTrap.setTypeOver).toHaveBeenCalledWith(false, false);
+		expect(lowerTrap.resumeIdleScaleAnimation).toHaveBeenCalled();
+		expect(lowerTrap.resumeIdleAnimation).not.toHaveBeenCalled();
+		expect(higherTrap.setTypeOver).not.toHaveBeenCalled();
+	});
+
+	test('flare holds a lingering Bonfire trap under the owner in the ground layer, then restores it', async () => {
+		const sprite = {
+			active: true,
+			originX: 0.5,
+			originY: 0.5,
+			x: 100,
+			y: 200,
+			height: 50,
+			scaleX: 1,
+			scaleY: 1,
+			setOrigin: jest.fn(function (
+				this: { originX: number; originY: number },
+				x: number,
+				y: number,
+			) {
+				this.originX = x;
+				this.originY = y;
+			}),
+		};
+		const ownerCreature = { y: 5, creatureSprite: { sprite: { height: 180 } } };
+		const makeFlameTrap = (id: number, y: number) => ({
+			id,
+			y,
+			typeOver: false,
+			hex: { creature: undefined as unknown },
+			ownerCreature,
+			suppressOwnerOverUnits: false,
+			syncTypeOverVisual: jest.fn(),
+			pauseIdleScaleAnimation: jest.fn(),
+			resumeIdleScaleAnimation: jest.fn(),
+			setTypeOver: jest.fn(function (this: { typeOver: boolean }, enabled: boolean) {
+				this.typeOver = enabled;
+			}),
+			getVisualSprites: jest.fn(() => [sprite]),
+		});
+		// The Greater Pyre firewall being flared (front-row empty hex).
+		const flareTrap = makeFlameTrap(201, 7);
+		// Lingering Bonfire Spring trap under Abolished from an earlier cast:
+		// orderCreatureZ normally renders it over him, but during the flare it
+		// must stay in the ground layer under the towering walls.
+		const underOwnerTrap = {
+			...makeFlameTrap(202, 5),
+			type: 'bonfire-spring',
+			hex: { creature: ownerCreature as unknown },
+		};
+		// Same trap type under somebody else, and an owner-occupied trap of
+		// another type: neither is held down.
+		const underEnemyTrap = {
+			...makeFlameTrap(203, 5),
+			type: 'bonfire-spring',
+			hex: { creature: { y: 5 } as unknown },
+		};
+		const otherTypeTrap = {
+			...makeFlameTrap(204, 5),
+			type: 'infernal-smoke',
+			hex: { creature: ownerCreature as unknown },
+		};
+		const orderCreatureZ = jest.fn();
+		const tweenHandle = {
+			onComplete: {
+				addOnce: (callback: () => void) => callback(),
+			},
+			onUpdateCallback: jest.fn(),
+		};
+		tweenHandle.onUpdateCallback.mockReturnValue(tweenHandle);
+		const fakeGame = {
+			traps: [flareTrap, underOwnerTrap, underEnemyTrap, otherTypeTrap],
+			replayMode: undefined,
+			grid: { orderCreatureZ },
+			gameEngine: {
+				tween: jest.fn(() => ({
+					to: jest.fn(() => tweenHandle),
+				})),
+			},
+		};
+		const animations = Object.create(Animations.prototype) as Animations;
+		(animations as unknown as { game: unknown }).game = fakeGame;
+
+		const flare = animations.flareGreaterPyreFirewalls([flareTrap] as unknown as Trap[]);
+
+		expect(underOwnerTrap.suppressOwnerOverUnits).toBe(true);
+		expect(underOwnerTrap.syncTypeOverVisual).toHaveBeenCalledWith(false);
+		expect(underEnemyTrap.syncTypeOverVisual).not.toHaveBeenCalled();
+		expect(otherTypeTrap.syncTypeOverVisual).not.toHaveBeenCalled();
+
+		await flare;
+
+		expect(underOwnerTrap.suppressOwnerOverUnits).toBe(false);
+		// One pass to demote + assign ground depths, one at restore to re-lift.
+		expect(orderCreatureZ.mock.calls.length).toBeGreaterThanOrEqual(2);
 	});
 });
