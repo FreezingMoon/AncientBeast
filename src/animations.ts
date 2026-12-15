@@ -22,6 +22,7 @@ import {
 import { loadTexture, isTextureReady } from './assets';
 import { getFrameSize } from './display/texture';
 import { getDepthAtBand } from './display/layer';
+import { AbolishedCrownFire } from './vfx/abolished-fire';
 
 // to fix @ts-expect-error 2554: properly type the arguments for the trigger functions in `game.ts`
 
@@ -235,12 +236,14 @@ export class Animations {
 	movementPoints: number;
 	animationCounter: number;
 	private _infernalCardboardFx = new Map<string, InfernalCardboardEffectState>();
+	private _abolishedCrownFire: AbolishedCrownFire;
 	xraySuppressed = false;
 
 	constructor(game: Game) {
 		this.game = game;
 		this.movementPoints = 0;
 		this.animationCounter = 0;
+		this._abolishedCrownFire = new AbolishedCrownFire(game);
 	}
 
 	private _infernalCardboardFxKey(creature: Creature): string {
@@ -2143,6 +2146,22 @@ export class Animations {
 		creature.creatureSprite.setAlpha(0, speed).then(() => {
 			opts.callback?.();
 		});
+	}
+
+	initAbolishedCardboardEffect(creature: Creature, spriteRef?: SpriteHandle) {
+		this._abolishedCrownFire.init(creature, spriteRef);
+	}
+
+	tickAbolishedCardboardEffect(creature: Creature) {
+		this._abolishedCrownFire.tick(creature);
+	}
+
+	boostAbolishedGreaterPyre(creature: Creature, durationMs?: number) {
+		this._abolishedCrownFire.boostGreaterPyre(creature, durationMs);
+	}
+
+	disposeAbolishedCardboardEffect(creature: Creature) {
+		this._abolishedCrownFire.dispose(creature);
 	}
 
 	initInfernalCardboardEffect(creature: Creature, spriteRef?: SpriteHandle) {

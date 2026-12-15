@@ -443,6 +443,10 @@ export default (G: Game) => {
 				this._abilityRangeHexes = this.creature.adjacentHexes(1);
 				return true;
 			},
+			getAnimationData() {
+				G.animations.boostAbolishedGreaterPyre?.(this.creature);
+				return { noTilt: true };
+			},
 			query() {
 				const ability = this;
 				const crea = this.creature;

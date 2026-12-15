@@ -369,6 +369,9 @@ const getGameMock = (engine: any, resident: Map<string, { width: number; height:
 			tickInfernalCardboardEffect: jest.fn(),
 			disposeInfernalCardboardEffect: jest.fn(),
 			rekeyInfernalCardboardEffect: jest.fn(),
+			initAbolishedCardboardEffect: jest.fn(),
+			tickAbolishedCardboardEffect: jest.fn(),
+			disposeAbolishedCardboardEffect: jest.fn(),
 		},
 		signals: { metaPowers: { add: jest.fn() } },
 		UI: { selectedAbility: -1 },
@@ -435,6 +438,39 @@ describe('CreatureSprite cardboard', () => {
 		expect(creature.sprite.key).toBe('Abolished');
 		expect(creature.sprite.x).toBe(OFFSET_X + CARDBOARD.width / 2);
 		expect(creature.sprite.y).toBe(OFFSET_Y + CARDBOARD.height);
+	});
+
+	test('the crown flame effect follows the cardboard lifecycle', () => {
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+
+		expect(game.animations.initAbolishedCardboardEffect).toHaveBeenCalledWith(
+			creature,
+			creature.sprite,
+		);
+
+		creature.creatureSprite.tickXray();
+		expect(game.animations.tickAbolishedCardboardEffect).toHaveBeenCalledWith(creature);
+
+		creature.creatureSprite.destroy();
+		expect(game.animations.disposeAbolishedCardboardEffect).toHaveBeenCalledWith(creature);
+	});
+
+	test('x-ray restoration keeps a body-only cardboard override', () => {
+		resident.set('Abolished', CARDBOARD);
+		resident.set('__abolished_body__', CARDBOARD);
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+		const sprite = creature.sprite;
+
+		creature.creatureSprite.setCardboardVisualTexture('__abolished_body__');
+		expect(sprite.key).toBe('__abolished_body__');
+
+		(creature.creatureSprite as any)._restoreOriginalTexture();
+		expect(sprite.key).toBe('__abolished_body__');
+
+		creature.creatureSprite.restoreCardboardVisualTexture('__abolished_body__');
+		expect(sprite.key).toBe('Abolished');
 	});
 
 	test('the group update hook does not double-tick the Infernal effect', () => {

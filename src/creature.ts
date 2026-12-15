@@ -504,6 +504,9 @@ export class Creature {
 		this.updateHex();
 
 		this.creatureSprite = new CreatureSprite(this);
+		if (this.name === 'Abolished' && !this.temp) {
+			game.animations.initAbolishedCardboardEffect?.(this, this.sprite);
+		}
 
 		if (!this.temp) {
 			let tempCreature: Creature | undefined = undefined;
@@ -3000,6 +3003,8 @@ class CreatureSprite {
 	/** Strongest fade-only ref coverage (texture alpha × sprite alpha) per pixel. */
 	private _xrayFadeAlpha: Uint8Array | null = null;
 	private _xrayRefCreatures: Creature[] = []; // all ref creatures whose shape we cut out
+	/** Texture used when the cardboard is not displaying an x-ray bitmap. */
+	private _visualTextureKey: string;
 
 	private _postUpdateHooks: Array<() => void> = [];
 
@@ -3058,7 +3063,6 @@ class CreatureSprite {
 		if (creature.name === 'Infernal' && !creature.temp) {
 			game.animations.initInfernalCardboardEffect(creature, sprite);
 		}
-
 		// Hint Group
 		const hintGrp = gameEngine.add.group(group, 'creatureHintGrp_' + id);
 		hintGrp.x = 0.5 * HEX_WIDTH_PX * size;
@@ -3139,6 +3143,7 @@ class CreatureSprite {
 		this._healthUiGroup = game.grid.healthIndicatorUiGroup;
 
 		this._originalTextureKey = spriteKey;
+		this._visualTextureKey = spriteKey;
 
 		// Phaser 4 containers have no `update()` tick — `phaserUpdate()` drives
 		// the fade/cutout below via `tickXray()`. Keep the historic `_group.update`
@@ -3171,6 +3176,31 @@ class CreatureSprite {
 		return this._sprite;
 	}
 
+	/**
+	 * Replaces only the normally displayed cardboard while preserving the
+	 * source texture key used for x-ray input and on-demand loading.
+	 */
+	setCardboardVisualTexture(textureKey: string): void {
+		if (this._destroyed) {
+			return;
+		}
+		this._visualTextureKey = textureKey;
+		if (this._xrayBmd || this._isXray) {
+			return;
+		}
+		if (this._sprite.key !== textureKey) {
+			this._sprite.setTexture(textureKey);
+			this._place();
+		}
+	}
+
+	/** Restores the source cardboard only if the supplied visual is still active. */
+	restoreCardboardVisualTexture(textureKey: string): void {
+		if (this._visualTextureKey === textureKey) {
+			this.setCardboardVisualTexture(this._originalTextureKey);
+		}
+	}
+
 	/** Registers a per-frame hook run from the group update (after tweens). */
 	addPostUpdateHook(fn: () => void): void {
 		this._postUpdateHooks.push(fn);
@@ -3199,6 +3229,7 @@ class CreatureSprite {
 	tickXray(): void {
 		if (this._destroyed) return;
 		this._creature.game.animations?.tickInfernalCardboardEffect?.(this._creature);
+		this._creature.game.animations?.tickAbolishedCardboardEffect?.(this._creature);
 		const XRAY_FADE_RATE = 0.08; // ~160 ms fade at 60 fps
 		// Animate xray alpha toward target
 		if (this._xrayAlpha < this._xrayTargetAlpha) {
@@ -3453,7 +3484,7 @@ class CreatureSprite {
 	}
 
 	/**
-	 * Swaps the sprite back to the untouched cardboard.
+	 * Swaps the sprite back to its normal visual cardboard.
 	 *
 	 * Separate from {@link _finalizeXrayOff} because restoring the artwork is
 	 * also the right response to a single failed redraw: the cutout is retried
@@ -3464,7 +3495,7 @@ class CreatureSprite {
 		if (this._destroyed) {
 			return;
 		}
-		this._sprite.setTexture(this._originalTextureKey);
+		this._sprite.setTexture(this._visualTextureKey);
 		this._place();
 	}
 
@@ -3519,7 +3550,7 @@ class CreatureSprite {
 		// Snapshot the obstructor's cardboard pixels BEFORE swapping the texture
 		// to the xray surface. After loadTexture(surfaceKey), resolving through
 		// the live sprite would self-sample the xray canvas and blank the redraw.
-		const original = this._snapshotCardboardPixels(this._sprite, this._originalTextureKey);
+		const original = this._snapshotCardboardPixels(this._sprite, this._visualTextureKey);
 		if (!original) {
 			return;
 		}
@@ -5066,6 +5097,7 @@ class CreatureSprite {
 		clearInterval(this._healthCountTimer);
 		this._freeXrayState();
 		this._creature.game.animations.disposeInfernalCardboardEffect(this._creature);
+		this._creature.game.animations.disposeAbolishedCardboardEffect?.(this._creature);
 		this._healthIndicatorTween?.stop();
 		this._noActionHintTween?.stop();
 		// A hover reparents the health bar out of the creature group and into the
