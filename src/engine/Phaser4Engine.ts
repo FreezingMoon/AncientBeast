@@ -408,10 +408,13 @@ class TweenAdapter implements TweenHandle {
 	start(): TweenHandle {
 		if (!this.chain) {
 			this.chain = this.buildChain();
-		}
-		if (this._started) {
-			// Already auto-played a partial chain; restart the complete one.
-			this.stopCurrentChain();
+		} else if (this._started) {
+			// Restart from a freshly built chain: `stop()` destroys the Phaser
+			// chain, so replaying it only warns ("Cannot play destroyed
+			// TweenChain") and never moves again. Rebuilding also recaptures
+			// the targets' current values as the new start points.
+			this.rebuildChain();
+			return this;
 		}
 		this.chain?.play();
 		this._started = true;
