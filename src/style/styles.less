@@ -7309,11 +7309,12 @@ body.devvit-mode .scrim {
 
 // Hotkeys showcase screen (#308)
 .hotkeys-inner {
-	padding: 10px 30px 20px;
+	padding: 4px 30px 20px;
 
 	h2 {
 		text-align: center;
-		margin-bottom: 15px;
+		margin-top: 0;
+		margin-bottom: 10px;
 	}
 }
 
@@ -7444,6 +7445,26 @@ body.devvit-mode .scrim {
 @media screen and (min-width: 1000px) {
 	#hotkeys .opencollective_banner_slot--hotkeys {
 		display: none;
+	}
+
+	// Center the modal in the viewport scrim instead of anchoring it to the
+	// top. Column direction so the OC banner slot (force-shown by the banner
+	// JS with an inline display:block, overriding the display:none above)
+	// stretches full-width at the top instead of shrink-wrapping to a few
+	// pixels as a row flex item. margin:auto (rather than align/justify) so
+	// an over-tall modal aligns to the top instead of clipping its start.
+	#hotkeys.framed-modal__wrapper {
+		display: flex;
+		flex-direction: column;
+	}
+
+	#hotkeys .opencollective_banner_slot--hotkeys {
+		align-self: stretch;
+		flex: none;
+	}
+
+	.framed-modal--hotkeys {
+		margin: auto;
 	}
 }
 
