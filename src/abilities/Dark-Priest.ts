@@ -47,6 +47,7 @@ export default (G: Game) => {
 				// shield when plasma hits 0, but the defer-if-bursting guard in
 				// removePlasmaShield keeps it alive until the flash decays.
 				this.creature.burstPlasmaField();
+				G.soundsys.playSFX('sounds/shield');
 				this.creature.updateHealth();
 
 				this.creature.protectedFromFatigue = this.testRequirements();
