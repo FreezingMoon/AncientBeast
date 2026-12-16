@@ -1707,6 +1707,9 @@ export class HexGrid {
 					if (creature.hasCreaturePlayerGotPlasma()) {
 						creature.displayPlasmaShield();
 					}
+				} else if (o.targeting && creature.hasCreaturePlayerGotPlasma()) {
+					// Targeting an enemy Dark Priest with plasma: show plasma shield, not health
+					creature.displayPlasmaShield();
 				} else {
 					creature.displayHealthStats();
 				}
@@ -1876,8 +1879,16 @@ export class HexGrid {
 				}
 				// toggle hover off event
 				if (creature.isDarkPriest()) {
-					// the plasma would have been displayed so now display the health again
-					creature.updateHealth();
+					// In targeting mode, don't hide plasma shield for enemy Dark Priests with plasma
+					if (
+						!(
+							o.targeting &&
+							creature !== game.activeCreature &&
+							creature.hasCreaturePlayerGotPlasma()
+						)
+					) {
+						creature.updateHealth();
+					}
 				}
 
 				if (game.activeCreature === hex.creature && hex.creature.noActionPossible) {
