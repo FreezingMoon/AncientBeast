@@ -29,10 +29,15 @@ jest.mock('../../vfx/godlet-materialization', () => ({
 	spawnGodletMaterialization: jest.fn(),
 }));
 
+jest.mock('../../vfx/lightning/effect', () => ({
+	spawnChainLightning: jest.fn(),
+}));
+
 import { Creature } from '../../creature';
 import loadDarkPriestAbilities from '../../abilities/Dark-Priest';
 import { spawnDisruptorBeam } from '../../vfx/disruptor';
 import { spawnGodletMaterialization } from '../../vfx/godlet-materialization';
+import { spawnChainLightning } from '../../vfx/lightning/effect';
 import type { CreatureDeathAnimationType } from '../../creature';
 
 (globalThis as { Phaser?: unknown }).Phaser = {};
@@ -351,6 +356,112 @@ describe('Dark Priest Godlet Printer activation', () => {
 
 		finishMaterialization?.();
 		expect(queryMove).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('Dark Priest Electro Shocker activation', () => {
+	test('holds movement and backward facing until the lightning finishes', () => {
+		let finishLightning: (() => void) | undefined;
+		jest.mocked(spawnChainLightning).mockImplementation((_engine, _chain, options) => {
+			finishLightning = options.onEnd;
+			return { destroy: jest.fn() };
+		});
+
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+			activeCreature: undefined as
+				| { dead: boolean; queryMove: ReturnType<typeof jest.fn> }
+				| undefined,
+			animationQueue: [],
+			_deferredQueryMovePending: 0,
+			freezedInput: false,
+			multiplayer: false,
+			UI: { active: true },
+			gameEngine: {},
+			Phaser: { textures: {} },
+			grid: {
+				creatureGroup: {},
+				refreshHoverState: jest.fn(),
+			},
+		};
+		const sprite = {
+			key: 'darkpriest',
+			x: 0,
+			y: 0,
+			width: 112,
+			height: 200,
+			scale: { x: 1 },
+		};
+		const facePlayerDefault = jest.fn(() => {
+			sprite.scale.x = 1;
+		});
+		const queryMove = jest.fn(() => {
+			if (game._deferredQueryMovePending > 0) {
+				game._deferredQueryMovePending--;
+			}
+			if (game._deferredQueryMovePending === 0 && game.animationQueue.length === 0) {
+				game.freezedInput = false;
+			}
+		});
+		const caster = {
+			id: 4,
+			x: 5,
+			y: 4,
+			size: 1,
+			dead: false,
+			player: { color: 'blue', flipped: false },
+			sprite,
+			grp: { x: 500, y: 400 },
+			creatureSprite: {
+				setDir: jest.fn((direction: number) => {
+					sprite.scale.x = direction;
+				}),
+			},
+			facePlayerDefault,
+			queryMove,
+		};
+		game.activeCreature = caster;
+		const target = {
+			x: 4,
+			y: 4,
+			size: 2,
+			sprite: { x: 0, y: 0, height: 180 },
+			grp: { x: 420, y: 400 },
+			takeDamage: jest.fn(),
+		};
+
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+		const baseAbility = game.abilities['71hfe86'][1] as {
+			activate: (target: unknown) => void;
+		};
+		const end = jest.fn((_disableLogMsg?: boolean, deferredEnding?: boolean) => {
+			if (deferredEnding) {
+				game.freezedInput = true;
+				game._deferredQueryMovePending++;
+			}
+		});
+		const ability = {
+			...baseAbility,
+			creature: caster,
+			end,
+		};
+
+		ability.activate(target);
+
+		expect(end).toHaveBeenCalledWith(false, true);
+		expect(game.freezedInput).toBe(true);
+		expect(game._deferredQueryMovePending).toBe(1);
+		expect(sprite.scale.x).toBe(-1);
+		expect(queryMove).not.toHaveBeenCalled();
+		expect(facePlayerDefault).not.toHaveBeenCalled();
+
+		finishLightning?.();
+
+		expect(facePlayerDefault).toHaveBeenCalledTimes(1);
+		expect(queryMove).toHaveBeenCalledTimes(1);
+		expect(game._deferredQueryMovePending).toBe(0);
+		expect(game.freezedInput).toBe(false);
 	});
 });
 

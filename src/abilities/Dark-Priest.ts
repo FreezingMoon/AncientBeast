@@ -136,7 +136,7 @@ export default (G: Game) => {
 			activate: function (target) {
 				const ability = this;
 				const caster = ability.creature;
-				ability.end();
+				ability.end(false, true);
 				shakeBoard({
 					amplitude: 0.02,
 					durationMs: 200,
@@ -178,6 +178,7 @@ export default (G: Game) => {
 					attackDir = faceto.x < facefrom.x ? -1 : 1;
 				}
 				const facing = attackDir < 0 ? -1 : 1;
+				caster.creatureSprite.setDir(facing);
 
 				// Apply horizontal flip to local emission X
 				const emitX = facing * emitLocalX;
@@ -187,9 +188,6 @@ export default (G: Game) => {
 					x: (grp?.x ?? 0) + (sprite?.x ?? 0) + emitX,
 					y: (grp?.y ?? 0) + (sprite?.y ?? 0) + emitY,
 				};
-
-				// Save default facing to restore after animation (like Impaler's Chain Lightning)
-				const defaultDir = caster.player.flipped ? -1 : 1;
 
 				// Target point with spread: aim near the target's center but with random offset
 				// so the bolt doesn't converge to a single pixel.
@@ -210,23 +208,46 @@ export default (G: Game) => {
 					y: targetCenterY + spreadY,
 				};
 
+				let finished = false;
+				const finishElectroShocker = () => {
+					if (finished) {
+						return;
+					}
+					finished = true;
+
+					if (!caster.dead) {
+						caster.facePlayerDefault();
+					}
+
+					const activeCreature = G.activeCreature;
+					if (activeCreature && !activeCreature.dead) {
+						activeCreature.queryMove();
+						return;
+					}
+					if (!caster.dead) {
+						caster.queryMove();
+						return;
+					}
+
+					if (G._deferredQueryMovePending > 0) {
+						G._deferredQueryMovePending--;
+					}
+					if (G._deferredQueryMovePending === 0 && G.animationQueue.length === 0) {
+						G.freezedInput = G.multiplayer ? !G.UI?.active : false;
+						G.grid?.refreshHoverState?.();
+					}
+				};
+
 				// Spawn electro shocker lightning bolt
+				let lightning = null;
 				if (G.gameEngine) {
-					spawnChainLightning(G.gameEngine, [noseTip, targetPoint], {
+					lightning = spawnChainLightning(G.gameEngine, [noseTip, targetPoint], {
 						parent: G.grid.creatureGroup,
 						surfaceSource: { textures: G.Phaser?.textures },
 						depth: getDepthAtBand(Math.max(caster.y, target.y), 'EFFECT_OVER_UNITS'),
 						look: electroShockerLook({ playerColor: caster.player.color }),
+						onEnd: finishElectroShocker,
 					});
-
-					// Flip back after the lightning vanishes (lifetimeMs 850).
-					if (facing !== defaultDir) {
-						setTimeout(() => {
-							if (!caster.dead && caster.sprite.scale.x !== defaultDir) {
-								caster.facePlayerDefault();
-							}
-						}, 850);
-					}
 				}
 
 				const damageAmount = {
@@ -242,6 +263,10 @@ export default (G: Game) => {
 				);
 
 				target.takeDamage(damage);
+
+				if (!lightning) {
+					finishElectroShocker();
+				}
 			},
 		},
 
