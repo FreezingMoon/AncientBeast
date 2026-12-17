@@ -9,13 +9,56 @@ export function invertedDisruptorLuminance(red: number, green: number, blue: num
 	return 255 - Math.round(red * 0.2126 + green * 0.7152 + blue * 0.0722);
 }
 
-export function disruptorScanStrip(row: number, height: number, timeSeconds: number) {
-	const top = Math.max(0, Math.min(height, Math.floor(row - DISRUPTOR_SCAN_LINE_HEIGHT / 2)));
+export function disruptorScanRow(progress: number, height: number, reverse = false): number {
+	const clampedProgress = Math.max(0, Math.min(1, progress));
+	const margin = DISRUPTOR_SCAN_LINE_HEIGHT / 2;
+	const distance = height + DISRUPTOR_SCAN_LINE_HEIGHT;
+	return reverse
+		? height + margin - clampedProgress * distance
+		: -margin + clampedProgress * distance;
+}
+
+export function disruptorScanStrip(
+	row: number,
+	height: number,
+	timeSeconds: number,
+	topEdge = 0,
+	bottomEdge = height,
+) {
+	const rawTop = row - DISRUPTOR_SCAN_LINE_HEIGHT / 2;
+	const clippedTop = Math.max(topEdge, Math.min(bottomEdge, rawTop));
+	const clippedBottom = Math.max(
+		topEdge,
+		Math.min(bottomEdge, rawTop + DISRUPTOR_SCAN_LINE_HEIGHT),
+	);
+	if (clippedBottom - clippedTop <= 0.000001) {
+		const edge = Math.max(0, Math.min(height, Math.round(clippedTop)));
+		return {
+			top: edge,
+			bottom: edge,
+			alpha: 0.75 + disruptorFlicker(timeSeconds) * 0.25,
+		};
+	}
+	const top = Math.max(0, Math.min(height, Math.floor(clippedTop)));
+	const bottom = Math.max(
+		top,
+		Math.min(height, Math.min(Math.ceil(clippedBottom), top + DISRUPTOR_SCAN_LINE_HEIGHT)),
+	);
 	return {
 		top,
-		bottom: row < height ? Math.min(height, top + DISRUPTOR_SCAN_LINE_HEIGHT) : top,
+		bottom,
 		alpha: 0.75 + disruptorFlicker(timeSeconds) * 0.25,
 	};
+}
+
+export function disruptorScanVisibility(
+	row: number,
+	height: number,
+	topEdge = 0,
+	bottomEdge = height,
+): number {
+	const strip = disruptorScanStrip(row, height, 0, topEdge, bottomEdge);
+	return (strip.bottom - strip.top) / DISRUPTOR_SCAN_LINE_HEIGHT;
 }
 
 export function drawDisruptorRipple(

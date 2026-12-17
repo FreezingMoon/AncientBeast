@@ -41,6 +41,7 @@ import { getFrameSize, MISSING_TEXTURE_KEY } from './display/texture';
 import { onPointerDown } from './input/input';
 import { setHandCursor } from './display/cursor';
 import { createGameCanvasSurface, type CanvasSurface } from './display/canvas-surface';
+import { cancelGodletMaterialization } from './vfx/godlet-materialization';
 
 /** Vertical distance (in pixels) between the Dark Priest's feet and the Plasma Field center. */
 const PLASMA_FIELD_OFFSET_Y = 90;
@@ -2875,6 +2876,7 @@ export class Creature {
 	}
 
 	destroy() {
+		cancelGodletMaterialization(this);
 		this.removePlasmaShield(true);
 		this.creatureSprite.destroy();
 		// NOTE: If this was a temp creature remove it from game.creatures.

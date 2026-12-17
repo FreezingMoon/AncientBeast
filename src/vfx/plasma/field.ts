@@ -14,7 +14,9 @@
 import { PLASMA_LOOK, plasmaLookFor } from './look';
 import {
 	drawDisruptorRipple,
+	DISRUPTOR_SCAN_LINE_HEIGHT,
 	disruptorScanStrip,
+	disruptorScanVisibility,
 	invertedDisruptorLuminance,
 } from '../disruptor-look';
 import type { Creature } from '../../creature';
@@ -1203,15 +1205,43 @@ export class PlasmaField {
 		return -1 + Math.max(0, Math.min(1, progress)) * (2 - 2 * this.settings.bottomFade);
 	}
 
+	private overscannedScanY(progress: number): number {
+		const clampedProgress = Math.max(0, Math.min(1, progress));
+		const bounds = this.scanBounds();
+		if (clampedProgress === 0) {
+			return bounds.top - DISRUPTOR_SCAN_LINE_HEIGHT / 2;
+		}
+		if (clampedProgress === 1) {
+			return bounds.bottom + DISRUPTOR_SCAN_LINE_HEIGHT / 2;
+		}
+		const centerProgress = 1 / (2 - 2 * this.settings.bottomFade);
+		const overscan =
+			clampedProgress <= centerProgress
+				? -(1 - clampedProgress / centerProgress)
+				: (clampedProgress - centerProgress) / (1 - centerProgress);
+		const normalized =
+			this.normalizedScanY(clampedProgress) +
+			(overscan * DISRUPTOR_SCAN_LINE_HEIGHT) / (2 * this.ry);
+		return this.cy + this.ry * normalized;
+	}
+
+	private scanBounds(): { top: number; bottom: number } {
+		return {
+			top: this.cy - this.ry,
+			bottom: this.cy + this.ry * (1 - 2 * this.settings.bottomFade),
+		};
+	}
+
 	/** Use the cardboard scan's distortion and inversion layers, without a grayscale trail. */
 	setScanProgress(progress: number | null, timeSeconds = 0): void {
 		if (this._destroyed) return;
-		this._scanY = progress === null ? -1 : this.cy + this.ry * this.normalizedScanY(progress);
+		this._scanY = progress === null ? -1 : this.overscannedScanY(progress);
 		this._scanTime = timeSeconds;
+		const bounds = this.scanBounds();
 		this._scanStrip =
 			progress === null
 				? { top: 0, bottom: 0, alpha: 0 }
-				: disruptorScanStrip(this._scanY, this.h, timeSeconds);
+				: disruptorScanStrip(this._scanY, this.h, timeSeconds, bounds.top, bounds.bottom);
 		if (progress === null) {
 			this._scanSprite?.destroy();
 			this._scanSurface?.destroy();
@@ -1302,6 +1332,11 @@ export class PlasmaField {
 		);
 		this._scanRippleSurface.commit();
 		overlay.alpha = this._scanStrip.alpha;
+		if (this._scanRippleSprite) {
+			const bounds = this.scanBounds();
+			this._scanRippleSprite.alpha =
+				0.9 * disruptorScanVisibility(this._scanY, this.h, bounds.top, bounds.bottom);
+		}
 		const ctx = this._scanSurface.ctx;
 		ctx.clearRect(0, 0, this.w, this.h);
 		const height = this._scanStrip.bottom - this._scanStrip.top;

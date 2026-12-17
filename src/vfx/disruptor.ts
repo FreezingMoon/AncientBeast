@@ -9,9 +9,20 @@ import { electroShockerLook } from './lightning/look';
 import {
 	drawDisruptorRipple,
 	disruptorFlicker,
+	disruptorScanRow,
 	disruptorScanStrip,
-	invertedDisruptorLuminance,
+	disruptorScanVisibility,
 } from './disruptor-look';
+import { createDesaturatedCardboard } from './cardboard-scan';
+import {
+	boostGodletBeamColor,
+	drawGodletBeam,
+	drawGodletScanLine,
+	getGodletBeamSource,
+	GODLET_BEAM_FRAGMENT_SOURCE,
+} from './godlet-beam';
+
+export { findAlphaBoundsByRow } from './cardboard-scan';
 
 const DISRUPTOR_SCAN_MS = 1400;
 const DAMAGE_HINT_DISPLAY_MS = 1100;
@@ -25,167 +36,6 @@ const activeColorRecoveries = new WeakMap<Creature, () => void>();
 
 export function cancelDisruptorColorRecovery(creature: Creature): void {
 	activeColorRecoveries.get(creature)?.();
-}
-
-const DISRUPTOR_FRAGMENT_SOURCE = `
-precision highp float;
-
-uniform vec2 uSource;
-uniform vec2 uLeft;
-uniform vec2 uRight;
-uniform vec2 uSize;
-uniform vec3 uColor;
-uniform float uTime;
-uniform float uAlpha;
-
-varying vec2 outTexCoord;
-
-void main(void) {
-    vec2 p = vec2(outTexCoord.x, 1.0 - outTexCoord.y);
-    vec2 a = uSource;
-    vec2 b = uLeft;
-    vec2 c = uRight;
-    float area = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
-    if (abs(area) < 0.00001) {
-        gl_FragColor = vec4(0.0);
-        return;
-    }
-
-    float wa = ((b.y - c.y) * (p.x - c.x) + (c.x - b.x) * (p.y - c.y)) / area;
-    float wb = ((c.y - a.y) * (p.x - c.x) + (a.x - c.x) * (p.y - c.y)) / area;
-    float wc = 1.0 - wa - wb;
-    float edge = min(wa, min(wb, wc));
-    float mask = smoothstep(-0.006, 0.018, edge);
-    if (mask <= 0.0) {
-        gl_FragColor = vec4(0.0);
-        return;
-    }
-
-    float distanceFromSource = wb + wc;
-    float across = wb / max(0.0001, distanceFromSource);
-    float broadWave = sin(distanceFromSource * 48.0 - uTime * 11.0 + sin(across * 18.0 + uTime * 2.4) * 1.8);
-    float fineWave = sin(distanceFromSource * 128.0 + across * 28.0 - uTime * 7.0);
-    float filaments = smoothstep(0.12, 0.8, 0.5 + 0.34 * broadWave + 0.23 * fineWave);
-    float core = pow(max(0.0, 1.0 - distanceFromSource), 1.6);
-    float edgeGlow = smoothstep(0.015, 0.12, edge);
-    vec2 basePixels = (c - b) * uSize;
-    float baseLength = max(length(basePixels), 0.001);
-    float triangleHeight = abs(area) * uSize.x * uSize.y / baseLength;
-    float edgeDistance = wa * triangleHeight;
-    float scanOffset = 7.0 + sin(across * 24.0 - uTime * 5.5) * 3.0 + sin(across * 51.0 + uTime * 3.4) * 1.5;
-    float scanBand = 1.0 - smoothstep(5.0, 13.0, abs(edgeDistance - scanOffset));
-    float scanHalo = 1.0 - smoothstep(8.0, 22.0, abs(edgeDistance - scanOffset));
-    float waveAlpha =
-        0.02 + filaments * 0.18 + edgeGlow * 0.02 + core * 0.05 + scanHalo * 0.05 + scanBand * 0.2;
-    float alpha = mask * uAlpha * waveAlpha;
-    gl_FragColor = vec4(uColor * alpha, alpha);
-}
-`;
-
-type AlphaBounds = { left: number; right: number } | null;
-
-/** Return the first and last visible pixel for each row of RGBA image data. */
-export function findAlphaBoundsByRow(
-	pixels: Uint8ClampedArray,
-	width: number,
-	height: number,
-): AlphaBounds[] {
-	const rows: AlphaBounds[] = [];
-	for (let y = 0; y < height; y++) {
-		let left = -1;
-		let right = -1;
-		for (let x = 0; x < width; x++) {
-			if (pixels[(y * width + x) * 4 + 3] > 16) {
-				if (left === -1) left = x;
-				right = x;
-			}
-		}
-		rows.push(left === -1 ? null : { left, right });
-	}
-	return rows;
-}
-
-function createDesaturatedCardboard(
-	game: Game,
-	sprite: Creature['sprite'],
-	width: number,
-	height: number,
-): {
-	alphaRows: AlphaBounds[];
-	surface: CanvasSurface;
-	colorSurface: CanvasSurface;
-	invertedSurface: CanvasSurface;
-	grayscalePixels: Uint8ClampedArray;
-} | null {
-	if (!sprite || typeof game.Phaser?.textures?.createCanvas !== 'function') return null;
-	const texture = sprite.texture as {
-		getSourceImage?: () => CanvasImageSource;
-		frame?: {
-			x?: number;
-			y?: number;
-			cutX?: number;
-			cutY?: number;
-			width?: number;
-			height?: number;
-			cutWidth?: number;
-			cutHeight?: number;
-		};
-	};
-	if (typeof texture?.getSourceImage !== 'function') return null;
-
-	const source = texture.getSourceImage();
-	if (!source) return null;
-
-	const surface = createGameCanvasSurface(game, width, height);
-	const { ctx } = surface;
-
-	const frame = texture.frame;
-	ctx.drawImage(
-		source,
-		frame?.cutX ?? frame?.x ?? 0,
-		frame?.cutY ?? frame?.y ?? 0,
-		frame?.cutWidth ?? frame?.width ?? width,
-		frame?.cutHeight ?? frame?.height ?? height,
-		0,
-		0,
-		width,
-		height,
-	);
-	const image = ctx.getImageData(0, 0, width, height);
-	const alphaRows = findAlphaBoundsByRow(image.data, width, height);
-	const colorSurface = createGameCanvasSurface(game, width, height);
-	colorSurface.ctx.putImageData(image, 0, 0);
-	colorSurface.commit();
-	const invertedSurface = createGameCanvasSurface(game, width, height);
-	const invertedImage = invertedSurface.ctx.createImageData(width, height);
-	for (let i = 0; i < image.data.length; i += 4) {
-		const luminance =
-			255 - invertedDisruptorLuminance(image.data[i], image.data[i + 1], image.data[i + 2]);
-		invertedImage.data[i] = 255 - luminance;
-		invertedImage.data[i + 1] = 255 - luminance;
-		invertedImage.data[i + 2] = 255 - luminance;
-		invertedImage.data[i + 3] = image.data[i + 3];
-		image.data[i] = luminance;
-		image.data[i + 1] = luminance;
-		image.data[i + 2] = luminance;
-	}
-	invertedSurface.ctx.putImageData(invertedImage, 0, 0);
-	invertedSurface.commit();
-	ctx.putImageData(image, 0, 0);
-	surface.commit();
-	return { alphaRows, surface, colorSurface, invertedSurface, grayscalePixels: image.data };
-}
-
-function boostColorSaturation(value: number, amount = 1.25): [number, number, number] {
-	const channels: [number, number, number] = [
-		(value >> 16) & 0xff,
-		(value >> 8) & 0xff,
-		value & 0xff,
-	];
-	const maximum = Math.max(...channels);
-	const boost = (channel: number) =>
-		Math.round(Math.max(0, Math.min(255, maximum + (channel - maximum) * amount))) / 255;
-	return [boost(channels[0]), boost(channels[1]), boost(channels[2])];
 }
 
 /**
@@ -226,19 +76,7 @@ export function spawnDisruptorBeam(
 	const releasePlasmaField = plasmaField?.retainVisibility();
 	const useShader = typeof engine.add.shader === 'function' && engine.supportsShaders === true;
 
-	const casterFrame = getFrameSize(sourceSprite);
-	const isClone = sourceSprite.key.toLowerCase().includes('clone');
-	const emitterX = (isClone ? 99 : 106) - casterFrame.width / 2;
-	const emitterY = (isClone ? 99 : 106) - casterFrame.height;
-	const rowOffset =
-		caster.y % 2 === 0 ? (target.y % 2 === 1 ? 0.5 : 0) : target.y % 2 === 0 ? -0.5 : 0;
-	const targetColumn = target.x + rowOffset;
-	const facesLeft = caster.y % 2 === 0 ? targetColumn <= caster.x : targetColumn < caster.x;
-	const facing = facesLeft ? -1 : 1;
-	const source = {
-		x: caster.grp.x + sourceSprite.x + emitterX * facing,
-		y: caster.grp.y + sourceSprite.y + emitterY,
-	};
+	const source = getGodletBeamSource(caster, target);
 	const beamColor = electroShockerLook({ playerColor: caster.player.color }).blueColor;
 
 	const { width, height } = getFrameSize(targetSprite);
@@ -257,7 +95,7 @@ export function spawnDisruptorBeam(
 	};
 	const shaderWidth = Math.max(1, shaderBounds.right - shaderBounds.left);
 	const shaderHeight = Math.max(1, shaderBounds.bottom - shaderBounds.top);
-	const color = (beamColor: number) => boostColorSaturation(beamColor);
+	const color = (value: number) => boostGodletBeamColor(value);
 	const animateDisintegration = disintegrate && !scanningPlasmaField;
 	if (animateDisintegration && target.name === 'Infernal') {
 		game.animations?.disposeInfernalCardboardEffect(target);
@@ -320,7 +158,7 @@ export function spawnDisruptorBeam(
 		? engine.add.shader(
 				{
 					name: `ABDisruptorBeam-${caster.id}-${target.id}`,
-					fragmentSource: DISRUPTOR_FRAGMENT_SOURCE,
+					fragmentSource: GODLET_BEAM_FRAGMENT_SOURCE,
 					initialUniforms: {
 						uSource: [0, 0],
 						uLeft: [0, 0],
@@ -544,7 +382,9 @@ export function spawnDisruptorBeam(
 	};
 
 	const draw = () => {
-		const row = Math.min(height - 1, Math.floor(progress.value * height));
+		const scanRow = disruptorScanRow(progress.value, height);
+		const clippedScanRow = Math.max(0, Math.min(height, scanRow));
+		const row = Math.max(0, Math.min(height - 1, Math.floor(clippedScanRow)));
 		const bounds = cardboardEffect?.alphaRows[row];
 		const sourceLeft = bounds?.left ?? (cardboardEffect ? width / 2 : 0);
 		const sourceRight = bounds?.right ?? (cardboardEffect ? width / 2 : width - 1);
@@ -554,16 +394,16 @@ export function spawnDisruptorBeam(
 		plasmaField?.setScanProgress(progress.value, engine.time.now / 1000);
 		const scanY = fieldScan
 			? targetGroup.y + fieldScan.y
-			: targetTop + displayHeight * (row / Math.max(height, 1));
+			: targetTop + displayHeight * (scanRow / Math.max(height, 1));
 		const leftX = fieldScan
 			? targetGroup.x + fieldScan.left
 			: targetLeft + leftPixel * Math.abs(targetScaleX);
 		const rightX = fieldScan
 			? targetGroup.x + fieldScan.right
 			: targetLeft + (rightPixel + 1) * Math.abs(targetScaleX);
-		overlay?.setCrop(0, 0, width, Math.max(1, height * progress.value));
+		overlay?.setCrop(0, 0, width, clippedScanRow);
 		if (animateDisintegration) {
-			spawnDisintegrationTiles(Math.min(height, Math.floor(progress.value * height)));
+			spawnDisintegrationTiles(Math.min(height, Math.floor(clippedScanRow)));
 		}
 		if (cardboardEffect && rippleSurface) {
 			previousRippleBounds = drawDisruptorRipple(
@@ -571,17 +411,17 @@ export function spawnDisruptorBeam(
 				cardboardEffect.colorSurface.canvas,
 				width,
 				height,
-				progress.value * height,
+				scanRow,
 				engine.time.now / 1000,
 				previousRippleBounds,
 			);
 			rippleSurface.commit();
 		}
 		const now = engine.time.now / 1000;
-		const flicker = disruptorFlicker(now);
+		const visibility = disruptorScanVisibility(scanRow, height);
+		const flicker = disruptorFlicker(now) * visibility;
 		if (cardboardEffect && scanSurface && scanSurfaceSprite) {
 			const context = scanSurface.ctx;
-			const scanRow = progress.value * height;
 			const strip = disruptorScanStrip(scanRow, height, now);
 			const sourceTop = strip.top;
 			const sourceBottom = strip.bottom;
@@ -610,6 +450,9 @@ export function spawnDisruptorBeam(
 			scanSurface.commit();
 			scanSurfaceSprite.alpha = 1;
 		}
+		if (rippleSprite) {
+			rippleSprite.alpha = 0.9 * visibility;
+		}
 
 		if (shaderBeam) {
 			const toShaderPoint = (x: number, y: number) => [
@@ -623,68 +466,13 @@ export function spawnDisruptorBeam(
 			shaderBeam.setUniform('uTime', now / 1000);
 			shaderBeam.setUniform('uAlpha', flicker);
 		} else {
-			beam.clear();
-			beam.beginFill(beamColor, 0.15 * flicker);
-			beam.moveTo(source.x, source.y);
-			beam.lineTo(leftX, scanY);
-			const edgeWidth = rightX - leftX;
-			const segments = 24;
-			for (let segment = 0; segment <= segments; segment++) {
-				const across = segment / segments;
-				const wave =
-					Math.sin(across * 24 - now * 5.5) * 1.8 + Math.sin(across * 51 + now * 3.4) * 0.9;
-				beam.lineTo(leftX + edgeWidth * across, scanY + wave);
-			}
-			beam.lineTo(source.x, source.y);
-			beam.endFill();
-			beam.lineStyle(12, beamColor, 0.06 * flicker);
-			beam.moveTo(leftX, scanY);
-			for (let segment = 0; segment <= segments; segment++) {
-				const across = segment / segments;
-				const wave =
-					Math.sin(across * 24 - now * 5.5) * 1.8 + Math.sin(across * 51 + now * 3.4) * 0.9;
-				beam.lineTo(leftX + edgeWidth * across, scanY + wave);
-			}
-			beam.strokePath();
-			beam.lineStyle(4, beamColor, 0.28 * flicker);
-			beam.moveTo(leftX, scanY);
-			for (let segment = 0; segment <= segments; segment++) {
-				const across = segment / segments;
-				const wave =
-					Math.sin(across * 24 - now * 5.5) * 1.8 + Math.sin(across * 51 + now * 3.4) * 0.9;
-				beam.lineTo(leftX + edgeWidth * across, scanY + wave);
-			}
-			beam.strokePath();
-			beam.lineStyle(1, beamColor, 0.42 * flicker);
-			beam.moveTo(leftX, scanY);
-			for (let segment = 0; segment <= segments; segment++) {
-				const across = segment / segments;
-				const wave =
-					Math.sin(across * 24 - now * 5.5) * 1.8 + Math.sin(across * 51 + now * 3.4) * 0.9;
-				beam.lineTo(leftX + edgeWidth * across, scanY + wave);
-			}
-			beam.strokePath();
+			drawGodletBeam(beam, source, leftX, rightX, scanY, beamColor, now, flicker);
 		}
 
-		scanLine.clear();
 		const scanLineY = scanY - targetGroup.y;
 		const scanLineLeft = leftX - targetGroup.x;
-		const scanLineWidth = rightX - leftX;
-		const scanLineTime = now;
-		const scanLineFlicker = flicker;
-		const drawScanLine = () => {
-			scanLine.moveTo(scanLineLeft, scanLineY);
-			for (let segment = 1; segment <= 20; segment++) {
-				const across = segment / 20;
-				const ripple = Math.sin(across * 18 + scanLineTime * 9) * 1.4;
-				scanLine.lineTo(scanLineLeft + scanLineWidth * across, scanLineY + ripple);
-			}
-			scanLine.strokePath();
-		};
-		scanLine.lineStyle(4, beamColor, 0.07 * scanLineFlicker);
-		drawScanLine();
-		scanLine.lineStyle(1, beamColor, 0.2 * scanLineFlicker);
-		drawScanLine();
+		const scanLineRight = rightX - targetGroup.x;
+		drawGodletScanLine(scanLine, scanLineLeft, scanLineRight, scanLineY, beamColor, now, flicker);
 	};
 
 	const tween = engine.tween(progress).to({ value: 1 }, DISRUPTOR_SCAN_MS, Easing.Linear.None);

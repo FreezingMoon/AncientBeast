@@ -25,9 +25,14 @@ jest.mock('../../vfx/disruptor', () => ({
 	spawnDisruptorBeam: jest.fn(),
 }));
 
+jest.mock('../../vfx/godlet-materialization', () => ({
+	spawnGodletMaterialization: jest.fn(),
+}));
+
 import { Creature } from '../../creature';
 import loadDarkPriestAbilities from '../../abilities/Dark-Priest';
 import { spawnDisruptorBeam } from '../../vfx/disruptor';
+import { spawnGodletMaterialization } from '../../vfx/godlet-materialization';
 import type { CreatureDeathAnimationType } from '../../creature';
 
 (globalThis as { Phaser?: unknown }).Phaser = {};
@@ -296,6 +301,56 @@ describe('Dark Priest Plasma Field reactions', () => {
 
 		expect(runHits(2, 2)).toEqual({ plasma: 0, counters: 2 });
 		expect(runHits(1, 2)).toEqual({ plasma: 0, counters: 1 });
+	});
+});
+
+describe('Dark Priest Godlet Printer activation', () => {
+	test('holds the deferred move query until materialization finishes scanning', () => {
+		let finishMaterialization: (() => void) | undefined;
+		jest
+			.mocked(spawnGodletMaterialization)
+			.mockImplementation((_game, _caster, _target, onComplete) => {
+				finishMaterialization = onComplete;
+			});
+		const materialized = { id: 12 };
+		const summon = jest.fn(() => materialized);
+		const queryMove = jest.fn();
+		const caster = {
+			player: { plasma: 7, summon },
+			queryMove,
+		};
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+		};
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+
+		const baseAbility = game.abilities['71hfe86'][3] as {
+			activate: (hex: unknown, args: unknown) => void;
+		};
+		const end = jest.fn();
+		const ability = {
+			...baseAbility,
+			creature: caster,
+			end,
+		};
+		const hex = { x: 4, y: 3 };
+
+		ability.activate.call(ability, hex, { creature: 'A1', cost: 3 });
+
+		expect(caster.player.plasma).toBe(4);
+		expect(end).toHaveBeenCalledWith(false, true);
+		expect(summon).toHaveBeenCalledWith('A1', { x: 4, y: 3 });
+		expect(spawnGodletMaterialization).toHaveBeenCalledWith(
+			game,
+			caster,
+			materialized,
+			expect.any(Function),
+		);
+		expect(queryMove).not.toHaveBeenCalled();
+
+		finishMaterialization?.();
+		expect(queryMove).toHaveBeenCalledTimes(1);
 	});
 });
 

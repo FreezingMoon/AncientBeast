@@ -13,6 +13,7 @@ import { getFrameSize } from '../display/texture';
 import { spawnChainLightning } from '../vfx/lightning/effect';
 import { electroShockerLook } from '../vfx/lightning/look';
 import { spawnDisruptorBeam } from '../vfx/disruptor';
+import { spawnGodletMaterialization } from '../vfx/godlet-materialization';
 
 /** Creates the abilities
  * @param {Object} G the game object
@@ -537,8 +538,10 @@ export default (G: Game) => {
 
 				ability.end(false, true);
 
-				ability.creature.player.summon(creature, pos);
-				ability.creature.queryMove();
+				const materialized = ability.creature.player.summon(creature, pos);
+				spawnGodletMaterialization(G, ability.creature, materialized, () => {
+					ability.creature.queryMove();
+				});
 			},
 		},
 	];

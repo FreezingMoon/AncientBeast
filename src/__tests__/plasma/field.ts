@@ -667,6 +667,17 @@ describe('PlasmaField inversion wave', () => {
 		expect(scan._scanSurface).toBeNull();
 		field.destroy();
 	});
+
+	test('reduces the inversion strip to zero rows at the end of the field', () => {
+		const { engine } = makeEngine();
+		const field = new PlasmaField(engine, 0, 0, { staticMode: true });
+
+		field.setScanProgress(1, 0);
+
+		const scan = field as unknown as { _scanStrip: { top: number; bottom: number } };
+		expect(scan._scanStrip.bottom - scan._scanStrip.top).toBe(0);
+		field.destroy();
+	});
 });
 
 describe('PlasmaField deferred teardown', () => {
