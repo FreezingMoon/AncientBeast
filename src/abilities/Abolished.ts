@@ -557,46 +557,45 @@ export default (G: Game) => {
 				const aoe = crea.adjacentHexes(1);
 				const targets = ability.getTargets(aoe);
 
-				// Upgraded: every adjacent hex catches fire, even occupied ones.
-				// Occupied flames are transient — the pyre damage below burns the
-				// occupant, then the flame vanishes; empty hexes keep a little
-				// firewall for a turn, like Bonfire Spring's. Laying a trap also
-				// overwrites any firewall already on the hex (see Trap).
-				const firewallTraps = this.isUpgraded()
-					? aoe.map((hex) => {
-							const transient = hex.creature instanceof Creature;
-							const effect = new Effect(
-								'Greater Pyre',
-								crea,
-								hex,
-								'onStepIn',
-								{
-									attacker: crea,
-									snapshotBehaviorId: ABOLISHED_GREATER_PYRE_EFFECT,
-									snapshotBehaviorData: {
-										attackerId: crea.id,
-										damages: { ...FIREWALL_DAMAGES },
-										transient,
-									},
-								},
-								G,
-							);
-							bindAbolishedFirewallEffect(
-								G,
-								effect,
-								effect.snapshotBehaviorData,
-								ABOLISHED_GREATER_PYRE_EFFECT,
-								'Greater Pyre',
-							);
-							return hex.createTrap('bonfire-spring', [effect], crea.player, {
-								turnLifetime: 1,
-								ownerCreature: crea,
-								sourceAbility: ability,
-								fullTurnLifetime: true,
-								destroyAnimation: 'shrinkDown',
-							});
-					  })
-					: [];
+				// Greater Pyre lays bonfire-spring traps on all adjacent hexes.
+				// Occupied hexes always get transient flames (occupant already
+				// takes the pyre burn). When upgraded, empty hexes keep a
+				// lingering firewall for the rest of the turn; when not upgraded,
+				// empty hex flames are also transient and vanish after the flare.
+				const firewallTraps = aoe.map((hex) => {
+					const occupied = hex.creature instanceof Creature;
+					const transient = this.isUpgraded() ? occupied : true;
+					const effect = new Effect(
+						'Greater Pyre',
+						crea,
+						hex,
+						'onStepIn',
+						{
+							attacker: crea,
+							snapshotBehaviorId: ABOLISHED_GREATER_PYRE_EFFECT,
+							snapshotBehaviorData: {
+								attackerId: crea.id,
+								damages: { ...FIREWALL_DAMAGES },
+								transient,
+							},
+						},
+						G,
+					);
+					bindAbolishedFirewallEffect(
+						G,
+						effect,
+						effect.snapshotBehaviorData,
+						ABOLISHED_GREATER_PYRE_EFFECT,
+						'Greater Pyre',
+					);
+					return hex.createTrap('bonfire-spring', [effect], crea.player, {
+						turnLifetime: 1,
+						ownerCreature: crea,
+						sourceAbility: ability,
+						fullTurnLifetime: true,
+						destroyAnimation: 'shrinkDown',
+					});
+				});
 
 				// Total hexes affected = sum of hexesHit across all targets
 				const totalHexesHit = targets.reduce((sum, item) => sum + item.hexesHit, 0);
@@ -684,16 +683,18 @@ export default (G: Game) => {
 				);
 
 				if (firewallTraps.length > 0) {
-					// Once the flames have flared up and settled back down, a hex
-					// still occupied loses its fire (flat, like a stepped-on
-					// Bonfire Spring trap); an empty hex keeps its little firewall
-					// as a proper trap for the rest of the turn.
+					// Once the flames have flared up and settled back down: when
+					// upgraded, a hex still occupied loses its fire (flat, like a
+					// stepped-on Bonfire Spring trap) and an empty hex keeps its
+					// little firewall as a proper trap for the rest of the turn.
+					// When un-upgraded, every trap is transient and vanishes.
+					const upgraded = ability.isUpgraded();
 					const settleFirewalls = () => {
 						firewallTraps.forEach((trap) => {
 							if (!G.traps?.includes(trap)) {
 								return; // overwritten or already gone
 							}
-							if (trap.hex.creature instanceof Creature) {
+							if (!upgraded || trap.hex.creature instanceof Creature) {
 								trap.effects.forEach((effect) => effect.deleteEffect());
 								trap.destroy();
 							} else {

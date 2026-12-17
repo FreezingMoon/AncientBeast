@@ -783,20 +783,56 @@ describe('Abolished upgraded Greater Pyre firewalls', () => {
 		expect(emptyEffect.requireFn.call(emptyEffect)).toBe(true);
 	});
 
-	test('base Greater Pyre lays no firewalls and keeps its damage', async () => {
+	test('base Greater Pyre lays transient firewalls on all adjacent hexes', async () => {
 		const { ability, boostAbolishedGreaterPyre, crea, empty, flareGreaterPyreFirewalls, occupied } =
 			setupPyre(false);
 
 		ability.activate.call(ability);
 		await Promise.resolve();
+		await Promise.resolve();
 
 		expect(ability.damages.burn).toBe(20);
-		expect(flareGreaterPyreFirewalls).not.toHaveBeenCalled();
-		expect(boostAbolishedGreaterPyre).toHaveBeenCalledWith(crea, undefined);
-		expect((empty.hex as unknown as { createTrap: jest.Mock }).createTrap).not.toHaveBeenCalled();
-		expect(
-			(occupied.hex as unknown as { createTrap: jest.Mock }).createTrap,
-		).not.toHaveBeenCalled();
+		expect(flareGreaterPyreFirewalls).toHaveBeenCalledWith([empty.trap, occupied.trap]);
+		// Crown boosted over the flare timeline since base now also flares.
+		expect(boostAbolishedGreaterPyre).toHaveBeenCalledWith(
+			crea,
+			GREATER_PYRE_FLARE_TOWER_MS + GREATER_PYRE_FLARE_HOLD_MS + GREATER_PYRE_FLARE_SETTLE_MS,
+		);
+
+		const emptyCreate = (empty.hex as unknown as { createTrap: jest.Mock }).createTrap;
+		const occupiedCreate = (occupied.hex as unknown as { createTrap: jest.Mock }).createTrap;
+		expect(emptyCreate).toHaveBeenCalledTimes(1);
+		expect(occupiedCreate).toHaveBeenCalledTimes(1);
+
+		const [emptyType, emptyEffects, , emptyOpts] = emptyCreate.mock.calls[0];
+		const [occupiedType, occupiedEffects, , occupiedOpts] = occupiedCreate.mock.calls[0];
+		expect(emptyType).toBe('bonfire-spring');
+		expect(occupiedType).toBe('bonfire-spring');
+		for (const opts of [emptyOpts, occupiedOpts] as Array<Record<string, unknown>>) {
+			expect(opts.turnLifetime).toBe(1);
+			expect(opts.fullTurnLifetime).toBe(true);
+			expect(opts.destroyAnimation).toBe('shrinkDown');
+			expect(opts.sourceAbility).toBe(ability);
+		}
+
+		const emptyEffect = emptyEffects[0] as {
+			snapshotBehaviorId?: string;
+			snapshotBehaviorData?: Record<string, unknown>;
+			requireFn: (this: unknown) => boolean;
+			trap?: unknown;
+		};
+		const occupiedEffect = occupiedEffects[0] as typeof emptyEffect;
+		expect(emptyEffect.snapshotBehaviorId).toBe('abolished.greater-pyre-effect.v1');
+		expect(emptyEffect.snapshotBehaviorData).toMatchObject({
+			attackerId: 42,
+			damages: { burn: 10 },
+			transient: true,
+		});
+		expect(occupiedEffect.snapshotBehaviorData).toMatchObject({ transient: true });
+
+		// Settled: all firewalls vanish (base Greater Pyre firewalls are all transient).
+		expect(occupied.trap.destroy).toHaveBeenCalledTimes(1);
+		expect(empty.trap.destroy).toHaveBeenCalledTimes(1);
 		expect(crea.addEffect).toHaveBeenCalled(); // Burning Spirit self-buff still applies
 	});
 
