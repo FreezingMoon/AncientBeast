@@ -7,8 +7,8 @@ import { Team, isTeam } from '../utility/team';
 // Ability slot indices
 const ABILITY = {
 	PLASMA_FIELD: 0, // passive, onUnderAttack – bot never activates directly
-	ELECTRO_SHOCKER: 1, // onQuery, range 1 (4 if upgraded), shock = 12 × target.size
-	DISRUPTOR_BEAM: 2, // onQuery, range 2, pure = missingHP, plasma cost = target.size
+	ELECTRO_SHOCKER: 1, // onQuery, range 3 (4 if upgraded), shock = 12 × target.size
+	DISRUPTOR_BEAM: 2, // onQuery, range 3, pure = missingHP, plasma cost = target.size
 	GODLET_PRINTER: 3, // handled by trySummon() in bot.ts
 } as const;
 
@@ -235,7 +235,7 @@ const DarkPriestStrategy: UnitBotStrategy = {
 	 * 5. Zone pressure keeps the priest near the back line at all times, but
 	 *    weakens with aggression so the priest can push forward to break stalemates.
 	 * 6. Alignment bonus: reward positions on same axis as enemies so Disruptor Beam
-	 *    (range 2) and Electro Shocker (range 1/4) can reach them. Grows with aggression.
+	 *    (range 3) and Electro Shocker (range 3/4) can reach them. Grows with aggression.
 	 */
 	scoreMoveHex(hex, controller) {
 		const activeCreature = controller.game.activeCreature;
@@ -296,18 +296,20 @@ const DarkPriestStrategy: UnitBotStrategy = {
 			}
 		});
 
-		// Alignment bonus: reward positions that let Disruptor Beam (range 2) or
-		// upgraded Electro Shocker (range 4) hit enemies along their travel axes.
+		// Alignment bonus: reward positions that let Disruptor Beam or Electro
+		// Shocker hit enemies along their travel axes.
 		const aggression = controller.getAggressionFactor(activeCreature);
 		const esAbility = activeCreature.abilities[ABILITY.ELECTRO_SHOCKER];
-		const esRange = esAbility?.isUpgraded?.() ? 4 : 1;
+		const esRange = esAbility?.isUpgraded?.()
+			? esAbility?.range?.upgraded ?? 4
+			: esAbility?.range?.regular ?? 3;
 		controller.game.creatures.forEach((enemy) => {
 			if (!enemy || enemy.dead || enemy.temp || !isTeam(activeCreature, enemy, Team.Enemy)) return;
 			if (!isOnSameAxis(hex.x, hex.y, enemy.x, enemy.y)) return;
 			const dy = Math.abs(hex.y - enemy.y);
 			const dx = Math.abs(hex.x - enemy.x);
 			const dist = dy === 0 ? dx : Math.floor(dy / 2);
-			if (dist <= 2 || (esRange >= 4 && dist <= 4)) {
+			if (dist <= esRange) {
 				const bonus = dy === 0 ? 100 : 60; // straight row > diagonal
 				score += Math.round(bonus * (0.5 + aggression * 0.1));
 			}

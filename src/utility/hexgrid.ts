@@ -2286,7 +2286,7 @@ export class HexGrid {
 		if (isActiveCreatureHex) {
 			// Preserve the active creature's persistent display/overlay classes so any
 			// hover preview or path cleanup cannot restart the glow state.
-			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden');
+			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden abilityRange');
 			hex.cleanOverlayVisualState(
 				'reachable targetCursor targetOverflow weakDmg moveto selected hover ownCreatureHexShade h_player0 h_player1 h_player2 h_player3 p0 p1 p2 p3',
 			);
@@ -2403,7 +2403,7 @@ export class HexGrid {
 			// Clean only transient display state so the creature's persistent `creature`
 			// and `playerN` classes stay intact. That avoids reintroducing outline hexes
 			// while still removing hover-added dashed/path state.
-			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden');
+			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden abilityRange');
 			hex.cleanOverlayVisualState(
 				'hover h_player0 h_player1 h_player2 h_player3 p0 p1 p2 p3 crashing-globe-target',
 			);

@@ -1090,7 +1090,9 @@ export class CompanionView {
 		activeCreature.abilities?.forEach((a: any, i: number) => {
 			if (!a) return;
 			const cost = a.costs?.energy || a.requirements?.energy || 0;
-			const range = a.range?.upgraded || a.range?.regular || 1;
+			const range = a.upgraded
+				? a.range?.upgraded ?? a.range?.regular ?? 1
+				: a.range?.regular ?? a.range?.upgraded ?? 1;
 			const usable = a.trigger === 'onQuery' && !a.used && typeof a.require === 'function';
 			let reason = '';
 			if (a.used) reason = 'Used this round';

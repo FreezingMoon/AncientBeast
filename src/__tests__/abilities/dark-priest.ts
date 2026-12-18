@@ -360,6 +360,113 @@ describe('Dark Priest Godlet Printer activation', () => {
 	});
 });
 
+describe('Dark Priest Electro Shocker targeting range', () => {
+	test.each([
+		{ upgraded: false, range: 3 },
+		{ upgraded: true, range: 4 },
+	])('uses $range hexes when upgraded is $upgraded', ({ upgraded, range }) => {
+		const queryCreature = jest.fn();
+		const rangeHexes = [{ x: 3, y: 2 }];
+		const adjacentHexes = jest.fn(() => rangeHexes);
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+			grid: { queryCreature },
+		};
+
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+
+		type AbilityHook = (this: unknown, ...args: unknown[]) => unknown;
+		const baseAbility = game.abilities['71hfe86'][1] as {
+			require: AbilityHook;
+			query: AbilityHook;
+			_getAbilityRangeHexes: AbilityHook;
+		};
+		const ability = {
+			...baseAbility,
+			creature: {
+				id: 1,
+				player: { flipped: false },
+				adjacentHexes,
+			},
+			isUpgraded: () => upgraded,
+			testRequirements: () => true,
+			atLeastOneTarget: () => true,
+			_abilityRangeHexes: [] as typeof rangeHexes,
+		};
+
+		expect(ability.require.call(ability)).toBe(true);
+		expect(ability._abilityRangeHexes).toBe(rangeHexes);
+		ability.query.call(ability);
+
+		expect(adjacentHexes.mock.calls).toEqual([[range], [range]]);
+		expect(queryCreature).toHaveBeenCalledWith(
+			expect.objectContaining({
+				hexes: rangeHexes,
+			}),
+		);
+	});
+
+	test('refreshes a blocked preview after movement and upgrade state changes', () => {
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+			grid: { queryCreature: jest.fn() },
+		};
+
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+
+		type AbilityHook = (this: unknown, ...args: unknown[]) => unknown;
+		const baseAbility = game.abilities['71hfe86'][1] as {
+			require: AbilityHook;
+			_getAbilityRangeHexes: AbilityHook;
+		};
+		let upgraded = false;
+		const caster = {
+			x: 3,
+			y: 2,
+			id: 1,
+			player: { flipped: false },
+			adjacentHexes: jest.fn((distance: number) => [{ x: caster.x, y: caster.y, distance }]),
+		};
+		const ability = {
+			...baseAbility,
+			creature: caster,
+			isUpgraded: () => upgraded,
+			testRequirements: () => false,
+			atLeastOneTarget: jest.fn(),
+			_abilityRangeHexes: [{ x: -1, y: -1, distance: 3 }],
+		};
+
+		expect(ability.require.call(ability)).toBe(false);
+		expect(ability._abilityRangeHexes).toEqual([{ x: 3, y: 2, distance: 3 }]);
+
+		caster.x = 7;
+		caster.y = 5;
+		upgraded = true;
+		expect(ability.require.call(ability)).toBe(false);
+		expect(ability._abilityRangeHexes).toEqual([{ x: 7, y: 5, distance: 4 }]);
+		expect(caster.adjacentHexes.mock.calls).toEqual([[3], [4]]);
+		expect(ability.atLeastOneTarget).not.toHaveBeenCalled();
+	});
+
+	test('uses a 3-hex regular range and keeps Disruptor Beam at 3 when upgraded', () => {
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+		};
+
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+
+		const abilities = game.abilities['71hfe86'] as {
+			range: { regular: number; upgraded: number };
+		}[];
+
+		expect(abilities[1].range).toEqual({ regular: 3, upgraded: 4 });
+		expect(abilities[2].range).toEqual({ regular: 3, upgraded: 3 });
+	});
+});
+
 describe('Dark Priest Electro Shocker activation', () => {
 	test('holds movement and backward facing until the lightning finishes', () => {
 		let finishLightning: (() => void) | undefined;

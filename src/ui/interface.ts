@@ -35,6 +35,7 @@ import { isScoreboardHotkey, isUtilityHotkey as isUtilityHotkeyEvent } from '../
 import { setHandCursor } from '../display/cursor';
 import { Tutorial } from './tutorial';
 import type { SpriteHandle } from '../engine/types';
+import type { Ability } from '../ability';
 import {
 	getCompactDashLayout,
 	getNextRealmUnit,
@@ -1102,22 +1103,18 @@ export class UI {
 						// Animate ability range circles when clicking any blocked ability
 						// (already used, not enough energy, or no targets). require() may
 						// bail early in testRequirements() before testDirections computes
-						// _abilityRangeHexes, so compute range on demand when missing.
+						// _abilityRangeHexes, so refresh any stale preview before drawing it.
 						// Skips when canceling an already-selected ability — canceling
 						// should hide indicators, not show them.
 						if (i !== 0 && this.selectedAbility !== i) {
 							const creature = game.activeCreature;
 							if (creature) {
 								const ab = creature.abilities[i];
-								if (!ab._abilityRangeHexes?.length) {
-									const savedMsg = ab.message;
-									ab.require();
-									ab.message = savedMsg;
-								}
-								if (ab._abilityRangeHexes?.length) {
+								const rangeHexes = this.refreshAbilityRangeHexes(ab);
+								if (rangeHexes.length) {
 									const cx = creature.x;
 									const cy = creature.y;
-									const sorted = ab._abilityRangeHexes.slice().sort((a, b) => {
+									const sorted = rangeHexes.slice().sort((a, b) => {
 										const da = Math.hypot(a.x - cx, a.y - cy);
 										const db = Math.hypot(b.x - cx, b.y - cy);
 										return da - db;
@@ -1237,8 +1234,8 @@ export class UI {
 						// Show hex_path markers over the ability's target range when hovering
 						// any non-passive ability, even if blocked (already used, not enough
 						// energy, etc.). require() may bail early in testRequirements() before
-						// testDirections computes _abilityRangeHexes, so compute range on demand
-						// when it is missing. The tooltip message is preserved.
+						// testDirections computes _abilityRangeHexes, so refresh the preview
+						// without overwriting the tooltip message.
 						const ab = this.game.activeCreature?.abilities[i];
 						if (
 							i !== 0 &&
@@ -1247,13 +1244,9 @@ export class UI {
 							!this.game.freezedInput &&
 							ab
 						) {
-							if (!ab._abilityRangeHexes?.length) {
-								const savedMsg = ab.message;
-								ab.require();
-								ab.message = savedMsg;
-							}
-							if (ab._abilityRangeHexes?.length) {
-								ab._abilityRangeHexes.forEach((hex) => {
+							const rangeHexes = this.refreshAbilityRangeHexes(ab);
+							if (rangeHexes.length) {
+								rangeHexes.forEach((hex) => {
 									hex.displayVisualState('abilityRange');
 									hex.display.setScale(0.5, 0.5);
 									hex.display.setOrigin(0.5, 0.5);
@@ -5409,6 +5402,33 @@ export class UI {
 			}
 		}
 	}
+	/**
+	 * Refresh position- and upgrade-dependent ability ranges before displaying
+	 * them. Abilities without a dedicated provider retain the existing lazy
+	 * require()-based cache behavior.
+	 */
+	refreshAbilityRangeHexes(ability: Ability): Ability['_abilityRangeHexes'] {
+		const previousRange = ability._abilityRangeHexes ?? [];
+
+		if (typeof ability._getAbilityRangeHexes === 'function') {
+			ability._abilityRangeHexes = ability._getAbilityRangeHexes();
+			const refreshedRange = new Set(ability._abilityRangeHexes);
+
+			previousRange.forEach((hex) => {
+				if (!refreshedRange.has(hex) && hex.displayClasses.includes('abilityRange')) {
+					this.game.gameEngine.removeTweensFrom(hex.display.scale);
+					hex.cleanDisplayVisualState('abilityRange');
+				}
+			});
+		} else if (!previousRange.length && ability.require) {
+			const savedMsg = ability.message;
+			ability.require();
+			ability.message = savedMsg;
+		}
+
+		return ability._abilityRangeHexes ?? [];
+	}
+
 	animateNoTargetAbilityRanges() {
 		const creature = this.game.activeCreature;
 		if (!creature) return;
@@ -5419,16 +5439,12 @@ export class UI {
 			// Animate target-range circles for any blocked ability (already used,
 			// not enough energy, or no targets). require() may bail early in
 			// testRequirements() before testDirections computes _abilityRangeHexes,
-			// so compute range on demand when missing.
-			if (!ab._abilityRangeHexes?.length) {
-				const savedMsg = ab.message;
-				ab.require();
-				ab.message = savedMsg;
-			}
-			if (ab._abilityRangeHexes?.length) {
+			// so refresh the preview before animating it.
+			const rangeHexes = this.refreshAbilityRangeHexes(ab);
+			if (rangeHexes.length) {
 				const cx = creature.x;
 				const cy = creature.y;
-				const sorted = ab._abilityRangeHexes.slice().sort((a, b) => {
+				const sorted = rangeHexes.slice().sort((a, b) => {
 					const da = Math.hypot(a.x - cx, a.y - cy);
 					const db = Math.hypot(b.x - cx, b.y - cy);
 					return da - db;

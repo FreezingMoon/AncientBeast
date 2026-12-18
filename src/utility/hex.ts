@@ -867,7 +867,7 @@ export class Hex {
 	cleanDisplayVisualState(classes = '') {
 		classes =
 			classes ||
-			'adj hover creature player0 player1 player2 player3 dashed shrunken moveRange deadzone';
+			'adj hover creature player0 player1 player2 player3 dashed shrunken moveRange deadzone abilityRange';
 		const a = classes.split(' ');
 
 		for (let i = 0, len = a.length; i < len; i++) {
@@ -1025,6 +1025,7 @@ export class Hex {
 		const hasSwamplerHome = typeof this._swamplerHomeOwner === 'number';
 		const isHoveringCrashingGlobeTarget = Boolean(this.overlayClasses.match(/\bhover\b/));
 		const isDeadzone = Boolean(this.displayClasses.match(/\bdeadzone\b/));
+		const isAbilityRange = Boolean(this.displayClasses.match(/\babilityRange\b/));
 		this.display.setTint?.(0xffffff);
 		if (typeof (this.display as any).setTintMode === 'function') {
 			(this.display as any).setTintMode(0);
@@ -1071,6 +1072,10 @@ export class Hex {
 				(this.display as any).setTintMode(1); // FILL
 			}
 			this.grid.displayHexesGroup.bringToTop(this.display);
+		} else if (isAbilityRange) {
+			loadTextureIfChanged(this.display, 'ability_range');
+			this.display.setOrigin(0.5, 0.5);
+			this.grid.displayHexesGroup.bringToTop(this.display);
 		} else if (hasDashedOutline && this.creature instanceof Creature) {
 			loadTextureIfChanged(this.display, 'hex_dashed_' + playerColorKey(this.creature.team));
 			// Ensure dashed hexagons are visible
@@ -1080,10 +1085,6 @@ export class Hex {
 		} else if (this.displayClasses.match(/0|1|2|3/)) {
 			const player = Number(this.displayClasses.match(/0|1|2|3/)?.[0]);
 			loadTextureIfChanged(this.display, 'hex_' + playerColorKey(player));
-			this.grid.displayHexesGroup.bringToTop(this.display);
-		} else if (this.displayClasses.match(/\babilityRange\b/)) {
-			loadTextureIfChanged(this.display, 'ability_range');
-			this.display.setOrigin(0.5, 0.5);
 			this.grid.displayHexesGroup.bringToTop(this.display);
 		} else if (this.displayClasses.match(/\badj\b/)) {
 			loadTextureIfChanged(this.display, 'hex_path');
@@ -1392,6 +1393,7 @@ export class Hex {
 	private syncDashedOverSprite() {
 		const show =
 			Boolean(this.displayClasses.match(/dashed/)) &&
+			!Boolean(this.displayClasses.match(/\babilityRange\b/)) &&
 			this.creature instanceof Creature &&
 			!this.forcedHidden &&
 			!Boolean(this.displayClasses.match(/\bdeadzone\b/)) &&

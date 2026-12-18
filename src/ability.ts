@@ -132,6 +132,8 @@ export class Ability {
 	interceptDeath?: (killer: Creature | { player: Player }) => boolean;
 	triggeredThisChain?: boolean;
 	range?: { minimum?: number; regular: number; upgraded?: number };
+	/** Return the current target-area hexes for icon hover and hotkey previews. */
+	_getAbilityRangeHexes?: () => Hex[];
 
 	// Properties that begin with an underscore are used locally in a specific file in the `abilities` directory.
 	// For example: _lastBonus is unique to Gumble.ts.
@@ -217,8 +219,7 @@ export class Ability {
 	_getDamage: (path: Hex[]) => any;
 
 	/**
-	 * Hexes that were checked when this ability last returned noTarget.
-	 * Used by the UI to visualise the ability's range on hover.
+	 * Current hexes used to visualise the ability's range.
 	 */
 	_abilityRangeHexes: Hex[];
 	/** Internal flag: prevents atLeastOneTarget from overwriting _abilityRangeHexes
@@ -979,6 +980,12 @@ export class Ability {
 
 		const options = { ...defaultOpt, ...o };
 
+		// Keep the preview current even when a target exists. Only direct
+		// tests aggregate here; testDirections stores its full union separately.
+		if (!this._inDirectionTest) {
+			this._abilityRangeHexes = hexes;
+		}
+
 		for (let i = 0, len = hexes.length; i < len; i++) {
 			const creature = hexes[i].creature;
 
@@ -1013,11 +1020,6 @@ export class Ability {
 		}
 
 		this.message = this.game.msg.abilities.noTarget;
-		// Store tested hexes so the UI can show the ability range on hover,
-		// but only when called directly (testDirections aggregates its own list).
-		if (!this._inDirectionTest) {
-			this._abilityRangeHexes = hexes;
-		}
 		return false;
 	}
 

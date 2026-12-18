@@ -216,6 +216,24 @@ describe('dashed outline vs player tint', () => {
 		stopAllCursorSpinning();
 	});
 
+	test('an ability range marker wins over an occupied hex player tint', () => {
+		const grid = makeGrid() as any;
+		const game = makeGame();
+		const hex = new Hex(5, 4, grid as any, game as any);
+
+		hex.displayClasses = 'creature player1 abilityRange';
+		(hex as any).updateStyle();
+
+		expect(hex.display.key).toBe('ability_range');
+		expect(hex.displayClasses).toContain('abilityRange');
+
+		hex.cleanDisplayVisualState();
+		expect(hex.display.key).toBe('hex');
+		expect(hex.displayClasses).not.toContain('abilityRange');
+
+		stopAllCursorSpinning();
+	});
+
 	test('an occupied dashed hex mirrors the outline into the above-creatures layer', () => {
 		const grid = makeGrid() as any;
 		const game = makeGame();

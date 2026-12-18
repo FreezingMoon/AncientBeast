@@ -64,7 +64,9 @@ export function buildCreatureSnapshot(creature: Creature, game: Game): CreatureS
 }
 
 function buildAbilitySnapshot(ability: Ability, creature: Creature, game: Game): AbilitySnapshot {
-	const range = ability.range?.upgraded ?? ability.range?.regular ?? 1;
+	const range = ability.upgraded
+		? ability.range?.upgraded ?? ability.range?.regular ?? 1
+		: ability.range?.regular ?? ability.range?.upgraded ?? 1;
 	const cost = getAbilityCost(ability);
 	const usable = isAbilityUsable(ability, creature);
 	const usableReason = usable ? undefined : getUnusableReason(ability, creature);

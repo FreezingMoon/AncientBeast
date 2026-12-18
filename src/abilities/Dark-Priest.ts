@@ -101,16 +101,22 @@ export default (G: Game) => {
 
 			_targetTeam: Team.Enemy,
 
+			range: { regular: 3, upgraded: 4 },
+
+			_getAbilityRangeHexes: function () {
+				const range = this.isUpgraded() ? this.range.upgraded : this.range.regular;
+				return this.creature.adjacentHexes(range);
+			},
+
 			// 	require() :
 			require: function () {
+				const hexes = this._getAbilityRangeHexes();
+				this._abilityRangeHexes = hexes;
+
 				if (!this.testRequirements()) {
 					return false;
 				}
-				if (
-					!this.atLeastOneTarget(this.creature.adjacentHexes(this.isUpgraded() ? 4 : 1), {
-						team: this._targetTeam,
-					})
-				) {
+				if (!this.atLeastOneTarget(hexes, { team: this._targetTeam })) {
 					return false;
 				}
 				return true;
@@ -120,6 +126,8 @@ export default (G: Game) => {
 			query: function () {
 				const ability = this;
 				const dpriest = this.creature;
+				const hexes = this._getAbilityRangeHexes();
+				ability._abilityRangeHexes = hexes;
 
 				G.grid.queryCreature({
 					fnOnConfirm: function (...args) {
@@ -128,7 +136,7 @@ export default (G: Game) => {
 					team: this._targetTeam,
 					id: dpriest.id,
 					flipped: dpriest.player.flipped,
-					hexes: dpriest.adjacentHexes(this.isUpgraded() ? 4 : 1),
+					hexes,
 				});
 			},
 
@@ -277,13 +285,16 @@ export default (G: Game) => {
 
 			_targetTeam: Team.Enemy,
 
+			range: { regular: 3, upgraded: 3 },
+
 			// 	require() :
 			require: function () {
 				if (!this.testRequirements()) {
 					return false;
 				}
 
-				const range = this.creature.adjacentHexes(2);
+				const distance = this.isUpgraded() ? this.range.upgraded : this.range.regular;
+				const range = this.creature.adjacentHexes(distance);
 
 				// At least one target
 				if (
@@ -318,6 +329,7 @@ export default (G: Game) => {
 			query: function () {
 				const ability = this;
 				const dpriest = this.creature;
+				const distance = this.isUpgraded() ? this.range.upgraded : this.range.regular;
 
 				G.grid.queryCreature({
 					fnOnConfirm: function (...args) {
@@ -329,7 +341,7 @@ export default (G: Game) => {
 					team: this._targetTeam,
 					id: dpriest.id,
 					flipped: dpriest.player.flipped,
-					hexes: dpriest.adjacentHexes(2),
+					hexes: dpriest.adjacentHexes(distance),
 				});
 			},
 
