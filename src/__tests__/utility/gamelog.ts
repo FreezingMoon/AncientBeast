@@ -58,6 +58,17 @@ describe('GameLog', () => {
 			expect(b).toBe(2);
 		});
 
+		test.each(['棋局', '⚔️', 'café'])(
+			'custom data containing Unicode can be saved and loaded: %s',
+			(note) => {
+				const gl = new GameLog((log) => {
+					log.custom.note = note;
+				});
+				const loaded = gl.load(gl.stringify());
+				expect(loaded.custom.note).toBe(note);
+			},
+		);
+
 		test('gamelog.add(action) actions can be retrieved', () => {
 			const gl = new GameLog();
 			gl.add('action1');

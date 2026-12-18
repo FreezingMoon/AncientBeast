@@ -29,7 +29,12 @@ export class SerializableLog {
 		// when added here, they result in serialized strings larger than 100 MB.
 		const json = JSON.stringify(this, (key, value) => (key === 'sourceCreature' ? {} : value));
 		const prefix = `Ancient Beast ${version.full} GameLog | Generated on ${getYearMonthDayStr()} `;
-		return prefix + SEPARATOR + window.btoa(json);
+		// btoa only accepts Latin-1 code units, so escape the rest as JSON unicode escapes.
+		const encodedJson = json.replace(
+			/[\u0100-\uffff]/g,
+			(char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'),
+		);
+		return prefix + SEPARATOR + window.btoa(encodedJson);
 	}
 
 	static from(str: string) {
