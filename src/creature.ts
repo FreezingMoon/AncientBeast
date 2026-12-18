@@ -2020,6 +2020,20 @@ export class Creature {
 	}
 
 	displayHealthStats() {
+		// A blocked hit can consume the last plasma point. Keep the plasma bubble
+		// alive long enough to count down to zero while the field finishes its
+		// burst; otherwise the type switches to health immediately and the
+		// plasma animation is cancelled.
+		if (
+			this.isDarkPriest() &&
+			!this.hasCreaturePlayerGotPlasma() &&
+			this.plasmaField &&
+			this.plasmaField.burstPowerVisible > 0
+		) {
+			this.creatureSprite.setHealth(0, 'plasma');
+			return;
+		}
+
 		// Hide (don't destroy) the field so that re-showing it on the next
 		// hover/display toggle resumes the animation from where it left off
 		// instead of recreating it and resetting the plasma flow.
@@ -2214,9 +2228,16 @@ export class Creature {
 		const field = this.plasmaField;
 		if (!field) return;
 
+		// The field may exist but be hidden by a hover-off fade. Bring that same
+		// instance back before bursting so the flash and its completion callback
+		// remain on the shared ticker.
+		field.setVisible(true);
 		field.burst();
 		if (!this.hasCreaturePlayerGotPlasma()) {
-			field.onBurstEnd = () => this.removePlasmaShield(true);
+			field.onBurstEnd = () => {
+				this.removePlasmaShield(true);
+				this.updateHealth();
+			};
 		}
 	}
 
@@ -4221,16 +4242,17 @@ class CreatureSprite {
 		return true;
 	}
 
-	/** Value shown in the health bubble right now, and the timer counting it (#539). */
+	/** Value shown in the health bubble right now, and the tween counting it (#539). */
 	private _shownHealth: { value: number; type: HealthBubbleType } | undefined;
 	private _healthCountTarget: number | undefined;
-	private _healthCountTimer: ReturnType<typeof setInterval> | undefined;
+	private _healthCountTween: TweenHandle | undefined;
 
 	/**
 	 * Animated value transitions (#539): a numeric change of the same bubble
-	 * counts towards the new value one point at a time, in well under a second,
-	 * instead of jumping to it. Asking again for the value already being counted
-	 * to (several refreshes in a row, e.g. at turn start) lets the count go on.
+	 * rolls through its intermediate values in well under a second. Each digit
+	 * fades and scales between steps. A one-point change uses a longer,
+	 * card-clock-style flip so it remains visible during hit shake instead of
+	 * looking like a delayed replacement. Repeated refreshes do not restart it.
 	 */
 	setHealth(number: number | string, type: HealthBubbleType) {
 		if (this._destroyed) return;
@@ -4238,35 +4260,105 @@ class CreatureSprite {
 		const shown = this._shownHealth;
 
 		if (
-			this._healthCountTimer !== undefined &&
+			this._healthCountTween?.isRunning &&
 			shown?.type === type &&
 			target === this._healthCountTarget
 		) {
 			return;
 		}
-		clearInterval(this._healthCountTimer);
-		this._healthCountTimer = undefined;
+		this._healthCountTween?.stop();
+		this._healthCountTween = undefined;
 		this._healthCountTarget = undefined;
+		this._setHealthCountVisual(1, 1, 1);
 
 		const steps = shown ? Math.abs(target - shown.value) : 0;
-		if (!shown || shown.type !== type || !Number.isFinite(target) || steps === 0 || steps > 500) {
+		if (
+			!shown ||
+			shown.type !== type ||
+			!Number.isFinite(target) ||
+			!Number.isInteger(target) ||
+			!Number.isInteger(shown.value) ||
+			steps === 0 ||
+			steps > 500
+		) {
 			this._writeHealth(number, type);
 			return;
 		}
 
 		const direction = Math.sign(target - shown.value);
-		const stepMs = Math.max(8, Math.min(40, 600 / steps));
-		let value = shown.value;
+		const from = shown.value;
+		const singleStepFlip = steps === 1;
+		const duration = singleStepFlip ? 300 : Math.max(320, Math.min(600, steps * 45));
+		const state = { progress: 0 };
+		let lastWritten = from;
 		this._healthCountTarget = target;
-		this._healthCountTimer = setInterval(() => {
-			value += direction;
-			this._writeHealth(value, type);
-			if (value === target || this._destroyed) {
-				clearInterval(this._healthCountTimer);
-				this._healthCountTimer = undefined;
-				this._healthCountTarget = undefined;
+
+		const tween = this._gameEngine.tween(state).to({ progress: 1 }, duration, Easing.Linear.None);
+		tween.onUpdateCallback(() => {
+			if (this._destroyed || this._healthCountTween !== tween) return;
+			const progress = Math.max(0, Math.min(1, state.progress));
+			const stepPosition = progress * steps;
+			const stepIndex = Math.min(steps, Math.floor(stepPosition));
+			const localProgress = stepIndex === steps ? 1 : stepPosition - stepIndex;
+			const completedSteps = Math.min(steps, stepIndex + (localProgress >= 0.5 ? 1 : 0));
+			const value = from + direction * completedSteps;
+
+			if (value !== lastWritten) {
+				this._writeHealth(value, type);
+				lastWritten = value;
 			}
-		}, stepMs);
+
+			const half = localProgress < 0.5 ? localProgress * 2 : (localProgress - 0.5) * 2;
+			if (singleStepFlip) {
+				// A 2D text object simulates the card-clock X-axis rotation by
+				// compressing vertically to an edge. The number changes only at
+				// the invisible midpoint, then opens with a little physical
+				// overshoot so the flip still reads during camera shake.
+				if (localProgress < 0.5) {
+					const eased = half * half;
+					this._setHealthCountVisual(1 + 0.08 * eased, 1 - 0.96 * eased, 1 - 0.45 * eased);
+				} else {
+					const eased = 1 - (1 - half) * (1 - half);
+					const overshoot = Math.sin(Math.PI * half) * 0.1;
+					this._setHealthCountVisual(
+						1.08 - 0.08 * eased,
+						0.04 + 0.96 * eased + overshoot,
+						0.55 + 0.45 * eased,
+					);
+				}
+				return;
+			}
+
+			if (localProgress < 0.5) {
+				this._setHealthCountVisual(1 - 0.18 * half, 1 - 0.18 * half, 1 - 0.55 * half);
+			} else {
+				const eased = 1 - (1 - half) * (1 - half);
+				const overshoot = Math.sin(Math.PI * half) * 0.05;
+				const scale = 0.82 + 0.18 * eased + overshoot;
+				this._setHealthCountVisual(scale, scale, 0.45 + 0.55 * eased);
+			}
+		});
+		tween.onComplete.add(() => {
+			if (this._healthCountTween !== tween) return;
+			this._healthCountTween = undefined;
+			this._setHealthCountVisual(1, 1, 1);
+			this._writeHealth(target, type);
+			this._healthCountTarget = undefined;
+		});
+		this._healthCountTween = tween;
+		tween.start();
+	}
+
+	private _setHealthCountVisual(scaleX: number, scaleY: number, alpha: number) {
+		this._healthIndicatorText.alpha = alpha;
+		const textObj = this._healthIndicatorText as SpriteHandle & {
+			setScale?: (x: number, y: number) => unknown;
+		};
+		if (typeof textObj.setScale === 'function') {
+			textObj.setScale(scaleX, scaleY);
+		} else {
+			textObj.scale.setTo(scaleX, scaleY);
+		}
 	}
 
 	private _writeHealth(number: number | string, type: HealthBubbleType) {
@@ -5096,7 +5188,7 @@ class CreatureSprite {
 	destroy() {
 		if (this._destroyed) return;
 		this._destroyed = true;
-		clearInterval(this._healthCountTimer);
+		this._healthCountTween?.stop();
 		this._freeXrayState();
 		this._creature.game.animations.disposeInfernalCardboardEffect(this._creature);
 		this._creature.game.animations.disposeAbolishedCardboardEffect?.(this._creature);

@@ -251,6 +251,7 @@ describe('Dark Priest Plasma Field reactions', () => {
 				abilities: {} as Record<number, unknown[]>,
 				activeCreature: counterTarget,
 				Phaser: { camera: { shake: jest.fn(), SHAKE_HORIZONTAL: 0 } },
+				soundsys: { playSFX: jest.fn() },
 				log: jest.fn(),
 				gameEngine: {
 					add: {

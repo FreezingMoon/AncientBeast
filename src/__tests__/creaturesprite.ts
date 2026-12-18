@@ -224,7 +224,10 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 		return group;
 	};
 
+	const tweens: any[] = [];
+
 	return {
+		tweens,
 		groups: { creatureGroup: createGroup() },
 		add: {
 			group: (parent?: any) => createGroup(parent),
@@ -256,29 +259,52 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 		 *
 		 * `hint()` chains `.to().to().start()`, yoyos, and hooks both
 		 * `onUpdateCallback` and `onComplete.add`, so every link has to return the
-		 * tween rather than undefined. The callbacks are never fired: these tests
-		 * assert on what `hint()` *builds*, not on the animation it would play.
+		 * tween rather than undefined. The callbacks only fire when a test calls
+		 * `step()` or `finish()`, so ordinary hint tests can inspect what was built.
 		 */
-		tween: (_target?: unknown) => {
+		tween: (target?: unknown) => {
+			const updateCallbacks: Array<() => void> = [];
+			const completeCallbacks: Array<() => void> = [];
 			const tween: any = {
 				isRunning: false,
 				isDestroyed: false,
-				stop: () => tween,
+				stop: () => {
+					tween.isRunning = false;
+					return tween;
+				},
 				pause: () => tween,
 				play: () => tween,
 				yoyo: () => tween,
 				repeat: () => tween,
 				delay: () => tween,
-				onUpdateCallback: () => tween,
-				onComplete: { add: () => undefined },
+				onUpdateCallback: (callback: () => void) => {
+					updateCallbacks.push(callback);
+					return tween;
+				},
+				onComplete: {
+					add: (callback: () => void) => completeCallbacks.push(callback),
+					addOnce: (callback: () => void) => completeCallbacks.push(callback),
+				},
 				onStart: { add: () => undefined },
 				onStop: { add: () => undefined },
 			};
-			tween.to = () => tween;
+			tween.to = (_props: unknown, duration = 0) => {
+				tween.duration = duration;
+				return tween;
+			};
 			tween.start = () => {
 				tween.isRunning = true;
 				return tween;
 			};
+			tween.step = (values: Record<string, number>) => {
+				Object.assign(target ?? {}, values);
+				updateCallbacks.forEach((callback) => callback());
+			};
+			tween.finish = () => {
+				tween.isRunning = false;
+				completeCallbacks.forEach((callback) => callback());
+			};
+			tweens.push(tween);
 			return tween;
 		},
 		cache: { getImage: () => null },
@@ -489,6 +515,47 @@ describe('CreatureSprite cardboard', () => {
 		expect(tickSpy).not.toHaveBeenCalled();
 	});
 
+	test('the final plasma point counts down before health replaces it', () => {
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+		const sprite = creature.creatureSprite as any;
+		creature.type = '--';
+		creature.player.plasma = 1;
+		creature.plasmaField = { burstPowerVisible: 0.5, setVisible: jest.fn() } as any;
+
+		creature.creatureSprite.setHealth(1, 'plasma');
+		creature.player.plasma = 0;
+		creature.displayHealthStats();
+
+		const tween = engine.tweens[engine.tweens.length - 1];
+		expect(sprite._healthIndicatorText.text).toBe('1');
+		expect(tween.duration).toBe(300);
+		expect(tween.isRunning).toBe(true);
+
+		const tweenCount = engine.tweens.length;
+		creature.displayHealthStats();
+		expect(engine.tweens).toHaveLength(tweenCount);
+		expect(tween.isRunning).toBe(true);
+
+		tween.step({ progress: 0.49 });
+		expect(sprite._healthIndicatorText.text).toBe('1');
+		expect(sprite._healthIndicatorText.scaleX).toBeGreaterThan(1);
+		expect(sprite._healthIndicatorText.scaleY).toBeLessThan(0.1);
+
+		tween.step({ progress: 0.51 });
+		expect(sprite._healthIndicatorText.text).toBe('0');
+		expect(sprite._healthIndicatorText.scaleY).toBeLessThan(0.1);
+		expect(sprite._healthIndicatorText.alpha).toBeLessThan(1);
+
+		tween.step({ progress: 0.85 });
+		expect(sprite._healthIndicatorText.scaleY).toBeGreaterThan(0.75);
+
+		tween.finish();
+		expect(sprite._healthIndicatorText.scaleX).toBe(1);
+		expect(sprite._healthIndicatorText.scaleY).toBe(1);
+		expect(sprite._healthIndicatorText.alpha).toBe(1);
+	});
+
 	test('a torn-down sprite is left alone when its cardboard lands', () => {
 		// @ts-expect-error partial Creature options
 		const creature = new Creature(getCreatureObjMock(), game);
@@ -500,6 +567,47 @@ describe('CreatureSprite cardboard', () => {
 		resident.set('Abolished', CARDBOARD);
 		expect(() => notifyTextureLoaded('Abolished')).not.toThrow();
 		expect(sprite.key).toBe(PLACEHOLDER.key);
+	});
+});
+
+describe('Dark Priest plasma indicator', () => {
+	test('keeps counting plasma during the final Plasma Field burst', () => {
+		const creature = Object.create(Creature.prototype) as any;
+		creature.type = '--';
+		creature.player = { plasma: 0 };
+		creature.plasmaField = { burstPowerVisible: 0.5 };
+		creature.creatureSprite = { setHealth: jest.fn() };
+		creature.hidePlasmaShield = jest.fn();
+
+		creature.displayHealthStats();
+
+		expect(creature.creatureSprite.setHealth).toHaveBeenCalledWith(0, 'plasma');
+		expect(creature.hidePlasmaShield).not.toHaveBeenCalled();
+	});
+
+	test('switches from plasma to health only after the final burst ends', () => {
+		const creature = Object.create(Creature.prototype) as any;
+		const field = {
+			burst: jest.fn(),
+			onBurstEnd: null as (() => void) | null,
+			setVisible: jest.fn(),
+		};
+		creature.type = '--';
+		creature.player = { plasma: 0 };
+		creature.plasmaField = field;
+		creature.removePlasmaShield = jest.fn();
+		creature.updateHealth = jest.fn();
+
+		creature.burstPlasmaField();
+
+		expect(field.setVisible).toHaveBeenCalledWith(true);
+		expect(field.burst).toHaveBeenCalledTimes(1);
+		expect(field.onBurstEnd).not.toBeNull();
+
+		field.onBurstEnd?.();
+
+		expect(creature.removePlasmaShield).toHaveBeenCalledWith(true);
+		expect(creature.updateHealth).toHaveBeenCalledTimes(1);
 	});
 });
 
