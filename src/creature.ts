@@ -2982,6 +2982,8 @@ class CreatureSprite {
 	private _healthIndicatorGroup: GroupHandle;
 	private _healthIndicatorSprite: SpriteHandle;
 	private _healthIndicatorText: SpriteHandle;
+	private _healthIndicatorAnimationText: SpriteHandle;
+	private _healthIndicatorTextCenterX: number;
 	private _healthIndicatorTween: TweenHandle | null | undefined;
 	private _noActionHintElements: SpriteHandle[] = [];
 	private _noActionHintGroup: SpriteHandle | null = null;
@@ -3133,8 +3135,18 @@ class CreatureSprite {
 		healthIndicatorSprite.x = healthIndicatorX;
 		healthIndicatorSprite.y = healthIndicatorY;
 
+		const healthIndicatorTextCenterX = player.flipped
+			? HEX_WIDTH_PX * 0.5
+			: HEX_WIDTH_PX * (size - 0.5);
+		const healthIndicatorTextStyle = {
+			font: 'bold 15pt Play',
+			color: '#fff',
+			align: 'center',
+			stroke: '#000',
+			strokeThickness: 6,
+		};
 		const healthIndicatorText = gameEngine.add.text(
-			player.flipped ? HEX_WIDTH_PX * 0.5 : HEX_WIDTH_PX * (size - 0.5),
+			healthIndicatorTextCenterX,
 			60,
 			// `health` is a number and `setHealth` owns the real value; the
 			// placeholder only has to be renderable. Stringify it here rather than
@@ -3142,16 +3154,19 @@ class CreatureSprite {
 			// same laundered cast that let a CanvasSurface reach `add.sprite` as a
 			// texture key and silently fall back to the missing-texture placeholder.
 			String(health),
-			{
-				font: 'bold 15pt Play',
-				color: '#fff',
-				align: 'center',
-				stroke: '#000',
-				strokeThickness: 6,
-			},
+			healthIndicatorTextStyle,
 			healthIndicatorGroup,
 		);
 		healthIndicatorText.setOrigin(0.5, 0.5);
+		const healthIndicatorAnimationText = gameEngine.add.text(
+			healthIndicatorTextCenterX,
+			60,
+			String(health),
+			healthIndicatorTextStyle,
+			healthIndicatorGroup,
+		);
+		healthIndicatorAnimationText.setOrigin(0.5, 0.5);
+		healthIndicatorAnimationText.alpha = 0;
 		healthIndicatorGroup.visible = false;
 
 		this._group = group;
@@ -3162,6 +3177,8 @@ class CreatureSprite {
 		this._healthIndicatorGroup = healthIndicatorGroup;
 		this._healthIndicatorSprite = healthIndicatorSprite;
 		this._healthIndicatorText = healthIndicatorText;
+		this._healthIndicatorAnimationText = healthIndicatorAnimationText;
+		this._healthIndicatorTextCenterX = healthIndicatorTextCenterX;
 		this._healthIndicatorTween = undefined;
 		this._healthUiGroup = game.grid.healthIndicatorUiGroup;
 
@@ -3373,8 +3390,9 @@ class CreatureSprite {
 		this._sprite.setScale(dir, 1);
 		this._place();
 		this._healthIndicatorSprite.x = dir === -1 ? 19 : 19 + HEX_WIDTH_PX * (this._creatureSize - 1);
-		this._healthIndicatorText.x =
+		this._healthIndicatorTextCenterX =
 			dir === -1 ? HEX_WIDTH_PX * 0.5 : HEX_WIDTH_PX * (this._creatureSize - 0.5);
+		this._positionHealthCountText();
 	}
 
 	/**
@@ -4249,16 +4267,20 @@ class CreatureSprite {
 
 	/**
 	 * Animated value transitions (#539): a numeric change of the same bubble
-	 * rolls through its intermediate values in well under a second. Each digit
-	 * fades and scales between steps. A one-point change uses a longer,
-	 * card-clock-style flip so it remains visible during hit shake instead of
-	 * looking like a delayed replacement. Repeated refreshes do not restart it.
+	 * rolls through its intermediate values in well under a second. Only the
+	 * suffix that changes from one step to the next fades and scales; shared
+	 * leading digits stay still. A one-point change uses a card-clock-style flip
+	 * so it remains visible during hit shake. Repeated refreshes do not restart it.
 	 */
 	setHealth(number: number | string, type: HealthBubbleType) {
 		if (this._destroyed) return;
 		const target = typeof number === 'number' ? number : Number(number);
 		const shown = this._shownHealth;
 
+		if (shown?.type === type && target === shown.value && !this._healthCountTween?.isRunning) {
+			this._writeHealth(number, type);
+			return;
+		}
 		if (
 			this._healthCountTween?.isRunning &&
 			shown?.type === type &&
@@ -4287,11 +4309,14 @@ class CreatureSprite {
 
 		const direction = Math.sign(target - shown.value);
 		const from = shown.value;
+		const firstValue = from + direction;
+		const initialChangedDigitStart = this._changedDigitStart(from, firstValue);
 		const singleStepFlip = steps === 1;
 		const duration = singleStepFlip ? 300 : Math.max(320, Math.min(600, steps * 45));
 		const state = { progress: 0 };
 		let lastWritten = from;
 		this._healthCountTarget = target;
+		this._writeHealth(from, type, initialChangedDigitStart);
 
 		const tween = this._gameEngine.tween(state).to({ progress: 1 }, duration, Easing.Linear.None);
 		tween.onUpdateCallback(() => {
@@ -4304,38 +4329,33 @@ class CreatureSprite {
 			const value = from + direction * completedSteps;
 
 			if (value !== lastWritten) {
-				this._writeHealth(value, type);
+				this._writeHealth(value, type, this._changedDigitStart(lastWritten, value));
 				lastWritten = value;
 			}
 
 			const half = localProgress < 0.5 ? localProgress * 2 : (localProgress - 0.5) * 2;
 			if (singleStepFlip) {
-				// A 2D text object simulates the card-clock X-axis rotation by
-				// compressing vertically to an edge. The number changes only at
-				// the invisible midpoint, then opens with a little physical
-				// overshoot so the flip still reads during camera shake.
+				// The changed suffix simulates a card-clock X-axis rotation by
+				// compressing vertically to an edge. It changes only at the
+				// invisible midpoint, then opens with a little physical overshoot.
 				if (localProgress < 0.5) {
 					const eased = half * half;
-					this._setHealthCountVisual(1 + 0.08 * eased, 1 - 0.96 * eased, 1 - 0.45 * eased);
+					this._setHealthCountVisual(1, 1 - 0.96 * eased, 1 - 0.45 * eased);
 				} else {
 					const eased = 1 - (1 - half) * (1 - half);
 					const overshoot = Math.sin(Math.PI * half) * 0.1;
-					this._setHealthCountVisual(
-						1.08 - 0.08 * eased,
-						0.04 + 0.96 * eased + overshoot,
-						0.55 + 0.45 * eased,
-					);
+					this._setHealthCountVisual(1, 0.04 + 0.96 * eased + overshoot, 0.55 + 0.45 * eased);
 				}
 				return;
 			}
 
 			if (localProgress < 0.5) {
-				this._setHealthCountVisual(1 - 0.18 * half, 1 - 0.18 * half, 1 - 0.55 * half);
+				this._setHealthCountVisual(1, 1 - 0.18 * half, 1 - 0.55 * half);
 			} else {
 				const eased = 1 - (1 - half) * (1 - half);
 				const overshoot = Math.sin(Math.PI * half) * 0.05;
-				const scale = 0.82 + 0.18 * eased + overshoot;
-				this._setHealthCountVisual(scale, scale, 0.45 + 0.55 * eased);
+				const scaleY = 0.82 + 0.18 * eased + overshoot;
+				this._setHealthCountVisual(1, scaleY, 0.45 + 0.55 * eased);
 			}
 		});
 		tween.onComplete.add(() => {
@@ -4349,11 +4369,25 @@ class CreatureSprite {
 		tween.start();
 	}
 
+	private _changedDigitStart(from: number, to: number): number {
+		const fromText = String(from);
+		const toText = String(to);
+		if (fromText.length !== toText.length) {
+			return 0;
+		}
+
+		let index = 0;
+		while (index < fromText.length && fromText[index] === toText[index]) {
+			index++;
+		}
+		return index;
+	}
+
 	private _setHealthCountVisual(scaleX: number, scaleY: number, alpha: number) {
-		this._healthIndicatorText.alpha = alpha;
-		const textObj = this._healthIndicatorText as SpriteHandle & {
+		const textObj = this._healthIndicatorAnimationText as SpriteHandle & {
 			setScale?: (x: number, y: number) => unknown;
 		};
+		textObj.alpha = alpha;
 		if (typeof textObj.setScale === 'function') {
 			textObj.setScale(scaleX, scaleY);
 		} else {
@@ -4361,18 +4395,100 @@ class CreatureSprite {
 		}
 	}
 
-	private _writeHealth(number: number | string, type: HealthBubbleType) {
+	private _positionHealthCountText() {
+		const textObj = this._healthIndicatorText as SpriteHandle & {
+			setOrigin?: (x: number, y: number) => unknown;
+		};
+		const animationObj = this._healthIndicatorAnimationText as SpriteHandle & {
+			setOrigin?: (x: number, y: number) => unknown;
+		};
+		textObj.x = this._healthIndicatorTextCenterX;
+		animationObj.x = this._healthIndicatorTextCenterX;
+		textObj.setOrigin?.(0.5, 0.5);
+		animationObj.setOrigin?.(0.5, 0.5);
+	}
+
+	private _cropHealthCountText(display: string, changedDigitStart?: number) {
+		const textObj = this._healthIndicatorText as SpriteHandle & {
+			context?: CanvasRenderingContext2D;
+			canvas?: HTMLCanvasElement;
+			padding?: { left?: number };
+			style?: {
+				strokeThickness?: number;
+				syncFont?: (canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) => void;
+			};
+			setCrop?: (x?: number, y?: number, width?: number, height?: number) => unknown;
+		};
+		const animationObj = this._healthIndicatorAnimationText as SpriteHandle & {
+			setCrop?: (x?: number, y?: number, width?: number, height?: number) => unknown;
+		};
+
+		if (changedDigitStart === undefined) {
+			textObj.setCrop?.();
+			animationObj.setCrop?.();
+			animationObj.alpha = 0;
+			animationObj.scale.setTo(1, 1);
+			return;
+		}
+
+		if (changedDigitStart === 0) {
+			textObj.alpha = 0;
+			textObj.setCrop?.();
+			animationObj.setCrop?.();
+			return;
+		}
+
+		const prefix = display.slice(0, changedDigitStart);
+		let boundary = (changedDigitStart / Math.max(1, Array.from(display).length)) * textObj.width;
+		const context = textObj.context;
+		if (context && textObj.style) {
+			textObj.style.syncFont?.(textObj.canvas as HTMLCanvasElement, context);
+			boundary =
+				(textObj.padding?.left ?? 0) +
+				(textObj.style.strokeThickness ?? 0) / 2 +
+				context.measureText(prefix).width;
+		}
+
+		const width = Math.max(1, textObj.width);
+		const height = Math.max(1, textObj.height);
+		const staticRight = Math.min(width, Math.ceil(boundary));
+		const animationLeft = Math.max(0, Math.min(width, Math.floor(boundary)));
+		textObj.alpha = 1;
+		textObj.setCrop?.(0, 0, staticRight, height);
+		animationObj.setCrop?.(animationLeft, 0, Math.max(0, width - animationLeft), height);
+	}
+
+	private _writeHealth(
+		number: number | string,
+		type: HealthBubbleType,
+		changedDigitStart?: number,
+	) {
 		if (this._destroyed) return;
 		const value = typeof number === 'number' ? number : Number(number);
 		this._shownHealth = Number.isFinite(value) ? { value, type } : undefined;
+		const display = String(number);
 		// Support both Phaser Text API and test doubles without setText()
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const textObj: any = (this as any)._healthIndicatorText;
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const animationObj: any = (this as any)._healthIndicatorAnimationText;
+
 		if (textObj && typeof textObj.setText === 'function') {
-			textObj.setText(String(number));
+			textObj.setText(display);
 		} else if (textObj) {
-			textObj.text = String(number);
+			textObj.text = display;
 		}
+		if (animationObj && typeof animationObj.setText === 'function') {
+			animationObj.setText(display);
+		} else if (animationObj) {
+			animationObj.text = display;
+		}
+
+		textObj.alpha = 1;
+		textObj.setScale?.(1, 1);
+		this._positionHealthCountText();
+		this._cropHealthCountText(display, changedDigitStart);
+
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const spriteObj: any = (this as any)._healthIndicatorSprite;
 		if (spriteObj && typeof spriteObj.setTexture === 'function') {

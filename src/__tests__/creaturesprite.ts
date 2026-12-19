@@ -76,6 +76,7 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 			key: PLACEHOLDER.key,
 			text: '',
 			texture: { width: 0, height: 0 },
+			crop: null as unknown,
 			anchor: { setTo: () => undefined },
 			scale: { setTo: () => undefined },
 			data: {},
@@ -97,6 +98,11 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 			setScale: (sx: number, sy?: number) => {
 				sprite.scaleX = sx;
 				sprite.scaleY = sy === undefined ? sx : sy;
+				return sprite;
+			},
+			setCrop: (...args: unknown[]) => {
+				sprite.crop =
+					args.length === 0 ? null : { x: args[0], y: args[1], width: args[2], height: args[3] };
 				return sprite;
 			},
 			setPosition: (x: number, y: number) => {
@@ -245,12 +251,31 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 				return parent ? parent.add(sprite) : sprite;
 			}),
 			image: (x: number, y: number, key: string) => createSprite(key),
-			text: (x: number, y: number) => {
+			text: (x: number, y: number, text: unknown) => {
 				const sprite = createSprite('');
 				sprite.x = x;
 				sprite.y = y;
 				sprite.type = 'Text';
-				sprite.text = '';
+				sprite.canvas = {};
+				sprite.context = {
+					measureText: (value: string) => ({
+						width: Array.from(value).reduce((width, char) => {
+							const digitWidth = char === '8' ? 13 : char === '7' ? 9 : 11;
+							return width + digitWidth;
+						}, 0),
+					}),
+				};
+				sprite.style = { strokeThickness: 6, syncFont: () => undefined };
+				sprite.padding = { left: 0 };
+				sprite.setText = (value: unknown) => {
+					sprite.text = String(value);
+					sprite.width = Array.from(String(sprite.text)).reduce((width, char) => {
+						const digitWidth = char === '8' ? 13 : char === '7' ? 9 : 11;
+						return width + digitWidth;
+					}, 0);
+					return sprite;
+				};
+				sprite.setText(text ?? '');
 				return sprite;
 			},
 		},
@@ -515,45 +540,100 @@ describe('CreatureSprite cardboard', () => {
 		expect(tickSpy).not.toHaveBeenCalled();
 	});
 
-	test('the final plasma point counts down before health replaces it', () => {
+	test('flips only the changed plasma digit without splitting the number layout', () => {
 		// @ts-expect-error partial Creature options
 		const creature = new Creature(getCreatureObjMock(), game);
 		const sprite = creature.creatureSprite as any;
 		creature.type = '--';
-		creature.player.plasma = 1;
-		creature.plasmaField = { burstPowerVisible: 0.5, setVisible: jest.fn() } as any;
+		creature.player.plasma = 98;
+		creature.plasmaField = { setVisible: jest.fn() } as any;
 
-		creature.creatureSprite.setHealth(1, 'plasma');
-		creature.player.plasma = 0;
-		creature.displayHealthStats();
+		creature.creatureSprite.setHealth(98, 'plasma');
+		creature.player.plasma = 97;
+		creature.displayPlasmaShield();
 
 		const tween = engine.tweens[engine.tweens.length - 1];
-		expect(sprite._healthIndicatorText.text).toBe('1');
+		expect(sprite._healthIndicatorText.text).toBe('98');
+		expect(sprite._healthIndicatorText.scaleX).toBe(1);
+		expect(sprite._healthIndicatorText.scaleY).toBe(1);
+		expect(sprite._healthIndicatorAnimationText.text).toBe('98');
 		expect(tween.duration).toBe(300);
 		expect(tween.isRunning).toBe(true);
+		const fullNumberX = sprite._healthIndicatorText.x;
+		const staticCropWidth = sprite._healthIndicatorText.crop.width;
+		const animationCropX = sprite._healthIndicatorAnimationText.crop.x;
+		expect(staticCropWidth).toBeLessThan(sprite._healthIndicatorText.width);
+		expect(animationCropX).toBeGreaterThan(0);
+		expect(staticCropWidth).toBeGreaterThanOrEqual(animationCropX);
 
 		const tweenCount = engine.tweens.length;
-		creature.displayHealthStats();
+		creature.displayPlasmaShield();
 		expect(engine.tweens).toHaveLength(tweenCount);
 		expect(tween.isRunning).toBe(true);
 
 		tween.step({ progress: 0.49 });
-		expect(sprite._healthIndicatorText.text).toBe('1');
-		expect(sprite._healthIndicatorText.scaleX).toBeGreaterThan(1);
-		expect(sprite._healthIndicatorText.scaleY).toBeLessThan(0.1);
+		expect(sprite._healthIndicatorText.text).toBe('98');
+		expect(sprite._healthIndicatorText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorAnimationText.text).toBe('98');
+		expect(sprite._healthIndicatorAnimationText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorAnimationText.scaleX).toBe(1);
+		expect(sprite._healthIndicatorAnimationText.scaleY).toBeLessThan(0.1);
 
 		tween.step({ progress: 0.51 });
-		expect(sprite._healthIndicatorText.text).toBe('0');
-		expect(sprite._healthIndicatorText.scaleY).toBeLessThan(0.1);
-		expect(sprite._healthIndicatorText.alpha).toBeLessThan(1);
+		expect(sprite._healthIndicatorText.text).toBe('97');
+		expect(sprite._healthIndicatorText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorText.crop.width).toBe(staticCropWidth);
+		expect(sprite._healthIndicatorAnimationText.text).toBe('97');
+		expect(sprite._healthIndicatorAnimationText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorAnimationText.crop.x).toBe(animationCropX);
+		expect(sprite._healthIndicatorAnimationText.scaleX).toBe(1);
+		expect(sprite._healthIndicatorAnimationText.scaleY).toBeLessThan(0.1);
+		expect(sprite._healthIndicatorAnimationText.alpha).toBeLessThan(1);
 
 		tween.step({ progress: 0.85 });
-		expect(sprite._healthIndicatorText.scaleY).toBeGreaterThan(0.75);
+		expect(sprite._healthIndicatorAnimationText.scaleY).toBeGreaterThan(0.75);
 
 		tween.finish();
-		expect(sprite._healthIndicatorText.scaleX).toBe(1);
-		expect(sprite._healthIndicatorText.scaleY).toBe(1);
+		expect(sprite._healthIndicatorText.text).toBe('97');
+		expect(sprite._healthIndicatorText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorText.crop).toBeNull();
+		expect(sprite._healthIndicatorAnimationText.crop).toBeNull();
+		expect(sprite._healthIndicatorAnimationText.alpha).toBe(0);
+
+		creature.displayPlasmaShield();
+		expect(engine.tweens).toHaveLength(tweenCount);
+		expect(sprite._healthIndicatorText.text).toBe('97');
+		expect(sprite._healthIndicatorText.crop).toBeNull();
+	});
+
+	test('uses the full texture when every plasma digit changes', () => {
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+		const sprite = creature.creatureSprite as any;
+		creature.type = '--';
+		creature.player.plasma = 30;
+		creature.plasmaField = { setVisible: jest.fn() } as any;
+
+		creature.creatureSprite.setHealth(30, 'plasma');
+		creature.player.plasma = 29;
+		creature.displayPlasmaShield();
+
+		const tween = engine.tweens[engine.tweens.length - 1];
+		expect(sprite._healthIndicatorText.text).toBe('30');
+		expect(sprite._healthIndicatorText.alpha).toBe(0);
+		expect(sprite._healthIndicatorText.crop).toBeNull();
+		expect(sprite._healthIndicatorAnimationText.text).toBe('30');
+		expect(sprite._healthIndicatorAnimationText.crop).toBeNull();
+
+		tween.step({ progress: 0.51 });
+		expect(sprite._healthIndicatorAnimationText.text).toBe('29');
+		expect(sprite._healthIndicatorAnimationText.crop).toBeNull();
+
+		tween.finish();
+		expect(sprite._healthIndicatorText.text).toBe('29');
 		expect(sprite._healthIndicatorText.alpha).toBe(1);
+		expect(sprite._healthIndicatorText.crop).toBeNull();
+		expect(sprite._healthIndicatorAnimationText.alpha).toBe(0);
 	});
 
 	test('a torn-down sprite is left alone when its cardboard lands', () => {
