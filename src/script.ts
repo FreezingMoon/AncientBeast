@@ -48,7 +48,7 @@ type PreMatchSettings = {
 	gameMode: number;
 	players: number[];
 	plasmaPoints: number;
-	unitDrops: number;
+	idleDemo: number;
 	activeUnits: number;
 	abilityUpgrades: number;
 	turnTime: number;
@@ -59,7 +59,7 @@ const PRE_MATCH_SETTING_NAMES = [
 	'gameMode',
 	'players',
 	'plasmaPoints',
-	'unitDrops',
+	'idleDemo',
 	'activeUnits',
 	'abilityUpgrades',
 	'turnTime',
@@ -75,8 +75,13 @@ function loadPreMatchSettings(): Partial<PreMatchSettings> | null {
 	try {
 		const raw = localStorage.getItem(PRE_MATCH_SETTINGS_STORAGE_KEY);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as Partial<PreMatchSettings>;
-		return parsed && typeof parsed === 'object' ? parsed : null;
+		const parsed = JSON.parse(raw) as Partial<PreMatchSettings> & { demoMode?: number };
+		if (!parsed || typeof parsed !== 'object') {
+			return null;
+		}
+		parsed.idleDemo ??= 1;
+		delete parsed.demoMode;
+		return parsed;
 	} catch {
 		return null;
 	}
@@ -115,7 +120,7 @@ function getPreMatchSettingsFromForm(): PreMatchSettings {
 			[20, 30, 40, 50, 60, 70, 80, 90, 100],
 			30,
 		),
-		unitDrops: clampPreMatchInt($j('input[name="unitDrops"]:checked').val(), [0, 1], 1),
+		idleDemo: clampPreMatchInt($j('input[name="idleDemo"]:checked').val(), [0, 1], 1),
 		activeUnits: clampPreMatchInt(
 			$j('input[name="activeUnits"]:checked').val(),
 			[1, 2, 3, 4, 5, 6, 7],
@@ -164,8 +169,8 @@ function applyPreMatchSettings(settings: Partial<PreMatchSettings> | null): void
 			clampPreMatchInt(settings.plasmaPoints, [20, 30, 40, 50, 60, 70, 80, 90, 100], 30),
 		);
 	}
-	if (settings.unitDrops !== undefined) {
-		setCheckedRadio('unitDrops', clampPreMatchInt(settings.unitDrops, [0, 1], 1));
+	if (settings.idleDemo !== undefined) {
+		setCheckedRadio('idleDemo', clampPreMatchInt(settings.idleDemo, [0, 1], 1));
 	}
 	if (settings.activeUnits !== undefined) {
 		setCheckedRadio(
@@ -791,6 +796,17 @@ $j(() => {
 		);
 	}
 
+	let refreshIdleDemo = () => undefined;
+
+	function syncIdleDemoControls() {
+		const inLobby = Boolean(G.lobby);
+		$j('input[name="idleDemo"]').prop('disabled', inLobby);
+		refreshIdleDemo();
+		if (!inLobby) {
+			updateStartPrompt();
+		}
+	}
+
 	function setStartPrompt(prefix: string, button: string, suffix: string): void {
 		$j('#start-btn span.blink:first').text(prefix);
 		$j('#start-btn span.blink:last').text(suffix);
@@ -813,7 +829,7 @@ $j(() => {
 		const bottomToTopRows = [
 			['#turnTime', '#timePool'],
 			['#activeUnits', '#abilityUpgrades'],
-			['#plasmaPoints', '#unitDrops'],
+			['#plasmaPoints', '#idleDemo'],
 			['#gameMode', '#playerList'],
 		];
 
@@ -841,10 +857,11 @@ $j(() => {
 	}
 
 	$j('input[name="gameMode"]').on('change input click', updateStartPrompt);
+	$j('input[name="idleDemo"]').on('change input click', syncIdleDemoControls);
 	$j('input[name="players"]').on('change input click', updateStartPrompt);
 
 	applyPreMatchSettings(loadPreMatchSettings());
-	updateStartPrompt();
+	syncIdleDemoControls();
 	bindPreMatchSettingsPersistence();
 	applyCompactPreMatchLayout();
 	window.addEventListener('resize', applyCompactPreMatchLayout);
@@ -943,7 +960,6 @@ $j(() => {
 			applyPreMatchSettings({
 				gameMode: lobby.config.gameMode,
 				plasmaPoints: lobby.config.plasma_amount,
-				unitDrops: lobby.config.unitDrops,
 				activeUnits: lobby.config.creaLimitNbr,
 				abilityUpgrades: lobby.config.abilityUpgrades,
 				turnTime: lobby.config.turnTimePool,
@@ -1013,17 +1029,12 @@ $j(() => {
 		}
 
 		$j('input[name="players"]').prop('disabled', hasLobby);
-		[
-			'gameMode',
-			'plasmaPoints',
-			'unitDrops',
-			'activeUnits',
-			'abilityUpgrades',
-			'turnTime',
-			'timePool',
-		].forEach((name) => {
-			$j(`input[name="${name}"]`).prop('disabled', hasLobby && !isHost);
-		});
+		['gameMode', 'plasmaPoints', 'activeUnits', 'abilityUpgrades', 'turnTime', 'timePool'].forEach(
+			(name) => {
+				$j(`input[name="${name}"]`).prop('disabled', hasLobby && !isHost);
+			},
+		);
+		syncIdleDemoControls();
 
 		if (rememberPlayerIds) {
 			previousLobbyPlayers = new Map(
@@ -1062,7 +1073,6 @@ $j(() => {
 			applyPreMatchSettings({
 				gameMode: lobby.config.gameMode,
 				plasmaPoints: lobby.config.plasma_amount,
-				unitDrops: lobby.config.unitDrops,
 				activeUnits: lobby.config.creaLimitNbr,
 				abilityUpgrades: lobby.config.abilityUpgrades,
 				turnTime: lobby.config.turnTimePool,
@@ -1120,7 +1130,7 @@ $j(() => {
 	};
 
 	$j(
-		'input[name="gameMode"], input[name="plasmaPoints"], input[name="unitDrops"], ' +
+		'input[name="gameMode"], input[name="plasmaPoints"], ' +
 			'input[name="activeUnits"], input[name="abilityUpgrades"], input[name="turnTime"], ' +
 			'input[name="timePool"]',
 	).on('change', () => {
@@ -1246,7 +1256,8 @@ $j(() => {
 	});
 
 	// Self playing demo when the menu sits idle (#2976): every seat is a bot.
-	installDemoMode(G, {
+	const idleDemo = installDemoMode(G, {
+		enabled: () => clampPreMatchInt($j('input[name="idleDemo"]:checked').val(), [0, 1], 1) === 1,
 		startDemo: () => {
 			G.multiplayer = false;
 			G.gamelog.loadedFromLog = false;
@@ -1255,6 +1266,7 @@ $j(() => {
 			});
 		},
 	});
+	refreshIdleDemo = idleDemo.refresh;
 	$j('#startButton').on('click', (event) => {
 		event.preventDefault();
 		startGame();
@@ -1816,7 +1828,7 @@ export function getGameConfig() {
 			.map((_, element) => parseInt($j(element).val() as string, 10))
 			.get(),
 		creaLimitNbr: parseInt($j('input[name="activeUnits"]:checked').val() as string, 10), // DP counts as One
-		unitDrops: parseInt($j('input[name="unitDrops"]:checked').val() as string, 10),
+		unitDrops: 1,
 		abilityUpgrades: parseInt($j('input[name="abilityUpgrades"]:checked').val() as string, 10),
 		plasma_amount: parseInt($j('input[name="plasmaPoints"]:checked').val() as string, 10),
 		turnTimePool: parseInt($j('input[name="turnTime"]:checked').val() as string, 10),

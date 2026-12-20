@@ -1562,7 +1562,7 @@ export class CompanionView {
 	private setupSummaryText(): string {
 		const form = typeof document !== 'undefined' ? document.querySelector('#gameSetup') : null;
 		if (!form) {
-			return 'I can help configure your match! What would you like to adjust? Plasma points, active units, turn time, ability upgrades, unit drops, or game mode (1v1 vs 2v2)?';
+			return 'I can help configure your match! What would you like to adjust? Idle Demo, plasma points, active units, turn time, ability upgrades, or game mode (1v1 vs 2v2)?';
 		}
 		const checkedLabel = (name: string): string | null => {
 			const input = form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`);
@@ -1577,8 +1577,8 @@ export class CompanionView {
 		if (mode) lines.push(`• Game mode: ${mode}${players ? ` (${players})` : ''}`);
 		const plasma = checkedLabel('plasmaPoints');
 		if (plasma) lines.push(`• Plasma points: ${plasma}`);
-		const drops = checkedLabel('unitDrops');
-		if (drops) lines.push(`• Unit drops: ${drops}`);
+		const idleDemo = checkedLabel('idleDemo');
+		if (idleDemo) lines.push(`• Idle Demo: ${idleDemo}`);
 		const activeUnits = checkedLabel('activeUnits');
 		if (activeUnits) lines.push(`• Active units (Psyhelm limit): ${activeUnits}`);
 		const upgrades = checkedLabel('abilityUpgrades');
@@ -1588,14 +1588,14 @@ export class CompanionView {
 		const timePool = checkedLabel('timePool');
 		if (timePool) lines.push(`• Time pools: ${timePool === '∞' ? '∞' : `${timePool} minutes`}`);
 		if (!lines.length) {
-			return 'I can help configure your match! What would you like to adjust? Plasma points, active units, turn time, ability upgrades, unit drops, or game mode (1v1 vs 2v2)?';
+			return 'I can help configure your match! What would you like to adjust? Idle Demo, plasma points, active units, turn time, ability upgrades, or game mode (1v1 vs 2v2)?';
 		}
 		return [
 			"Here's your current setup from the pre-match screen:",
 			'',
 			...lines,
 			'',
-			'Tell me what you\'d like to adjust — plasma points, active units, turn time, ability upgrades, unit drops, or game mode (1v1 vs 2v2) — and I\'ll apply it to the pre-match screen right away, like "set plasma to 60"!',
+			'Tell me what you\'d like to adjust — Idle Demo, plasma points, active units, turn time, ability upgrades, or game mode (1v1 vs 2v2) — and I\'ll apply it to the pre-match screen right away, like "set plasma to 60"!',
 		].join('\n');
 	}
 
@@ -1635,7 +1635,7 @@ export class CompanionView {
 			allowedText: string,
 		): string | null => {
 			if (value === undefined) return null;
-			if (name !== 'unitDrops' && blockedBySandbox) return null;
+			if (blockedBySandbox) return null;
 			if (!allowed.includes(value)) {
 				return `I can't set ${settingLabel} to ${value} — the pre-match screen offers ${allowedText}. I left it at ${
 					labelOf(name) ?? 'its current value'
@@ -1778,25 +1778,17 @@ export class CompanionView {
 		);
 		if (poolResult) return poolResult;
 
-		if (
-			/\bdrops?\b/.test(text) &&
-			/\b(turn|enable|disable|switch|set|use)\b[^.!?\n]{0,40}\bdrops?\b|\bdrops?\b[^.!?\n]{0,20}\b(on|off)\b/.test(
-				text,
-			) &&
-			!/\b(fill|filled|scatter|spawn|place|everywhere|all over|every hex|board|arena|location)\b/.test(
-				text,
-			)
-		) {
-			const dropsOff = /\boff\b|disable/.test(text);
-			const dropsResult = applyValue(
-				'unitDrops',
-				dropsOff ? 0 : 1,
+		if (/\bidle[-\s]*demo\b/.test(text) && /\b(on|off|enable|disable)\b/.test(text)) {
+			const idleDemoOff = /\boff\b|disable/.test(text);
+			const idleDemoResult = applyValue(
+				'idleDemo',
+				idleDemoOff ? 0 : 1,
 				[0, 1],
-				'unit drops',
-				dropsOff ? 'unit drops turned off' : 'unit drops turned on',
+				'Idle Demo',
+				idleDemoOff ? 'Idle Demo turned off' : 'Idle Demo turned on',
 				'On or Off',
 			);
-			if (dropsResult) return dropsResult;
+			if (idleDemoResult) return idleDemoResult;
 		}
 
 		return null;

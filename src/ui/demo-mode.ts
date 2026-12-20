@@ -41,44 +41,87 @@ const visibleStartButtons = () =>
 		});
 
 /**
- * Draws the fuse as a glowing outline on top of a START button's own border,
- * burning down along it for `fuseMs`. It is an SVG laid over the button, so it
- * looks the same on the desktop input and on the square button on phones.
+ * Lays the desktop fuse over the unchanged button artwork, sweeping START into
+ * DEMO with an animated lightning edge. The square mobile control keeps the
+ * original glowing perimeter fuse.
  */
 const drawFuse = (button: HTMLElement, fuseMs: number) => {
 	const holder = button.offsetParent as HTMLElement | null;
 	if (!holder) {
 		return;
 	}
-	// Half the stroke, so the line sits on the button's edge, not outside it
-	const INSET = 2;
-	// The menu is scaled as a whole, so place the outline in the button's own
+	// The menu is scaled as a whole, so place the fuse in the button's own
 	// container, in its unscaled coordinates, and it scales along with the button.
 	const holderRect = holder.getBoundingClientRect();
 	const rect = button.getBoundingClientRect();
 	const scale = holderRect.width / holder.offsetWidth || 1;
 	const width = button.offsetWidth;
 	const height = button.offsetHeight;
-	const radius = Math.min(
-		parseFloat(getComputedStyle(button).borderTopLeftRadius) || 0,
-		button.offsetHeight / 2,
-	);
-	const $svg = $j(
-		`<svg class="demo-fuse" aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-			<rect x="${INSET}" y="${INSET}" width="${width - INSET * 2}" height="${
-			height - INSET * 2
-		}" rx="${Math.max(0, radius - INSET)}" pathLength="100"></rect>
-		</svg>`,
-	);
-	$svg.css({
+	const INSET = 2;
+	const desktopButton = button.id === 'startButton';
+	const outlineRadius = desktopButton
+		? 0
+		: Math.min(
+				parseFloat(getComputedStyle(button).borderTopLeftRadius) || 0,
+				button.offsetHeight / 2,
+		  );
+	const $fuse = desktopButton
+		? $j(
+				`<span class="demo-fuse demo-fuse--progress" aria-hidden="true">
+					<span class="demo-fuse__art demo-fuse__art--base"></span>
+					<span class="demo-fuse__label demo-fuse__label--start"></span>
+					<span class="demo-fuse__fill">
+						<span class="demo-fuse__label demo-fuse__label--demo">DEMO</span>
+					</span>
+					<span class="demo-fuse__edge-track">
+						<svg class="demo-fuse__edge" viewBox="-10 0 40 100" preserveAspectRatio="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<defs>
+								<linearGradient id="demo-fuse-edge-gradient" x1="0" y1="0" x2="0" y2="1">
+									<stop offset="0" stop-color="#ff9d27" stop-opacity="0" />
+									<stop offset="0.14" stop-color="#ffb347" stop-opacity="0.72" />
+									<stop offset="0.3" stop-color="#fff8d5" stop-opacity="1" />
+									<stop offset="0.7" stop-color="#fff8d5" stop-opacity="1" />
+									<stop offset="0.86" stop-color="#ffb347" stop-opacity="0.72" />
+									<stop offset="1" stop-color="#ff9d27" stop-opacity="0" />
+								</linearGradient>
+							</defs>
+							<path class="demo-fuse__edge-lightning" d="M 10 0 Q 8 10 6 19 Q 10 25 14 31 Q 10 40 5 48 Q 10 55 15 62 Q 11 70 7 78 Q 9 89 10 100">
+								<animate attributeName="d" dur="0.18s" repeatCount="indefinite" calcMode="discrete" values="M 10 0 Q 8 10 6 19 Q 10 25 14 31 Q 10 40 5 48 Q 10 55 15 62 Q 11 70 7 78 Q 9 89 10 100;M 10 0 Q 11.5 9 13 18 Q 9 25.5 5 33 Q 10.5 41 16 49 Q 11.5 56.5 7 64 Q 10.5 71.5 14 79 Q 12 89.5 10 100;M 10 0 Q 9 10 8 20 Q 11.5 27.5 15 35 Q 10.5 42.5 6 50 Q 10 55.5 14 61 Q 9.5 71.5 5 82 Q 7.5 91 10 100;M 10 0 Q 12.5 8 15 16 Q 11 24 7 32 Q 10.5 40.5 14 49 Q 9.5 57.5 5 66 Q 9 73.5 13 81 Q 12.5 90.5 10 100;M 10 0 Q 8 10 6 19 Q 10 25 14 31 Q 10 40 5 48 Q 10 55 15 62 Q 11 70 7 78 Q 9 89 10 100" />
+							</path>
+						</svg>
+					</span>
+				</span>`,
+		  )
+		: $j(
+				`<svg class="demo-fuse demo-fuse--outline" aria-hidden="true" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+					<rect x="${INSET}" y="${INSET}" width="${width - INSET * 2}" height="${
+					height - INSET * 2
+				}" rx="${Math.max(0, outlineRadius - INSET)}" pathLength="100"></rect>
+				</svg>`,
+		  );
+	$fuse.css({
 		left: (rect.left - holderRect.left) / scale - holder.clientLeft,
 		top: (rect.top - holderRect.top) / scale - holder.clientTop,
+		...(desktopButton ? { width, height } : {}),
 	});
-	$svg[0].style.setProperty('--demo-fuse-ms', `${fuseMs}ms`);
+	if (desktopButton) {
+		const buttonFont = getComputedStyle(button);
+		$fuse.find<HTMLElement>('.demo-fuse__label').css({
+			fontFamily: buttonFont.fontFamily,
+			fontSize: buttonFont.fontSize,
+			fontWeight: buttonFont.fontWeight,
+			fontStyle: buttonFont.fontStyle,
+		});
+		$fuse
+			.find('.demo-fuse__label--start')
+			.text(button instanceof HTMLInputElement ? button.value : 'START');
+		button.classList.add('demo-fuse-source');
+	}
+	$fuse[0].style.setProperty('--demo-fuse-ms', `${fuseMs}ms`);
 	// Right after the button, not at the end: the PRESS / BUTTON labels around
 	// START are placed with :first-child / :last-child (and the square button's
 	// "Start" label follows it too).
-	$svg.insertAfter(button);
+	$fuse.insertAfter(button);
 };
 
 /**
@@ -127,17 +170,19 @@ const keepDemoSilent = (game: Game) => {
 type DemoModeOptions = {
 	/** Starts the self playing match shown as the demo. */
 	startDemo: () => void;
+	/** Whether the idle countdown is allowed to light the fuse. */
+	enabled?: () => boolean;
 	idleMs?: number;
 	fuseMs?: number;
 };
 
 /**
  * Demo mode (#2976): after a few seconds without input on the main menu, a fuse
- * lights up as a glowing outline around the START button(s) and burns down
- * along it. If nobody interrupts it, a match where every seat is a bot
- * starts by itself, with random settings, showing the game's first round
- * tutorial in the log. Any interaction cancels the demo and goes straight back
- * to the main menu, and so does the end of the demo match.
+ * sweeps the START label into DEMO with a lightning edge. If nobody interrupts
+ * it, a match where every seat is a bot starts by itself, with random settings,
+ * showing the game's first round tutorial in the log. Any interaction cancels
+ * the demo and goes straight back to the main menu, and so does the end of the
+ * demo match.
  */
 /**
  * The demo installed by installDemoMode, if any. Kept module level so other
@@ -155,6 +200,7 @@ export const stopRunningDemo = () => runningDemo?.stop() ?? Promise.resolve();
 export function installDemoMode(game: Game, options: DemoModeOptions) {
 	const idleMs = options.idleMs ?? DEMO_IDLE_MS;
 	const fuseMs = options.fuseMs ?? DEMO_FUSE_MS;
+	const enabled = options.enabled ?? (() => true);
 
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
 	let fuseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -164,6 +210,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 	let silent = false;
 
 	const isOnMenu = () =>
+		enabled() &&
 		!running &&
 		!game.multiplayer &&
 		!game.lobby &&
@@ -173,17 +220,22 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		$j('.companion-overlay').filter(':visible').length === 0 &&
 		$j('#gameSetupContainer').is(':visible');
 
-	const putOutFuse = () => {
+	const clearFuseTimer = () => {
 		clearTimeout(fuseTimer);
 		fuseTimer = undefined;
+	};
+
+	const putOutFuse = () => {
+		clearFuseTimer();
 		$j('.demo-fuse').remove();
+		$j('#startButton').removeClass('demo-fuse-source');
 	};
 
 	const armIdleTimer = () => {
 		clearTimeout(idleTimer);
 		idleTimer = undefined;
 		putOutFuse();
-		if (running) {
+		if (running || !enabled()) {
 			return;
 		}
 		idleTimer = setTimeout(() => (isOnMenu() ? lightFuse() : armIdleTimer()), idleMs);
@@ -242,7 +294,9 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 	};
 
 	const startDemo = () => {
-		putOutFuse();
+		// Keep the completed DEMO artwork in place until the match transition
+		// hides the menu; removing it here would flash the original START label.
+		clearFuseTimer();
 		running = true;
 		cancelRequested = false;
 		silent = !audioAllowed();
@@ -396,10 +450,14 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 	// synthetic resize events (applyPortraitMode re-triggers itself every
 	// 250ms), which would put the fuse out over and over.
 	window.addEventListener('resize', (event) => {
-		if (event.isTrusted && $j('.demo-fuse').length) {
+		if (event.isTrusted && !running && $j('.demo-fuse').length) {
 			armIdleTimer();
 		}
 	});
 
 	armIdleTimer();
+
+	return {
+		refresh: armIdleTimer,
+	};
 }

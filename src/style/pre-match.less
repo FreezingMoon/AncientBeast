@@ -599,14 +599,28 @@ body {
 	min-height: 100px;
 }
 
-/* Demo mode fuse (#2976): after a few idle seconds on the menu, a glowing
-   outline lights up around the START button(s) and burns down along the border;
-   when it is gone, a self playing demo starts. Drawn by ui/demo-mode.ts. */
+/* Demo mode fuse (#2976): the desktop START label sweeps into DEMO while the
+   button artwork stays unchanged. Small screens retain the original border fuse. */
+@property --demo-fuse-progress {
+	syntax: '<percentage>';
+	inherits: true;
+	initial-value: 0%;
+}
+
+@property --demo-fuse-position {
+	syntax: '<percentage>';
+	inherits: true;
+	initial-value: 7%;
+}
+
 .demo-fuse {
 	/* Laid over the button inside its own container, so it scales with the menu */
 	position: absolute;
 	z-index: 5;
 	pointer-events: none;
+}
+
+.demo-fuse--outline {
 	overflow: visible;
 	filter: drop-shadow(0 0 4px rgba(255, 140, 0, 0.9)) drop-shadow(0 0 10px rgba(255, 90, 0, 0.6));
 	animation: demo-fuse-glow 1.2s ease-in-out infinite alternate;
@@ -622,6 +636,80 @@ body {
 	}
 }
 
+.demo-fuse--progress {
+	--demo-fuse-progress: 0%;
+	--demo-fuse-position: 7%;
+	overflow: visible;
+	animation: demo-fuse-progress var(--demo-fuse-ms, 26s) linear forwards;
+}
+
+.demo-fuse__fill {
+	position: absolute;
+	inset: 0;
+	clip-path: inset(0 calc(100% - var(--demo-fuse-position)) 0 0);
+}
+
+.demo-fuse__art {
+	position: absolute;
+	inset: 0;
+	background: url('assets/interface/buttons/small_button.png') center / 100% 100% no-repeat;
+}
+
+.demo-fuse__label {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #ffffff;
+	text-shadow: none;
+}
+
+.demo-fuse__label--start {
+	clip-path: inset(0 0 0 var(--demo-fuse-position));
+}
+
+.demo-fuse__edge-track {
+	position: absolute;
+	left: 7%;
+	right: 7%;
+	top: 0;
+	bottom: 0;
+	transform: translate3d(var(--demo-fuse-progress), 0, 0);
+	pointer-events: none;
+}
+
+.demo-fuse__edge {
+	position: absolute;
+	top: 14%;
+	left: -20px;
+	width: 40px;
+	height: 72%;
+	opacity: 0;
+	overflow: visible;
+	animation: demo-fuse-edge-opacity var(--demo-fuse-ms, 26s) linear forwards;
+}
+
+.demo-fuse__edge path {
+	fill: none;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+
+.demo-fuse__edge-lightning {
+	stroke: url('#demo-fuse-edge-gradient');
+	stroke-width: 3px;
+	filter: drop-shadow(0 0 3px rgba(255, 145, 39, 0.7));
+	animation: demo-fuse-lightning-flicker 0.18s ease-in-out infinite;
+}
+
+#startButton.demo-fuse-source {
+	background-image: none !important;
+	color: transparent !important;
+	text-shadow: none !important;
+}
+
 @keyframes demo-fuse-glow {
 	from {
 		opacity: 0.55;
@@ -634,6 +722,41 @@ body {
 @keyframes demo-fuse-burn {
 	to {
 		stroke-dashoffset: 100;
+	}
+}
+
+@keyframes demo-fuse-progress {
+	from {
+		--demo-fuse-progress: 0%;
+		--demo-fuse-position: 7%;
+	}
+	to {
+		--demo-fuse-progress: 100%;
+		--demo-fuse-position: 93%;
+	}
+}
+
+@keyframes demo-fuse-edge-opacity {
+	0%,
+	100% {
+		opacity: 0;
+	}
+	10%,
+	80% {
+		opacity: 1;
+	}
+}
+
+@keyframes demo-fuse-lightning-flicker {
+	0%,
+	100% {
+		stroke-opacity: 1;
+	}
+	35% {
+		stroke-opacity: 0.62;
+	}
+	70% {
+		stroke-opacity: 0.88;
 	}
 }
 
