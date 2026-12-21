@@ -1,4 +1,5 @@
 import $j from 'jquery';
+import gargoArtwork from '../../assets/Gargo.webp';
 import type { ProviderSettings, LLMProvider } from '../agents/types';
 import { getUrl, loadTexture } from '../assets';
 import { unitData } from '../units';
@@ -20,6 +21,17 @@ import { INFERNAL_SCORCHED_GROUND_EFFECT } from '../engine/infernalSnapshotBehav
 export type CompanionPersona = 'swampler' | 'dark-priest';
 export type CompanionMode = 'pre-match' | 'local' | 'sandbox' | 'online' | 'replay';
 export type CompanionViewContext = 'pre-match' | 'in-game';
+
+const PRE_MATCH_GARGO_GREETINGS = [
+	'Psst! Are you new here?\nAsk me how to play!',
+	'Want to help build\nAncient Beast? Ask me\nabout contributing!',
+	'Curious how this game\nbegan back in ~2006?\nAsk me its story!',
+	'Stuck on match setup?\nI can read your\ncurrent settings!',
+	'Got an idea to test?\nTell me a sandbox\nscenario!',
+] as const;
+
+const GARGO_DEFAULT_REPLY =
+	'I am Gargo, your friendly guide for the basics: match setup help, the Creature Browser, the tutorial, sandbox ideas, community links and project history. Ask me about one of those!';
 
 export type SandboxPlacement =
 	| 'surround'
@@ -135,6 +147,8 @@ export class CompanionView {
 	private $chatInput: JQuery<HTMLTextAreaElement> | null = null;
 	private $settingsPanel: JQuery<HTMLElement> | null = null;
 	private $quickActions: JQuery<HTMLElement> | null = null;
+	private $menuBtn: JQuery<HTMLElement> | null = null;
+	private $contextBtn: JQuery<HTMLElement> | null = null;
 	private persona: CompanionPersona;
 	private mode: CompanionMode;
 	private context: CompanionViewContext | null = null;
@@ -146,8 +160,6 @@ export class CompanionView {
 	private isOpen = false;
 	private pausedByCompanion = false;
 	private settingsBalloonTimer: number | undefined;
-	private isTogglingPersona = false;
-	private personaToggleRotation = 0;
 	private providerSettings: ProviderSettings | null = null;
 	// Each persona keeps its own chat log; inactive logs are detached from
 	// the DOM and reattached when switching back.
@@ -155,7 +167,6 @@ export class CompanionView {
 
 	constructor(options: CompanionViewOptions) {
 		this.persona = options.persona;
-		this.personaToggleRotation = options.persona === 'dark-priest' ? 180 : 0;
 		this.mode = options.mode;
 		this.game = options.game;
 		this.botController = options.botController || null;
@@ -174,12 +185,11 @@ export class CompanionView {
 		this.renderQuickActions();
 		this.renderSettingsIfNeeded();
 		this.updatePersonaDisplay();
-		this.ensureDarkPriestSettingsView();
 	}
 
 	private buildOverlayHtml(): string {
 		return `
-			<div id="companion-overlay" class="companion-overlay" role="dialog" aria-modal="true" aria-label="Swampler">
+			<div id="companion-overlay" class="companion-overlay" role="dialog" aria-modal="true" aria-label="Gargo">
 				<div class="framed-modal__return companion-return">
 					<button class="close-button companion-close" aria-label="Close companion"></button>
 				</div>
@@ -189,11 +199,9 @@ export class CompanionView {
 							<div class="companion-tab-panel active" data-panel="chat">
 								<div class="companion-chat-messages">
 									<div class="companion-lotus chat-lotus">
-										<img class="companion-lotus-img chat-lotus-img" alt="Character in lotus position">
-									</div>
-									<div class="companion-suggestions-start">
-										<div class="companion-suggestions-title">Suggestions</div>
-										<div class="companion-quick-actions"></div>
+										<button class="companion-persona-switch" type="button">
+											<img class="companion-lotus-img chat-lotus-img" alt="Switch companion">
+										</button>
 									</div>
 								</div>
 							</div>
@@ -203,47 +211,48 @@ export class CompanionView {
 							<div class="companion-tab-panel" data-panel="settings">
 						<div class="dark-priest-view">
 							<div class="companion-lotus settings-lotus">
-								<img class="dark-priest-lotus-img settings-lotus-img" alt="Dark Priest in lotus position">
+								<button class="companion-persona-switch" type="button">
+									<img class="dark-priest-lotus-img settings-lotus-img" alt="Switch companion">
+								</button>
 							</div>
 							<div class="companion-settings-container"></div>
 						</div>
 							</div>
 						</div>
 						<div class="companion-chat-input-wrapper">
-							<span class="persona-toggle-anchor">
-							<button
-								class="persona-toggle ${
-									this.persona === 'dark-priest' ? 'persona-priest-face' : 'persona-swampler-face'
-								}"
-								data-persona="${this.persona}"
-								title="${
-									this.persona === 'dark-priest'
-										? 'Dark Priest — advanced replies & functionality: live match tables, queue and threat analysis and move recommendations. Click to rotate to Swampler.'
-										: 'Swampler — basic replies: match setup help, the Creature Browser, tutorial guidance, sandbox ideas, community links and project history. Click to rotate to Dark Priest.'
-								}"
-								aria-label="${
-									this.persona === 'dark-priest'
-										? 'Dark Priest active. Activate to rotate to Swampler.'
-										: 'Swampler active. Activate to rotate to Dark Priest.'
-								}"
-							><span
-								class="persona-toggle-inner"
-								style="transform: rotateY(${this.personaToggleRotation}deg)"
-								><span class="persona-toggle-face persona-toggle-front"
-									><img class="persona-toggle-img persona-toggle-swampler-img" alt="Swampler"></span
-								><span class="persona-toggle-face persona-toggle-back"
-									><img class="persona-toggle-img persona-toggle-priest-img" alt="Dark Priest"></span
-								></span
-							></button>
-							<div
-								id="companion-settings-status"
-								class="settings-status dark-priest-balloon"
-								role="status"
-								aria-live="polite"
-							></div>
+							<span class="companion-menu-anchor">
+								<button
+									class="quick-action-btn companion-menu-btn"
+									type="button"
+									aria-controls="companion-quick-actions"
+									aria-expanded="false"
+									aria-label="Show companion menu"
+								>
+									<img class="quick-action-img companion-menu-icon" src="${getUrl(
+										'icons/menu',
+									)}" alt="" aria-hidden="true" width="56" height="56">
+									<span class="quick-action-label companion-menu-label">Menu</span>
+								</button>
+								<div
+									id="companion-settings-status"
+									class="settings-status dark-priest-balloon"
+									role="status"
+									aria-live="polite"
+								></div>
 							</span>
-							<textarea class="companion-chat-input" placeholder="Ask Swampler..." aria-label="Chat input"></textarea>
+							<div id="companion-quick-actions" class="companion-quick-actions"></div>
+							<textarea class="companion-chat-input" placeholder="Ask Gargo..." aria-label="Chat input"></textarea>
 							<button class="companion-send-button" aria-label="Send"><span class="companion-send-arrow">➤</span></button>
+							<button
+								class="quick-action-btn companion-context-shortcut"
+								type="button"
+								aria-label="Open AI settings"
+							>
+								<img class="quick-action-img companion-context-shortcut-icon" src="${getUrl(
+									'icons/settings',
+								)}" alt="" aria-hidden="true" width="56" height="56">
+								<span class="quick-action-label companion-context-shortcut-label">Settings</span>
+							</button>
 						</div>
 					</section>
 				</div>
@@ -258,6 +267,8 @@ export class CompanionView {
 		this.$chatInput = this.$overlay.find('.companion-chat-input');
 		this.$settingsPanel = this.$overlay.find('.companion-settings-container');
 		this.$quickActions = this.$overlay.find('.companion-quick-actions');
+		this.$menuBtn = this.$overlay.find('.companion-menu-btn');
+		this.$contextBtn = this.$overlay.find('.companion-context-shortcut');
 	}
 
 	private bindEvents(): void {
@@ -290,7 +301,7 @@ export class CompanionView {
 			this.switchTab($tab.data('tab'));
 		});
 
-		this.$overlay.find('.persona-toggle').on('click', (e) => {
+		this.$overlay.find('.companion-persona-switch').on('click', (e) => {
 			e.stopPropagation();
 			this.togglePersona();
 		});
@@ -309,6 +320,27 @@ export class CompanionView {
 			e.stopPropagation();
 			this.sendMessage();
 		});
+
+		this.$menuBtn?.on('click', (e) => {
+			e.stopPropagation();
+			const $wrapper = this.$overlay.find('.companion-chat-input-wrapper');
+			this.setSuggestionsMode(!$wrapper.hasClass('suggestions-mode'));
+		});
+
+		this.$contextBtn?.on('click', (e) => {
+			e.stopPropagation();
+			const showGargo = this.persona === 'dark-priest' || this.isSettingsActive();
+			this.handleQuickAction(showGargo ? 'gargo' : 'llm-settings');
+		});
+	}
+
+	private setSuggestionsMode(showSuggestions: boolean): void {
+		this.$overlay
+			?.find('.companion-chat-input-wrapper')
+			.toggleClass('suggestions-mode', showSuggestions);
+		this.$menuBtn
+			?.attr('aria-expanded', String(showSuggestions))
+			.attr('aria-label', `${showSuggestions ? 'Hide' : 'Show'} companion menu`);
 	}
 
 	private updatePersonaDisplay(): void {
@@ -320,88 +352,65 @@ export class CompanionView {
 				return fallback;
 			}
 		};
-		const swamplerLotus = resolve('agents/Swampler Lotus', 'assets/agents/Swampler%20Lotus.png');
 		const priestLotus = resolve(
-			'agents/Dark Priest lotus',
-			'assets/agents/Dark%20Priest%20lotus.png',
+			'interface/Dark Priest lotus',
+			'assets/interface/Dark%20Priest%20lotus.png',
 		);
-		const swamplerFace = resolve('agents/Swampler', 'assets/agents/Swampler.png');
-		const priestFace = resolve('agents/Dark Priest', 'assets/agents/Dark%20Priest.png');
-
-		// The lotus at the top of the chat follows the active persona; the
-		// settings view always shows the Dark Priest lotus.
-		this.$panel
-			.find('.companion-lotus-img')
-			.attr('src', this.persona === 'dark-priest' ? priestLotus : swamplerLotus);
-		this.$panel.find('.dark-priest-lotus-img').attr('src', priestLotus);
+		const menuIcon = resolve('icons/menu', 'assets/icons/menu.svg');
 		const isPriest = this.persona === 'dark-priest';
+		this.$panel?.toggleClass('is-dark-priest', isPriest);
+		this.$overlay?.find('.companion-menu-anchor').prop('hidden', isPriest);
+
+		// Both views follow the active persona; Gargo owns the settings view.
+		this.$panel.find('.companion-lotus-img').attr('src', isPriest ? priestLotus : gargoArtwork);
+		this.$panel.find('.dark-priest-lotus-img').attr('src', isPriest ? priestLotus : gargoArtwork);
+		this.$overlay?.attr('aria-label', isPriest ? 'Dark Priest' : 'Gargo');
 		this.$panel
-			.find('.persona-toggle')
-			.attr('data-persona', this.persona)
+			.find('.companion-persona-switch')
 			.attr(
 				'title',
 				isPriest
-					? 'Dark Priest — advanced replies & functionality: live match tables, queue and threat analysis and move recommendations. Click to rotate to Swampler.'
-					: 'Swampler — basic replies: match setup help, the Creature Browser, tutorial guidance, sandbox ideas, community links and project history. Click to rotate to Dark Priest.',
+					? 'Dark Priest active. Click to switch to Gargo.'
+					: 'Gargo active. Click to switch to Dark Priest.',
 			)
 			.attr(
 				'aria-label',
-				isPriest
-					? 'Dark Priest active. Activate to rotate to Swampler.'
-					: 'Swampler active. Activate to rotate to Dark Priest.',
-			)
-			.toggleClass('persona-priest-face', isPriest)
-			.toggleClass('persona-swampler-face', !isPriest);
-		this.$panel.find('.persona-toggle-swampler-img').attr('src', swamplerFace);
-		this.$panel.find('.persona-toggle-priest-img').attr('src', priestFace);
-		// Only the current persona's head is ever visible; the other face
-		// stays hidden (switched at the flip midpoint, edge-on).
-		this.$panel.find('.persona-toggle-front').toggleClass('is-hidden', isPriest);
-		this.$panel.find('.persona-toggle-back').toggleClass('is-hidden', !isPriest);
-		this.applyPersonaToggleRotation();
+				isPriest ? 'Switch from Dark Priest to Gargo' : 'Switch from Gargo to Dark Priest',
+			);
+		this.$menuBtn?.find('.companion-menu-icon').attr('src', menuIcon);
+		this.$menuBtn?.find('.companion-menu-label').text('Menu');
+		this.$menuBtn?.attr(
+			'aria-label',
+			`${this.$menuBtn.attr('aria-expanded') === 'true' ? 'Hide' : 'Show'} companion menu`,
+		);
+		this.updateContextShortcut();
 		this.updateChatInputState();
 	}
 
-	private applyPersonaToggleRotation(): void {
-		const desired = this.persona === 'dark-priest' ? 180 : 0;
-		const currentMod = ((this.personaToggleRotation % 360) + 360) % 360;
-		const delta = (desired - currentMod + 360) % 360;
-		this.personaToggleRotation += delta;
-		this.$panel
-			?.find('.persona-toggle-inner')
-			.css('transform', `rotateY(${this.personaToggleRotation}deg)`);
+	private updateContextShortcut(): void {
+		const showGargo = this.persona === 'dark-priest' || this.isSettingsActive();
+		const gargoIcon = this.assetSrc('icons/gargo', gargoArtwork);
+		const settingsIcon = this.assetSrc('icons/settings', 'assets/icons/settings.svg');
+		this.$contextBtn
+			?.attr('aria-label', showGargo ? 'Open Gargo chat' : 'Open AI settings')
+			.find('.companion-context-shortcut-icon')
+			.attr('src', showGargo ? gargoIcon : settingsIcon)
+			.end()
+			.find('.companion-context-shortcut-label')
+			.text(showGargo ? 'Gargo' : 'Settings');
 	}
 
 	private setPersona(persona: CompanionPersona): void {
 		this.swapChatMessages(persona);
 		this.persona = persona;
 		this.updatePersonaDisplay();
+		this.switchTab('chat');
 		this.renderQuickActions();
-		// The Dark Priest is the settings/API-key persona: selecting him
-		// always shows the LLM settings, and the chat input below is the
-		// API-key field there. A verified key switches to his chat.
-		if (persona === 'dark-priest') {
-			this.switchTab('settings');
-		} else {
-			this.switchTab('chat');
-		}
 	}
 
 	private togglePersona(): void {
-		if (this.isTogglingPersona) return;
-		this.isTogglingPersona = true;
 		const nextPersona: CompanionPersona = this.persona === 'swampler' ? 'dark-priest' : 'swampler';
-		// 180-degree 3D flip of the two-faced card to the other persona.
-		this.personaToggleRotation += 180;
-		this.$overlay
-			?.find('.persona-toggle-inner')
-			.css('transform', `rotateY(${this.personaToggleRotation}deg)`);
-		window.setTimeout(() => {
-			this.setPersona(nextPersona);
-		}, 300);
-		window.setTimeout(() => {
-			this.isTogglingPersona = false;
-		}, 650);
+		this.setPersona(nextPersona);
 	}
 
 	private swapChatMessages(nextPersona: CompanionPersona): void {
@@ -431,18 +440,16 @@ export class CompanionView {
 
 	private updateChatInputState(): void {
 		if (!this.$chatInput) return;
-		// The Dark Priest input stays enabled before a key exists: typing
-		// there and sending submits the API key instead of a chat message.
-		// The same applies whenever his settings view is active (the
-		// textarea is the API-key field there, configured or not).
-		const awaitingKey = this.isDarkPriestAwaitingKey() || this.isDarkPriestSettingsActive();
+		// The composer doubles as the API-key field in Gargo's settings view.
+		// Dark Priest's chat input also accepts a key until one is configured.
+		const awaitingKey = this.isDarkPriestAwaitingKey() || this.isSettingsActive();
 		const selectedProvider =
 			(this.$overlay?.find('#companion-provider-select')?.val() as string | undefined) ||
 			this.providerSettings?.provider;
 		const keyPlaceholder =
 			selectedProvider === 'custom'
 				? 'Enter your API key — or paste a base URL (https://…) — then press Enter…'
-				: 'Enter your API key to talk to Dark Priest...';
+				: 'Enter your API key to unlock the AI upgrade...';
 		this.$chatInput
 			.prop('disabled', false)
 			.attr(
@@ -451,7 +458,7 @@ export class CompanionView {
 					? keyPlaceholder
 					: this.persona === 'dark-priest'
 					? 'Ask Dark Priest...'
-					: 'Ask Swampler...',
+					: 'Ask Gargo...',
 			);
 		this.$overlay?.find('.companion-send-button').prop('disabled', false);
 	}
@@ -470,36 +477,20 @@ export class CompanionView {
 		return this.persona === 'dark-priest' && !isProviderConfigured(this.providerSettings);
 	}
 
-	private isDarkPriestSettingsActive(): boolean {
-		return (
-			this.persona === 'dark-priest' &&
-			this.$overlay?.find('.companion-tab-panel.active').attr('data-panel') === 'settings'
-		);
-	}
-
-	private ensureDarkPriestSettingsView(): void {
-		if (this.persona !== 'dark-priest' || !this.isDarkPriestAwaitingKey()) return;
-		const activePanel = this.$overlay?.find('.companion-tab-panel.active').attr('data-panel');
-		if (activePanel !== 'settings') this.switchTab('settings');
+	private isSettingsActive(): boolean {
+		return this.$overlay?.find('.companion-tab-panel.active').attr('data-panel') === 'settings';
 	}
 
 	private showSettingsStatus(
 		message: string,
 		tone: 'success' | 'error' | 'info' = 'success',
 	): void {
-		// Settings status only ever speaks for the Dark Priest; never yank
-		// Swampler's view to the settings tab when an async validation or
-		// model fetch finishes after the user flipped personas.
-		if (this.persona !== 'dark-priest') return;
-		if (this.$overlay?.find('.companion-tab-panel.active').attr('data-panel') !== 'settings') {
-			this.switchTab('settings');
-		}
+		// A late validation result should not pull the user away from chat.
+		if (this.persona !== 'swampler' || !this.isSettingsActive()) return;
 		const $status = this.$overlay?.find('#companion-settings-status');
 		if (!$status?.length) return;
-		// Status messages speak from the Dark Priest head on the persona
-		// toggle (speech bubble above the button): green for success, red
-		// for errors, neutral for info. Absolute positioning overlays the
-		// panel content, so showing it never pushes the layout around.
+		// Status messages speak above the menu control without shifting the
+		// settings layout around.
 		$status
 			.text(message)
 			.removeClass('success error info is-visible')
@@ -557,6 +548,7 @@ export class CompanionView {
 		// Local companion suggestion icons in assets/icons/ (file name may differ
 		// from the action id).
 		const iconByAction: Record<string, string> = {
+			gargo: 'gargo',
 			match: 'match',
 			creatures: 'creatures',
 			tutorial: 'tutorial',
@@ -575,20 +567,8 @@ export class CompanionView {
 	}
 
 	private getQuickActions(): Array<{ id: string; label: string }> {
-		if (this.persona === 'swampler') {
-			const actions = [
-				{ id: 'match', label: 'Match' },
-				{ id: 'creatures', label: 'Creatures' },
-				{ id: 'tutorial', label: 'Tutorial' },
-				{ id: 'sandbox', label: 'Sandbox' },
-				{ id: 'community', label: 'Community' },
-				{ id: 'contribute', label: 'Contribute' },
-				{ id: 'about', label: 'About' },
-			];
-			if (this.lastSandboxScenario) {
-				actions.push({ id: 'restart-sandbox', label: 'Restart Sandbox' });
-			}
-			return actions;
+		if (this.persona === 'swampler' || this.isSettingsActive()) {
+			return this.getSharedQuickActions();
 		}
 
 		// Match-only tables and analysis are only suggested while a match is
@@ -602,7 +582,6 @@ export class CompanionView {
 				{ id: 'match', label: 'Game Setup Help' },
 				{ id: 'tutorial', label: 'Tutorial' },
 				{ id: 'community', label: 'Community' },
-				{ id: 'llm-settings', label: 'LLM Settings' },
 			];
 		}
 
@@ -613,7 +592,6 @@ export class CompanionView {
 			{ id: 'status-table', label: 'Status Table' },
 			{ id: 'recent-events', label: 'Recent Events' },
 			{ id: 'queue-table', label: 'Queue' },
-			{ id: 'llm-settings', label: 'LLM Settings' },
 		];
 
 		if (this.mode !== 'online') {
@@ -627,11 +605,27 @@ export class CompanionView {
 		return actions;
 	}
 
+	private getSharedQuickActions(): Array<{ id: string; label: string }> {
+		const actions = [
+			{ id: 'gargo', label: 'Gargo' },
+			{ id: 'match', label: 'Match' },
+			{ id: 'creatures', label: 'Creatures' },
+			{ id: 'tutorial', label: 'Tutorial' },
+			{ id: 'sandbox', label: 'Sandbox' },
+			{ id: 'community', label: 'Community' },
+			{ id: 'contribute', label: 'Contribute' },
+			{ id: 'about', label: 'About' },
+		];
+		if (this.lastSandboxScenario) {
+			actions.push({ id: 'restart-sandbox', label: 'Restart Sandbox' });
+		}
+		return actions;
+	}
+
 	private talk(userText: string, assistantText: string): void {
 		if (!this.isDarkPriestAwaitingKey()) this.switchTab('chat');
 		this.addUserMessage(userText);
 		this.addAssistantMessage(assistantText);
-		this.ensureDarkPriestSettingsView();
 	}
 
 	private creatureRosterText(): string {
@@ -812,7 +806,16 @@ export class CompanionView {
 	}
 
 	private handleQuickAction(actionId: string): void {
+		this.setSuggestionsMode(false);
+		const isSharedAction = this.getSharedQuickActions().some((action) => action.id === actionId);
+		if (isSharedAction && actionId !== 'llm-settings' && this.persona !== 'swampler') {
+			this.setPersona('swampler');
+		}
+
 		switch (actionId) {
+			case 'gargo':
+				this.switchTab('chat');
+				break;
 			case 'community':
 				this.talk(
 					'Where can I hang out with other players?',
@@ -854,7 +857,7 @@ export class CompanionView {
 				} else {
 					this.talk(
 						'How do I learn the game?',
-						'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, start a match with the extra player buttons (like P2) left unticked: unticked seats are run by bots, so you can learn at your own pace. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Swampler a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
+						'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, start a match with the extra player buttons (like P2) left unticked: unticked seats are run by bots, so you can learn at your own pace. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
 					);
 				}
 				break;
@@ -876,7 +879,7 @@ export class CompanionView {
 				}
 				break;
 			case 'llm-settings':
-				if (this.persona !== 'dark-priest') this.setPersona('dark-priest');
+				if (this.persona !== 'swampler') this.setPersona('swampler');
 				this.switchTab('settings');
 				break;
 			case 'companion-help':
@@ -938,10 +941,6 @@ export class CompanionView {
 	}
 
 	private switchTab(tabName: string): void {
-		// The Dark Priest settings form must never show in Swampler's view
-		// (e.g. an async model-fetch/key-validation completing after the
-		// user flipped personas must not yank the tab back to settings).
-		if (tabName === 'settings' && this.persona !== 'dark-priest') tabName = 'chat';
 		this.$overlay
 			?.find('.companion-tab')
 			.removeClass('active')
@@ -959,6 +958,7 @@ export class CompanionView {
 		// hidden chat panel anyway.
 		this.$panel?.toggleClass('is-tables', tabName === 'tables');
 		this.updateChatInputState();
+		this.updateContextShortcut();
 
 		if (tabName === 'tables') {
 			this.renderDefaultTable();
@@ -1290,9 +1290,9 @@ export class CompanionView {
 				</div>
 				</div>
 				<div class="settings-free-links" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;justify-content:center;">
-					<button class="quick-action-btn" data-free-key="openrouter" title="Get a free API key">OpenRouter</button>
-					<button class="quick-action-btn" data-free-key="google" title="Get a free API key">Google AI Studio</button>
-					<button class="quick-action-btn" data-free-key="groq" title="Get a free API key">Groq</button>
+					<button type="button" class="dark-priest-settings-btn" data-free-key="openrouter" title="Get a free API key">OpenRouter</button>
+					<button type="button" class="dark-priest-settings-btn" data-free-key="google" title="Get a free API key">Google AI Studio</button>
+					<button type="button" class="dark-priest-settings-btn" data-free-key="groq" title="Get a free API key">Groq</button>
 				</div>
 			</div>
 		`;
@@ -1304,7 +1304,7 @@ export class CompanionView {
 		this.$overlay
 			?.find('#companion-fetch-models')
 			.toggle(['openai', 'anthropic', 'groq', 'openrouter', 'custom'].includes(currentProvider));
-		this.applyDarkPriestConfigState();
+		this.applySettingsConfigState();
 
 		// Auto-fetch available models for providers that expose /models,
 		// so the user never has to click refresh manually.
@@ -1326,11 +1326,9 @@ export class CompanionView {
 		this.updateChatInputState();
 	}
 
-	private applyDarkPriestConfigState(): void {
-		// The Dark Priest page is the settings form, straight up, always.
+	private applySettingsConfigState(): void {
 		this.$overlay?.find('.companion-settings-container').show();
 		this.updateChatInputState();
-		this.ensureDarkPriestSettingsView();
 	}
 
 	private bindSettingsEvents(): void {
@@ -2011,7 +2009,7 @@ export class CompanionView {
 			this.addAssistantMessage(this.creatureRosterText());
 		} else if (/(tutorial|learn|how do i play|first match)/.test(text)) {
 			this.addAssistantMessage(
-				'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, start a match with the extra player buttons (like P2) left unticked: unticked seats are run by bots, so you can learn at your own pace. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Swampler a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
+				'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, start a match with the extra player buttons (like P2) left unticked: unticked seats are run by bots, so you can learn at your own pace. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
 			);
 		} else if (/(setup|set up|match|plasma|points|1v1|2v2|game mode|turn time)/.test(text)) {
 			this.addAssistantMessage(this.setupSummaryText());
@@ -2028,9 +2026,7 @@ export class CompanionView {
 				'Ancient Beast is a long-running open-source tactics project started by Dread Knight in the early 2010s. In 2012 the repository gained its first arenas, items and creature artwork; in 2016 the public browser build was reorganized around stable v0.3; after Phaser CE it was modernized onto Phaser 4; and in 2025 it reached Reddit through Devvit. Artwork and audio are CC-BY-SA-4.0 and the code is AGPL-3.0 — source at https://github.com/FreezingMoon/AncientBeast.',
 			);
 		} else {
-			this.addAssistantMessage(
-				'I am Swampler, your friendly guide for the basics: match setup help, the Creature Browser, the tutorial, sandbox ideas, community links and project history. Ask me about one of those!',
-			);
+			this.addAssistantMessage(GARGO_DEFAULT_REPLY);
 		}
 	}
 
@@ -2039,13 +2035,13 @@ export class CompanionView {
 		if (!message) return;
 
 		if (message.toLowerCase() === '/settings' || message.toLowerCase() === '/s') {
-			if (this.persona !== 'dark-priest') this.setPersona('dark-priest');
+			if (this.persona !== 'swampler') this.setPersona('swampler');
 			this.switchTab('settings');
 			this.$chatInput?.val('');
 			return;
 		}
 
-		if (this.persona === 'dark-priest' && this.isDarkPriestSettingsActive()) {
+		if (this.isSettingsActive()) {
 			void this.acceptApiKeyFromChat(message);
 			return;
 		}
@@ -2115,6 +2111,7 @@ export class CompanionView {
 	}
 
 	private addAssistantMessage(content: string, isLoading = false): void {
+		this.$panel?.addClass('has-messages');
 		const $loading = this.$chatMessages?.find('.chat-message.assistant.loading');
 		if ($loading?.length) {
 			$loading.removeClass('loading').html(this.linkify(this.escapeHtml(content)));
@@ -2145,6 +2142,18 @@ export class CompanionView {
 		const div = document.createElement('div');
 		div.textContent = text;
 		return div.innerHTML;
+	}
+
+	private ensureInitialGargoMessage(): void {
+		if (
+			this.context !== 'pre-match' ||
+			this.persona !== 'swampler' ||
+			!this.$chatMessages ||
+			this.$chatMessages.children('.chat-message').length > 0
+		) {
+			return;
+		}
+		this.addAssistantMessage(GARGO_DEFAULT_REPLY);
 	}
 
 	/** Local matches pause while the companion is open so turn timers and bot
@@ -2221,9 +2230,9 @@ export class CompanionView {
 		}
 		// Refresh starter suggestions for the current state (e.g. a match
 		// that has since started makes table actions available).
+		this.ensureInitialGargoMessage();
 		this.renderQuickActions();
 		this.renderSettingsIfNeeded();
-		this.ensureDarkPriestSettingsView();
 		this.$overlay?.css('display', 'flex');
 		this.$panel?.addClass('open');
 		this.isOpen = true;
@@ -2251,6 +2260,8 @@ export class CompanionView {
 		this.$chatInput = null;
 		this.$settingsPanel = null;
 		this.$quickActions = null;
+		this.$menuBtn = null;
+		this.$contextBtn = null;
 	}
 
 	isOpenState(): boolean {
@@ -3570,7 +3581,7 @@ export async function executeSandboxScenario(
 		applyRestoreEntry(entry, true);
 		wrapRestoreDie(entry);
 		try {
-			game.log?.(`Swampler restored ${revived.name}`, 'roundmarker', true);
+			game.log?.(`Gargo restored ${revived.name}`, 'roundmarker', true);
 		} catch {
 			// the unit is back either way
 		}
@@ -3632,7 +3643,7 @@ export async function executeSandboxScenario(
 	}
 
 	try {
-		game.log?.('Swampler sandbox set up', 'roundmarker', true);
+		game.log?.('Gargo sandbox set up', 'roundmarker', true);
 	} catch {
 		// the chat summary below is the user-visible record either way
 	}
@@ -3797,16 +3808,9 @@ export function bindPreMatchCompanionEntry(): void {
 		});
 	}
 
-	const greetings = [
-		'Psst! Are you new here?\nAsk me how to play!',
-		'Want to help build\nAncient Beast? Ask me\nabout contributing!',
-		'Curious how this game\nbegan back in ~2006?\nAsk me its story!',
-		'Stuck on match setup?\nI can read your\ncurrent settings!',
-		'Got an idea to test?\nTell me a sandbox\nscenario!',
-	];
 	balloonEl = document.querySelector<HTMLElement>('.swampler-balloon');
 	balloonTextEl = document.querySelector<HTMLElement>('.swampler-balloon-text');
-	if (balloonEl && balloonTextEl && greetings.length > 0) {
+	if (balloonEl && balloonTextEl && PRE_MATCH_GARGO_GREETINGS.length > 0) {
 		const balloonText = balloonTextEl;
 		const SHOW_MS = 6000;
 		const BREAK_MS = 6000;
@@ -3821,7 +3825,7 @@ export function bindPreMatchCompanionEntry(): void {
 				balloonErrorUntil = 0;
 				if (greetingIndex < 0) greetingIndex = 0;
 				if (showing) {
-					balloonText.textContent = greetings[greetingIndex];
+					balloonText.textContent = PRE_MATCH_GARGO_GREETINGS[greetingIndex];
 					setBalloonVisible(true);
 					nextChangeAt = now + SHOW_MS;
 				} else {
@@ -3835,8 +3839,8 @@ export function bindPreMatchCompanionEntry(): void {
 				showing = false;
 				nextChangeAt = now + BREAK_MS;
 			} else {
-				greetingIndex = (greetingIndex + 1) % greetings.length;
-				balloonText.textContent = greetings[greetingIndex];
+				greetingIndex = (greetingIndex + 1) % PRE_MATCH_GARGO_GREETINGS.length;
+				balloonText.textContent = PRE_MATCH_GARGO_GREETINGS[greetingIndex];
 				setBalloonVisible(true);
 				showing = true;
 				nextChangeAt = now + SHOW_MS;

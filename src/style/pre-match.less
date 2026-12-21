@@ -927,9 +927,9 @@ body {
 	}
 
 	div {
-		background: url('assets/agents/Swampler.gif') no-repeat;
+		background: url('assets/Gargo.webp') no-repeat left bottom;
 		width: 120px;
-		height: 162px;  /* 120 * 195/144 = 162.5 */
+		height: 152px; /* 120 * 200/158 = 151.9 */
 		background-size: contain;
 	}
 
@@ -983,7 +983,7 @@ body {
 @media (max-width: 555px) {
 	#contribute div {
 		width: 90px;
-		height: 122px;  /* 90 * 195/144 = 121.875 */
+		height: 114px; /* 90 * 200/158 = 113.9 */
 	}
 
 	#contribute .swampler-balloon {
@@ -1003,7 +1003,7 @@ body {
 @media (max-height: 445px) {
 	#contribute div {
 		width: 70px;
-		height: 95px;  /* 70 * 195/144 = 94.79 */
+		height: 89px; /* 70 * 200/158 = 88.6 */
 	}
 }
 
@@ -1490,7 +1490,7 @@ a {
 	/* Contribute/Swampler at bottom-left */
 	#contribute {
 		width: 90px !important;
-		height: 122px !important;
+		height: 114px !important;
 		position: fixed !important;
 		bottom: 0 !important;
 		left: 0 !important;
@@ -1498,7 +1498,7 @@ a {
 
 		div {
 			width: 90px !important;
-			height: 122px !important;
+			height: 114px !important;
 			background-size: contain !important;
 		}
 	}
@@ -1761,7 +1761,7 @@ a {
 @media (max-width: 570px) and (max-height: 479px) and (orientation: landscape) {
 	#contribute {
 		width: 70px !important;
-		height: 95px !important;
+		height: 89px !important;
 		position: fixed !important;
 		bottom: 0 !important;
 		left: 0 !important;
@@ -1769,7 +1769,7 @@ a {
 
 		div {
 			width: 70px !important;
-			height: 95px !important;
+			height: 89px !important;
 			background-size: contain !important;
 		}
 	}
@@ -1943,7 +1943,7 @@ a {
 	/* Contribute/Swampler at bottom-left */
 	#contribute {
 		width: 90px !important;
-		height: 122px !important;
+		height: 114px !important;
 		position: fixed !important;
 		bottom: 0 !important;
 		left: 0 !important;
@@ -1951,7 +1951,7 @@ a {
 
 		div {
 			width: 90px !important;
-			height: 122px !important;
+			height: 114px !important;
 			background-size: contain !important;
 		}
 	}
@@ -2136,12 +2136,6 @@ body.prematch-prompt-only #start-btn {
 	align-items: center;
 	justify-content: center;
 	background: rgba(0, 0, 0, 0.85);
-	animation: companion-fade-in 0.2s ease;
-}
-
-@keyframes companion-fade-in {
-	from { opacity: 0; }
-	to { opacity: 1; }
 }
 
 .companion-panel {
@@ -2155,12 +2149,6 @@ body.prematch-prompt-only #start-btn {
 	max-height: 94vh;
 	margin: 0;
 	overflow: hidden;
-	animation: companion-slide-up 0.25s ease;
-}
-
-@keyframes companion-slide-up {
-	from { opacity: 0; transform: translateY(20px); }
-	to { opacity: 1; transform: translateY(0); }
 }
 
 .companion-overlay > .framed-modal__return {
@@ -2170,71 +2158,6 @@ body.prematch-prompt-only #start-btn {
 	height: 100px;
 	width: 100px;
 	z-index: 100001;
-}
-
-.persona-toggle {
-	flex: none;
-	width: 76px;
-	height: 76px;
-	padding: 0;
-	border: 2px solid rgba(255, 80, 80, 0.95);
-	border-radius: 16px;
-	background: rgba(0, 0, 0, 0.45);
-	box-shadow: 0 0 0 2px rgba(200, 9, 9, 0.55), 0 0 16px rgba(200, 9, 9, 0.75);
-	cursor: pointer;
-	outline: 0;
-	-webkit-perspective: 800px;
-	perspective: 800px;
-	transition: filter 0.15s ease-in-out;
-}
-
-.persona-toggle-inner {
-	position: relative;
-	display: block;
-	width: 100%;
-	height: 100%;
-	-webkit-transform-style: preserve-3d;
-	transform-style: preserve-3d;
-	transition: transform 0.6s ease-in-out;
-}
-
-.persona-toggle-face {
-	display: block;
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	left: 0;
-	overflow: hidden;
-	border-radius: 14px;
-	-webkit-backface-visibility: hidden;
-	backface-visibility: hidden;
-}
-
-.persona-toggle-face.is-hidden {
-	visibility: hidden;
-}
-
-.persona-toggle-back {
-	transform: rotateY(180deg);
-}
-
-.persona-toggle-face img {
-	width: 100%;
-	height: 100%;
-	display: block;
-	object-fit: cover;
-	pointer-events: none;
-}
-
-.persona-toggle:hover,
-.persona-toggle:focus-visible {
-	filter: brightness(1.15);
-}
-
-.persona-toggle:focus-visible {
-	outline: 2px solid #fff;
-	outline-offset: 2px;
 }
 
 .companion-bottom-btn {
@@ -2403,6 +2326,25 @@ body.prematch-prompt-only #start-btn {
 	text-align: center;
 }
 
+.companion-persona-switch {
+	display: inline-block;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	outline: 0;
+}
+
+.companion-persona-switch:hover,
+.companion-persona-switch:focus-visible {
+	filter: brightness(1.15);
+}
+
+.companion-persona-switch:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+}
+
 .companion-lotus-img,
 .dark-priest-lotus-img {
 	height: clamp(120px, 22vh, 200px);
@@ -2475,7 +2417,7 @@ body.prematch-prompt-only #start-btn {
 	max-width: 94%;
 	background: rgba(0, 0, 0, 0.62);
 	border: 1px solid rgba(255, 255, 255, 0.4);
-	border-bottom-left-radius: 4px;
+	border-bottom-left-radius: 0;
 }
 
 .chat-message.assistant.loading {
@@ -2495,17 +2437,96 @@ body.prematch-prompt-only #start-btn {
 }
 
 .companion-chat-input-wrapper {
-	display: flex;
-	gap: 10px;
+	position: relative;
+	display: grid;
+	grid-template-columns: 76px minmax(0, 680px) 120px;
+	grid-template-rows: auto;
+	column-gap: 10px;
 	justify-content: center;
-	align-items: center;
+	align-items: end;
 	flex: none;
 	width: 100%;
 	margin-top: 12px;
 }
 
+.companion-menu-anchor {
+	position: fixed;
+	top: 10px;
+	left: 10px;
+	z-index: 100002;
+	display: inline-flex;
+}
+
+.companion-menu-anchor[hidden] {
+	display: none;
+}
+
+.companion-chat-input-wrapper .companion-menu-btn {
+	flex-shrink: 0;
+	width: 76px;
+	min-width: 76px;
+}
+
+.companion-menu-btn[aria-expanded='true'] {
+	filter: brightness(135%);
+}
+
 .companion-panel.is-tables .companion-chat-input-wrapper {
 	display: none;
+}
+
+.companion-chat-input-wrapper .companion-quick-actions {
+	display: none;
+	position: fixed;
+	top: 10px;
+	left: 96px;
+	z-index: 100001;
+	min-width: 0;
+	max-width: calc(100vw - 106px);
+	width: auto;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	margin: 0;
+	animation: none;
+	transition: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+.companion-chat-input-wrapper.suggestions-mode .companion-quick-actions {
+	display: flex;
+}
+
+.companion-chat-input-wrapper.suggestions-mode .quick-actions-grid {
+	display: flex;
+	align-items: start;
+	justify-content: start;
+	flex-wrap: nowrap;
+	gap: 10px;
+	width: max-content;
+	max-width: none;
+	margin: 0;
+}
+
+.companion-chat-input-wrapper.suggestions-mode .quick-action-btn {
+	width: 76px;
+	min-width: 76px;
+	padding-right: 1px;
+	padding-left: 1px;
+}
+
+.companion-chat-input-wrapper .companion-menu-icon,
+.companion-context-shortcut .quick-action-img,
+.companion-chat-input-wrapper.suggestions-mode .quick-action-img {
+	width: 56px;
+	height: 56px;
+}
+
+.companion-chat-input-wrapper.suggestions-mode .quick-action-label {
+	max-width: 76px;
 }
 
 .framed-modal--recco {
@@ -2544,14 +2565,17 @@ body.prematch-prompt-only #start-btn {
 }
 
 .companion-chat-input {
-	flex: 1 1 auto;
-	max-width: 680px;
-	min-height: 52px;
-	max-height: 120px;
+	box-sizing: border-box;
+	grid-column: 2;
+	grid-row: 1;
+	width: 100%;
+	height: 74px;
+	min-height: 74px;
+	max-height: 74px;
 	padding: 12px 16px;
 	background: rgba(0, 0, 0, 0.72);
 	border: 1px solid #999;
-	border-radius: 8px;
+	border-radius: 8px 8px 0 8px;
 	color: #fff;
 	font-family: inherit;
 	font-size: 0.95rem;
@@ -2570,6 +2594,8 @@ body.prematch-prompt-only #start-btn {
 }
 
 .companion-send-button {
+	grid-column: 3;
+	grid-row: 1;
 	flex: none;
 	position: relative;
 	width: 120px;
@@ -2581,6 +2607,14 @@ body.prematch-prompt-only #start-btn {
 	cursor: pointer;
 	outline: 0;
 	transition: filter 0.15s ease-in-out;
+}
+
+.companion-context-shortcut {
+	grid-column: 1;
+	grid-row: 1;
+	width: 76px;
+	min-width: 76px;
+	align-self: end;
 }
 
 /* Both end caps at native scale, middle of the artwork cut out */
@@ -2795,21 +2829,13 @@ body.prematch-prompt-only #start-btn {
 	display: block;
 }
 
-/* Settings status speaks from the Dark Priest head on the persona toggle
-   (the switch button left of the chat input) as a speech bubble: green for
-   success, red for errors, neutral blue-grey for info. Anchored above the
-   button so it overlays the panel without pushing the layout around, and
-   stays visible on small screens where the lotus artwork shrinks away. */
-.persona-toggle-anchor {
-	position: relative;
-	flex: none;
-	display: inline-flex;
-}
-
+/* Settings status speaks from the suggestion control as a speech bubble. */
 .dark-priest-balloon {
 	position: absolute;
-	bottom: calc(100% + 12px);
-	left: -6px;
+	top: calc(100% + 12px);
+	right: auto;
+	bottom: auto;
+	left: 0;
 	width: max-content;
 	max-width: min(320px, 78vw);
 	box-sizing: border-box;
@@ -2847,21 +2873,22 @@ body.prematch-prompt-only #start-btn {
 	&::after {
 		content: '';
 		position: absolute;
-		top: 100%;
+		top: auto;
+		bottom: 100%;
 		left: 34px;
 		width: 0;
 		height: 0;
 		border-style: solid;
-		border-width: 14px 10px 0 10px;
-		border-color: #8fa3bf transparent transparent transparent;
+		border-width: 0 10px 14px 10px;
+		border-color: transparent transparent #8fa3bf transparent;
 	}
 
 	&.success::after {
-		border-top-color: #3fae6a;
+		border-bottom-color: #3fae6a;
 	}
 
 	&.error::after {
-		border-top-color: #d6625e;
+		border-bottom-color: #d6625e;
 	}
 }
 
@@ -2889,12 +2916,8 @@ body.prematch-prompt-only #start-btn {
 	}
 
 	.companion-chat-input-wrapper {
-		flex-wrap: wrap;
-	}
-
-	.persona-toggle {
-		width: 64px;
-		height: 64px;
+		grid-template-columns: 76px minmax(0, 1fr) 96px;
+		column-gap: 6px;
 	}
 
 	.dark-priest-balloon::after {
@@ -2948,10 +2971,6 @@ body.prematch-prompt-only #start-btn {
 		width: 64px;
 	}
 
-	.companion-chat-input {
-		min-height: 44px;
-	}
-
 	.companion-send-button {
 		width: 96px;
 	}
@@ -2968,6 +2987,39 @@ body.prematch-prompt-only #start-btn {
 	.companion-table td {
 		padding: 7px 8px;
 		font-size: 0.78rem;
+	}
+}
+
+@media (orientation: portrait) {
+	.companion-chat-input-wrapper.suggestions-mode .companion-quick-actions {
+		position: fixed;
+		top: 104px;
+		left: 10px;
+		bottom: 125px;
+		width: 76px;
+		max-width: 76px;
+		max-height: none;
+		margin: 0;
+		overflow-x: hidden;
+		overflow-y: auto;
+		z-index: 4;
+	}
+
+	.companion-chat-input-wrapper.suggestions-mode .quick-actions-grid {
+		flex-direction: column;
+		width: 76px;
+		gap: 8px;
+	}
+
+	.companion-chat-input-wrapper.suggestions-mode .quick-action-btn {
+		padding-top: 2px;
+		padding-bottom: 2px;
+	}
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+	.companion-chat-input-wrapper.suggestions-mode .companion-quick-actions {
+		left: 10px;
 	}
 }
 

@@ -64,10 +64,10 @@
 
 ## Companion Help
 
-Ancient Beast has two built-in companions that can help you learn the game and more. The big button to the left of the chat text area shows the current companion's head; click it to switch to the other one.
+Ancient Beast has two built-in companions that can help you learn the game and more. Click the large companion portrait to switch to the other one. While using Gargo, Menu stays in the website's upper-left corner. Settings sits to the left of Gargo's chat box; in Settings, Gargo occupies that same position to return to chat.
 
-### Swampler
-- Available before a match by clicking Swampler on the pre-match screen, and in-game by flipping to him.
+### Gargo
+- Available before a match by clicking Gargo on the pre-match screen, and in-game by flipping to him.
 - Friendly basic help with no LLM or API key needed: match setup, the Creature Browser (all 50 units across the seven sin realms), the tutorial, sandbox ideas (describe a scenario and he'll draft a preview), community links and project history.
 
 ### Dark Priest

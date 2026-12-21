@@ -65,7 +65,6 @@ export default function phaserAssetManifestPlugin({
 	// other UI art that is fetched on demand, and by the on-demand Phaser loaders
 	// (cardboards, backgrounds) that resolve a texture key to its URL.
 	urlDirs = [
-		'assets/agents',
 		'assets/cards',
 		'assets/drops',
 		'assets/icons',
