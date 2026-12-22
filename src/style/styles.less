@@ -978,7 +978,9 @@ div.section.info {
 	border: none;
 	height: 100%;
 	width: 100%;
-	background: url('assets/icons/close.svg');
+	background: url('assets/icons/close.svg') no-repeat center center;
+	background-size: 100% 100%;
+	background-origin: border-box;
 	transition: all 0.5s;
 	cursor: pointer;
 
@@ -993,6 +995,11 @@ div.section.info {
 	&:hover {
 		transform: rotate(-90deg);
 	}
+}
+
+#musicplayerwrapper .close-button {
+	position: relative;
+	z-index: 1;
 }
 
 // Time panic (#700): with a finite time pool, the close buttons of all views
@@ -6244,10 +6251,8 @@ body.devvit-mode .scrim {
 		flex: none !important;
 		border-radius: 50% !important;
 		box-shadow: none !important;
-		transform: none !important;
 		text-indent: -9999px !important;
 		line-height: 0 !important;
-		transition: none !important;
 	}
 
 	#dash #return .close-button::before,
@@ -6272,7 +6277,7 @@ body.devvit-mode .scrim {
 	#hotkeys .close-button:hover,
 	#ab-secret-view .close-button:hover,
 	#meta-powers-close-button.meta-powers-close-inline:hover {
-		transform: none !important;
+		transform: rotate(-90deg) !important;
 	}
 
 	#meta-powers-close-button.meta-powers-close-inline {
@@ -7487,8 +7492,6 @@ body.devvit-mode .scrim {
 		border: 0 !important;
 		border-radius: 50% !important;
 		box-shadow: none !important;
-		transform: none !important;
-		transition: none !important;
 	}
 }
 
@@ -7525,8 +7528,6 @@ body.devvit-mode .scrim {
 		background: url('assets/icons/close.svg') no-repeat center center !important;
 		background-size: 100% 100% !important;
 		box-shadow: none !important;
-		transform: none !important;
-		transition: none !important;
 	}
 
 	#dash #return .close-button::before,
@@ -7564,8 +7565,6 @@ body.devvit-mode .scrim {
 		background: url('assets/icons/close.svg') no-repeat center center !important;
 		background-size: 100% 100% !important;
 		box-shadow: none !important;
-		transform: none !important;
-		transition: none !important;
 		line-height: 0 !important;
 		text-indent: -9999px !important;
 	}
