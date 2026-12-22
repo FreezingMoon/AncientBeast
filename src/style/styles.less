@@ -1000,6 +1000,7 @@ div.section.info {
 #musicplayerwrapper .close-button {
 	position: relative;
 	z-index: 1;
+	transition: transform 0.5s;
 }
 
 // Time panic (#700): with a finite time pool, the close buttons of all views
@@ -5620,6 +5621,41 @@ body.devvit-mode .scrim {
 	}
 }
 
+@media screen and (max-width: 729px) {
+	#musicplayerwrapper .audio-player-controls {
+		--audio-player-scale: min(
+			1,
+			max(min(0.6, calc((100vw - 24px) / 593px)), calc((100vw - 136px) / 593px))
+		);
+		justify-content: center !important;
+	}
+
+	#musicplayerwrapper .audio-player-skin {
+		transform: none !important;
+		zoom: var(--audio-player-scale) !important;
+	}
+
+	#musicplayerwrapper .music-playlist {
+		top: calc(113.75px * var(--audio-player-scale));
+		width: calc(378px * var(--audio-player-scale));
+	}
+}
+
+// On very narrow screens, move the player below the close button instead of
+// shrinking its controls too far.
+@media screen and (max-width: 548px) {
+	#musicplayerwrapper .audio-player-controls {
+		margin-top: clamp(8px, calc(556px - 100vw), 64px) !important;
+	}
+}
+
+@media screen and (orientation: portrait) and (max-width: 548px) {
+	#musicplayerwrapper .framed-modal--fluid {
+		min-height: 0;
+		overflow-y: auto;
+	}
+}
+
 @media screen and (orientation: landscape) and (min-width: 401px) and (max-width: 700px) and (max-height: 499px) {
 	#dash.active #creaturerasterwrapper {
 		width: 50% !important;
@@ -7492,6 +7528,19 @@ body.devvit-mode .scrim {
 		border: 0 !important;
 		border-radius: 50% !important;
 		box-shadow: none !important;
+	}
+}
+
+// Leave room for the centered 593px player before reducing the close button.
+@media screen and (min-width: 701px) {
+	#musicplayerwrapper {
+		--audio-close-size: clamp(64px, calc((100vw - 593px) / 2), 100px);
+	}
+
+	#musicplayerwrapper .framed-modal__return,
+	#musicplayerwrapper .close-button {
+		width: var(--audio-close-size) !important;
+		height: var(--audio-close-size) !important;
 	}
 }
 
