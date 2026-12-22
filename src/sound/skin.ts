@@ -32,21 +32,16 @@ if (audioPlayer) {
 
 	const playBtn = audioPlayer.querySelector('.controls .toggle-play');
 	if (playBtn) {
-		playBtn.addEventListener(
-			'click',
-			() => {
-				if (skin.paused) {
-					playBtn.classList.remove('play');
-					playBtn.classList.add('pause');
-					skin.play();
-				} else {
-					playBtn.classList.remove('pause');
-					playBtn.classList.add('play');
-					skin.pause();
-				}
-			},
-			false,
-		);
+		const syncPlayButton = () => {
+			playBtn.classList.toggle('play', skin.paused);
+			playBtn.classList.toggle('pause', !skin.paused);
+			const label = skin.paused ? 'Play music' : 'Pause music';
+			playBtn.setAttribute('aria-label', label);
+			playBtn.setAttribute('title', label);
+		};
+		skin.addEventListener('play', syncPlayButton);
+		skin.addEventListener('pause', syncPlayButton);
+		syncPlayButton();
 	}
 }
 

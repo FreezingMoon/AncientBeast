@@ -24,6 +24,7 @@ import { capitalize } from '../utility/string';
 import { throttle } from 'underscore';
 import { DEBUG_DISABLE_HOTKEYS } from '../debug';
 import { cycleAudioMode as cycleSoundAudioMode } from '../sound/soundsys';
+import { syncVolumeLabelPosition } from '../sound/musicplayer';
 import Game from '../game';
 import { CreatureType } from '../data';
 import { getAvatarSet } from '../style/avatar-styles';
@@ -1377,6 +1378,7 @@ export class UI {
 		const slider = document.getElementById('sfx') as HTMLInputElement;
 		if (slider) {
 			slider.value = String(game.soundsys.sfxLevel ?? 1);
+			syncVolumeLabelPosition(slider);
 			slider.addEventListener(
 				'input',
 				() => (game.soundsys.allEffectsMultiplier = parseFloat(slider.value)),
@@ -4303,6 +4305,7 @@ export class UI {
 		}
 
 		$musicPlayerWrapper.addClass('hide');
+		this.game.soundsys?.musicPlayer.closePlaylist();
 		this.musicPlayerOpenCollectiveBanner.onViewClose();
 		this.tutorial?.syncOverlayVisibility();
 	}
