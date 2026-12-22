@@ -209,50 +209,52 @@ export class CompanionView {
 								<div class="companion-tables-container"></div>
 							</div>
 							<div class="companion-tab-panel" data-panel="settings">
-						<div class="dark-priest-view">
-							<div class="companion-lotus settings-lotus">
-								<button class="companion-persona-switch" type="button">
-									<img class="dark-priest-lotus-img settings-lotus-img" alt="Switch companion">
-								</button>
+								<div class="dark-priest-view">
+									<div class="companion-lotus settings-lotus">
+										<button class="companion-persona-switch" type="button">
+											<img class="dark-priest-lotus-img settings-lotus-img" alt="Switch companion">
+										</button>
+									</div>
+									<div class="companion-settings-container"></div>
+								</div>
 							</div>
-							<div class="companion-settings-container"></div>
 						</div>
-							</div>
-						</div>
-						<div class="companion-chat-input-wrapper">
-							<span class="companion-menu-anchor">
+						<div class="companion-anchored-bottom">
+							<div class="companion-chat-input-wrapper">
+								<span class="companion-menu-anchor">
+									<button
+										class="quick-action-btn companion-menu-btn"
+										type="button"
+										aria-controls="companion-quick-actions"
+										aria-expanded="false"
+										aria-label="Show companion menu"
+									>
+										<img class="quick-action-img companion-menu-icon" src="${getUrl(
+											'icons/menu',
+										)}" alt="" aria-hidden="true" width="56" height="56">
+										<span class="quick-action-label companion-menu-label">Menu</span>
+									</button>
+									<div
+										id="companion-settings-status"
+										class="settings-status dark-priest-balloon"
+										role="status"
+										aria-live="polite"
+									></div>
+								</span>
+								<div id="companion-quick-actions" class="companion-quick-actions"></div>
+								<textarea class="companion-chat-input" placeholder="Ask Gargo..." aria-label="Chat input"></textarea>
+								<button class="companion-send-button" aria-label="Send"><span class="companion-send-arrow">➤</span></button>
 								<button
-									class="quick-action-btn companion-menu-btn"
+									class="quick-action-btn companion-context-shortcut"
 									type="button"
-									aria-controls="companion-quick-actions"
-									aria-expanded="false"
-									aria-label="Show companion menu"
+									aria-label="Open AI settings"
 								>
-									<img class="quick-action-img companion-menu-icon" src="${getUrl(
-										'icons/menu',
+									<img class="quick-action-img companion-context-shortcut-icon" src="${getUrl(
+										'icons/settings',
 									)}" alt="" aria-hidden="true" width="56" height="56">
-									<span class="quick-action-label companion-menu-label">Menu</span>
+									<span class="quick-action-label companion-context-shortcut-label">Settings</span>
 								</button>
-								<div
-									id="companion-settings-status"
-									class="settings-status dark-priest-balloon"
-									role="status"
-									aria-live="polite"
-								></div>
-							</span>
-							<div id="companion-quick-actions" class="companion-quick-actions"></div>
-							<textarea class="companion-chat-input" placeholder="Ask Gargo..." aria-label="Chat input"></textarea>
-							<button class="companion-send-button" aria-label="Send"><span class="companion-send-arrow">➤</span></button>
-							<button
-								class="quick-action-btn companion-context-shortcut"
-								type="button"
-								aria-label="Open AI settings"
-							>
-								<img class="quick-action-img companion-context-shortcut-icon" src="${getUrl(
-									'icons/settings',
-								)}" alt="" aria-hidden="true" width="56" height="56">
-								<span class="quick-action-label companion-context-shortcut-label">Settings</span>
-							</button>
+							</div>
 						</div>
 					</section>
 				</div>
@@ -2235,6 +2237,7 @@ export class CompanionView {
 		this.renderSettingsIfNeeded();
 		this.$overlay?.css('display', 'flex');
 		this.$panel?.addClass('open');
+		$j('body').addClass('companion-overlay-open');
 		this.isOpen = true;
 		this.pauseLocalGameForCompanion();
 		this.focusChatInput();
@@ -2244,6 +2247,7 @@ export class CompanionView {
 		if (!this.isOpen) return;
 		this.$overlay?.hide();
 		this.$panel?.removeClass('open');
+		$j('body').removeClass('companion-overlay-open');
 		this.isOpen = false;
 		this.resumeLocalGameFromCompanion();
 		this.onClose?.();
