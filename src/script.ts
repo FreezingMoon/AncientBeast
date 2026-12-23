@@ -659,13 +659,35 @@ $j(() => {
 		].includes(input.type);
 	};
 
-	const togglePlayer = (index: number) => {
-		const $player = $j(`#player${index}`);
-		if ($player.length === 0) {
+	const cyclePlayerSlot = (index: number) => {
+		const select = document.querySelector<HTMLSelectElement>(
+			`.playerSlot[data-slot="${index}"] .playerSlot__select`,
+		);
+		if (!select) {
 			return;
 		}
 
-		$player.prop('checked', !$player.prop('checked')).trigger('change');
+		const enabledOptions = Array.from(select.options).filter((option) => !option.disabled);
+		const selectedIndex = enabledOptions.findIndex((option) => option.value === select.value);
+		const nextOption = enabledOptions[(selectedIndex + 1) % enabledOptions.length];
+		if (!nextOption) {
+			return;
+		}
+
+		select.value = nextOption.value;
+		$j(select).trigger('change');
+	};
+
+	const toggleFourPlayerBots = () => {
+		const selects = Array.from(document.querySelectorAll<HTMLSelectElement>('.playerSlot__select'));
+		const allBots = selects.every((select) => select.value === 'bot');
+		const values = allBots ? ['local', 'bot', 'closed', 'closed'] : ['bot', 'bot', 'bot', 'bot'];
+
+		selects.forEach((select, index) => {
+			select.value = values[index] ?? select.value;
+			$j(select).trigger('change');
+		});
+		$j(allBots ? '#p2' : '#p4').trigger('click');
 	};
 
 	const startScreenHotkeys = {
@@ -748,7 +770,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(1);
+				cyclePlayerSlot(0);
 			},
 		},
 		Digit2: {
@@ -756,7 +778,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(2);
+				cyclePlayerSlot(1);
 			},
 		},
 		Digit3: {
@@ -764,7 +786,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(3);
+				cyclePlayerSlot(2);
 			},
 		},
 		Digit4: {
@@ -772,7 +794,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(4);
+				cyclePlayerSlot(3);
 			},
 		},
 		Numpad1: {
@@ -780,7 +802,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(1);
+				cyclePlayerSlot(0);
 			},
 		},
 		Numpad2: {
@@ -788,7 +810,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(2);
+				cyclePlayerSlot(1);
 			},
 		},
 		Numpad3: {
@@ -796,7 +818,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(3);
+				cyclePlayerSlot(2);
 			},
 		},
 		Numpad4: {
@@ -804,7 +826,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(4);
+				cyclePlayerSlot(3);
 			},
 		},
 		Backquote: {
@@ -812,12 +834,7 @@ $j(() => {
 				return !isTyping(event) && !$j('#p4').prop('disabled');
 			},
 			keyDownAction() {
-				const currentMode = $j('input[name="gameMode"]:checked').val();
-				if (currentMode === '2') {
-					$j('#p4').trigger('click');
-				} else {
-					$j('#p2').trigger('click');
-				}
+				toggleFourPlayerBots();
 			},
 		},
 	};
