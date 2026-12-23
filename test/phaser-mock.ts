@@ -86,13 +86,20 @@ class FilterControllerMock {
 	ignoreDestroy = false;
 	camera: unknown;
 	renderNode: string;
+	paddingOverride = { x: 0, y: 0, width: 0, height: 0 };
 
 	constructor(camera: unknown, renderNode: string) {
 		this.camera = camera;
 		this.renderNode = renderNode;
 	}
 
-	setPaddingOverride(): this {
+	setPaddingOverride(left = 0, top = 0, right = left, bottom = top): this {
+		this.paddingOverride = {
+			x: left,
+			y: top,
+			width: right - left,
+			height: bottom - top,
+		};
 		return this;
 	}
 

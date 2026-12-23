@@ -18,7 +18,6 @@ const GREATER_PYRE_DURATION_MS = 1_100;
 const GREATER_PYRE_ATTACK_MS = 140;
 const GREATER_PYRE_RELEASE_MS = 320;
 const GREATER_PYRE_STRETCH = 0.18;
-const GREATER_PYRE_TOP_PADDING_PX = 28;
 const FILTER_NODE = 'FilterAbolishedCrownFireGreaterPyreStretchV11';
 
 type Point = { x: number; y: number };
@@ -329,7 +328,7 @@ function attachCardboardFilter(
 	controller.time = 0;
 	controller.phase = phase;
 	controller.stretch = 0;
-	controller.setPaddingOverride(0, -GREATER_PYRE_TOP_PADDING_PX, 0, 0);
+	controller.setPaddingOverride();
 	nativeSprite.filters.internal.add(controller);
 	return controller;
 }

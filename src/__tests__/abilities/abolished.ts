@@ -79,6 +79,7 @@ type AbolishedFilterControllerMock = {
 	time: number;
 	phase: number;
 	stretch: number;
+	paddingOverride: { x: number; y: number; width: number; height: number };
 	maskTexture: unknown;
 	destroy: () => void;
 };
@@ -357,6 +358,7 @@ describe('Abolished cardboard flame', () => {
 		const controller = sprite.filters?.internal.list[0] as AbolishedFilterControllerMock;
 		expect(controller).toBeDefined();
 		expect(controller.time).toEqual(expect.any(Number));
+		expect(controller.paddingOverride).toEqual({ x: 0, y: 0, width: 0, height: 0 });
 
 		const Node = nodeConstructors.get('FilterAbolishedCrownFireGreaterPyreStretchV11');
 		expect(Node).toBeDefined();
