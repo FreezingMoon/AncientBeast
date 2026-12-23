@@ -135,7 +135,6 @@ export function installPreMatchScreenSwitcher({
 	};
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (
-			event.code !== 'Space' ||
 			!event.ctrlKey ||
 			event.shiftKey ||
 			event.altKey ||
@@ -144,12 +143,25 @@ export function installPreMatchScreenSwitcher({
 		) {
 			return;
 		}
-		event.preventDefault();
-		if (!event.repeat) {
-			next();
+		if (event.code === 'Space') {
+			event.preventDefault();
+			if (!event.repeat) {
+				next();
+			}
+			return;
+		}
+		if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && !event.repeat) {
+			showCtrlPreview();
+		}
+	};
+
+	const onKeyUp = (event: KeyboardEvent) => {
+		if (event.code === 'ControlLeft' || event.code === 'ControlRight') {
+			hideCtrlPreview();
 		}
 	};
 	let previewTargets: HTMLElement[] = [];
+	let ctrlPreviewTargets: HTMLElement[] = [];
 
 	const targetsByLogo = new Map(
 		logos.map((logo) => {
@@ -160,18 +172,33 @@ export function installPreMatchScreenSwitcher({
 			return [logo, targets] as const;
 		}),
 	);
-	const hidePreview = () => {
-		for (const target of previewTargets) {
-			target.classList.remove(PREVIEW_HIDDEN_CLASS);
+	const allPreviewTargets = [
+		...new Set([...logos.flatMap((logo) => targetsByLogo.get(logo) ?? []), ...additionalTargets]),
+	];
+	const applyPreview = () => {
+		for (const target of allPreviewTargets) {
+			if (previewTargets.includes(target) || ctrlPreviewTargets.includes(target)) {
+				target.classList.add(PREVIEW_HIDDEN_CLASS);
+			} else {
+				target.classList.remove(PREVIEW_HIDDEN_CLASS);
+			}
 		}
+	};
+	const hidePreview = () => {
 		previewTargets = [];
+		applyPreview();
 	};
 	const showPreview = (logo: HTMLElement) => {
-		hidePreview();
 		previewTargets = targetsByLogo.get(logo) ?? [];
-		for (const target of previewTargets) {
-			target.classList.add(PREVIEW_HIDDEN_CLASS);
-		}
+		applyPreview();
+	};
+	const showCtrlPreview = () => {
+		ctrlPreviewTargets = allPreviewTargets;
+		applyPreview();
+	};
+	const hideCtrlPreview = () => {
+		ctrlPreviewTargets = [];
+		applyPreview();
 	};
 	const onMouseEnter = (event: Event) => showPreview(event.currentTarget as HTMLElement);
 
@@ -183,6 +210,7 @@ export function installPreMatchScreenSwitcher({
 		logo.addEventListener('mouseleave', hidePreview);
 	}
 	window.addEventListener('keydown', onKeyDown);
+	window.addEventListener('keyup', onKeyUp);
 
 	return {
 		get currentScreen() {
@@ -190,6 +218,8 @@ export function installPreMatchScreenSwitcher({
 		},
 		destroy: () => {
 			window.removeEventListener('keydown', onKeyDown);
+			window.removeEventListener('keyup', onKeyUp);
+			ctrlPreviewTargets = [];
 			hidePreview();
 			for (const logo of logos) {
 				logo.removeEventListener('click', onClick);

@@ -199,6 +199,59 @@ describe('pre-match screen switcher', () => {
 		switcher.destroy();
 	});
 
+	test('fades sibling UI while holding Ctrl and restores on release', () => {
+		const background = document.createElement('div');
+		const setup = document.createElement('div');
+		const logo = document.createElement('div');
+		const controls = document.createElement('div');
+		const loader = document.createElement('div');
+		setup.append(logo, controls);
+		background.append(loader, setup);
+
+		const switcher = installPreMatchScreenSwitcher({
+			background,
+			logos: [logo],
+			screens: [DEFAULT_PRE_MATCH_SCREEN],
+			keyboardShortcutActive: () => true,
+			resolveUrl: (screen) => screen,
+		});
+
+		window.dispatchEvent(
+			new KeyboardEvent('keydown', { code: 'ControlLeft', ctrlKey: true, cancelable: true }),
+		);
+
+		expect(controls.classList.contains('pre-match-preview-hidden')).toBe(true);
+		expect(loader.classList.contains('pre-match-preview-hidden')).toBe(true);
+		expect(logo.classList.contains('pre-match-preview-hidden')).toBe(false);
+
+		window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ControlLeft', ctrlKey: false }));
+
+		expect(controls.classList.contains('pre-match-preview-hidden')).toBe(false);
+		expect(loader.classList.contains('pre-match-preview-hidden')).toBe(false);
+		switcher.destroy();
+	});
+
+	test('Ctrl+Space still cycles screens', () => {
+		const background = document.createElement('div');
+		const logo = document.createElement('div');
+		background.append(logo);
+		const switcher = installPreMatchScreenSwitcher({
+			background,
+			logos: [logo],
+			screens: [DEFAULT_PRE_MATCH_SCREEN, 'Battle One'],
+			keyboardShortcutActive: () => true,
+			storage: null,
+			resolveUrl: (screen) => screen,
+		});
+
+		window.dispatchEvent(
+			new KeyboardEvent('keydown', { code: 'Space', ctrlKey: true, cancelable: true }),
+		);
+		expect(switcher.currentScreen).toBe('Battle One');
+
+		switcher.destroy();
+	});
+
 	test('requires Reaper so the default can never silently change', () => {
 		const background = document.createElement('div');
 
