@@ -46,6 +46,22 @@
 						</div>
 						<form id="gameSetup">
 							<div class="game-options border-frame">
+								<svg class="player-slot-icon-tints" width="0" height="0" aria-hidden="true" focusable="false">
+									<defs>
+										<filter id="player-slot-red-tint" color-interpolation-filters="sRGB">
+											<feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0 0.070867 0.2384 0.024067 0 0 0.070867 0.2384 0.024067 0 0 0 0 0 1 0" />
+										</filter>
+										<filter id="player-slot-blue-tint" color-interpolation-filters="sRGB">
+											<feColorMatrix type="matrix" values="0.070867 0.2384 0.024067 0 0 0.155907 0.52448 0.052947 0 0 0.2126 0.7152 0.0722 0 0 0 0 0 1 0" />
+										</filter>
+										<filter id="player-slot-green-tint" color-interpolation-filters="sRGB">
+											<feColorMatrix type="matrix" values="0.070867 0.2384 0.024067 0 0 0.2126 0.7152 0.0722 0 0 0.070867 0.2384 0.024067 0 0 0 0 0 1 0" />
+										</filter>
+										<filter id="player-slot-orange-tint" color-interpolation-filters="sRGB">
+											<feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0 0.105883 0.356198 0.035958 0 0 0 0 0 0 0 0 0 0 1 0" />
+										</filter>
+									</defs>
+								</svg>
 								<div class="game-options__row">
 									<div class="playerSlot" data-slot="0" data-selected-label="Local" style="--slot-color:#f55;">
 										<span class="playerSlot__tag"><span class="playerSlot__icon" aria-hidden="true">❤️</span>Red</span>
@@ -59,6 +75,7 @@
 											<option value="1" selected>Mirror</option>
 											<option value="2" disabled>Revive</option>
 											<option value="3" disabled>Clones</option>
+											<option value="4" disabled>Sinner</option>
 										</select>
 									</div>
 									<div class="gameOption gameOption--compact" id="plasmaPoints" data-selected-label="30">
@@ -103,13 +120,13 @@
 										</select>
 									</div>
 									<div class="playerSlot" data-slot="1" data-selected-label="Droid" style="--slot-color:#5bf;">
-										<span class="playerSlot__tag"><span class="playerSlot__icon" aria-hidden="true">🔵</span>Blue</span>
+										<span class="playerSlot__tag"><span class="playerSlot__icon playerSlot__icon--player-color" aria-hidden="true">🤖</span>Blue</span>
 										<select class="playerSlot__select" name="playerSlot1" aria-label="Blue player slot" data-default-value="bot"></select>
 									</div>
 								</div>
 								<div class="game-options__row">
 									<div class="playerSlot" data-slot="2" data-selected-label="Closed" style="--slot-color:#5f5;">
-										<span class="playerSlot__tag"><span class="playerSlot__icon" aria-hidden="true">🟩</span>Green</span>
+										<span class="playerSlot__tag"><span class="playerSlot__icon playerSlot__icon--player-color" aria-hidden="true">✖️</span>Green</span>
 										<select class="playerSlot__select" name="playerSlot2" aria-label="Green player slot" data-default-value="closed"></select>
 									</div>
 									<div class="gameOption gameOption--compact" id="idleDemo" data-selected-label="Enabled">
@@ -153,18 +170,19 @@
 										</select>
 									</div>
 									<div class="playerSlot" data-slot="3" data-selected-label="Closed" style="--slot-color:#ff7f00;">
-										<span class="playerSlot__tag"><span class="playerSlot__icon" aria-hidden="true">🟧</span>Orange</span>
+										<span class="playerSlot__tag"><span class="playerSlot__icon playerSlot__icon--player-color" aria-hidden="true">✖️</span>Orange</span>
 										<select class="playerSlot__select" name="playerSlot3" aria-label="Orange player slot" data-default-value="closed"></select>
 									</div>
 								</div>
 								<div class="prematch-hidden-drivers">
 									<template id="playerSlotOptions">
-										<option value="local">Local</option>
-										<option value="bot">Droid</option>
-										<option value="closed">Closed</option>
-										<option value="remote" disabled>Remote</option>
-										<option value="llm" disabled>Model</option>
-										<option value="scan" disabled>Scan</option>
+										<button type="button"><selectedcontent></selectedcontent></button>
+										<option value="local" data-label="Local">🩶 Local</option>
+										<option value="bot" data-label="Droid"><span class="playerSlotOption__icon playerSlotOption__icon--monochrome">🤖</span> Droid</option>
+										<option value="llm" data-label="Model" disabled>💀 Model</option>
+										<option value="remote" data-label="Online" disabled>🔘 Online</option>
+										<option value="scan" data-label="Quick" disabled>⬜ Quick</option>
+										<option value="closed" data-label="Closed">✖️ Closed</option>
 									</template>
 									<input type="radio" id="p2" name="gameMode" value="2" checked>
 									<input type="radio" id="p4" name="gameMode" value="4">

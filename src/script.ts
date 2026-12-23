@@ -249,11 +249,11 @@ function bindPreMatchSettingsPersistence(): void {
 
 const PLAYER_SLOT_ICON_KINDS = {
 	local: 'heart',
-	remote: 'heart',
-	bot: 'circle',
-	llm: 'circle',
+	remote: 'circle',
+	bot: 'robot',
+	llm: 'skull',
 	scan: 'square',
-	closed: 'square',
+	closed: 'cross',
 } as const;
 
 const PLAYER_SLOT_ICONS = [
@@ -272,7 +272,19 @@ function updatePlayerSlotIcon(select: HTMLSelectElement, card: HTMLElement): voi
 		throw new Error(`[Pre-match] Invalid icon configuration for ${select.name}.`);
 	}
 
-	icon.textContent = icons[PLAYER_SLOT_ICON_KINDS[select.value]];
+	const iconKind = PLAYER_SLOT_ICON_KINDS[select.value];
+	icon.classList.toggle(
+		'playerSlot__icon--player-color',
+		iconKind === 'robot' || iconKind === 'skull' || iconKind === 'cross',
+	);
+	icon.textContent =
+		iconKind === 'robot'
+			? '🤖'
+			: iconKind === 'skull'
+			? '💀'
+			: iconKind === 'cross'
+			? '✖️'
+			: icons[iconKind];
 }
 
 function updatePreMatchSelectText(select: HTMLSelectElement): void {
@@ -281,7 +293,8 @@ function updatePreMatchSelectText(select: HTMLSelectElement): void {
 		throw new Error('[Pre-match] Select is missing its settings card.');
 	}
 
-	card.dataset.selectedLabel = select.selectedOptions[0]?.text.trim() ?? '';
+	const selectedOption = select.selectedOptions[0];
+	card.dataset.selectedLabel = selectedOption?.dataset.label ?? selectedOption?.text.trim() ?? '';
 	if (card.classList.contains('playerSlot')) {
 		updatePlayerSlotIcon(select, card);
 	}
