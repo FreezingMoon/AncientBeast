@@ -1,4 +1,4 @@
-import { locationPaths } from '../assets/index';
+import { locationPaths, screenPaths } from '../assets/index';
 
 // Import jQuery related stuff
 import $j from 'jquery';
@@ -51,6 +51,8 @@ import {
 	restoreLegacyPlayerSlots,
 	type PlayerSlotType,
 } from './ui/player-slots';
+import { installPreMatchScreenSwitcher } from './ui/pre-match-screen';
+import { getUrl } from './assets';
 
 const PRE_MATCH_SETTINGS_STORAGE_KEY = 'ab:pre-match-settings';
 
@@ -742,8 +744,8 @@ $j(() => {
 
 	const startScreenHotkeys = {
 		Space: {
-			keyDownTest() {
-				return true;
+			keyDownTest(event) {
+				return !(event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey);
 			},
 			keyDownAction(event) {
 				if (DEBUG && event.shiftKey) {
@@ -1308,9 +1310,20 @@ $j(() => {
 		G.lobby.updateLobbyConfig(config);
 	});
 
-	$j('#gameTitle').on('click', () => {
-		beastAudio.playBeast();
-	});
+	const matchMakingScreen = document.querySelector<HTMLElement>('#matchMaking');
+	if (matchMakingScreen) {
+		installPreMatchScreenSwitcher({
+			background: matchMakingScreen,
+			logos: Array.from(document.querySelectorAll<HTMLElement>('#gameTitle, #devvitTitle')),
+			screens: screenPaths,
+			additionalTargets: Array.from(document.querySelectorAll<HTMLElement>('#buildBadge')),
+			keyboardShortcutActive: () => G.gameState === 'initialized',
+			onLogoRightClick: () => beastAudio.playBeast(),
+			resolveUrl: (screen) => getUrl(`interface/screens/${screen}`),
+		});
+	} else {
+		console.error('[PreMatchScreen] Missing #matchMaking background');
+	}
 
 	const startGame = () => {
 		if (G.lobby) {

@@ -51,7 +51,7 @@
 	top: 0;
 	z-index: 98;
 	text-align: center;
-	background: black url('assets/interface/bgs/Reaper.jpg') no-repeat center top;
+	background: black url('assets/interface/screens/Reaper.jpg') no-repeat center top;
 	background-size: cover;
 	color: white;
 	overflow-x: hidden;
@@ -102,11 +102,22 @@ div#pre-match:focus {
 }
 
 body {
-	background: black url('assets/interface/bgs/skulls.jpg') repeat;
+	background: black url('assets/interface/skulls.jpg') repeat;
 	margin: 0;
 	overflow: hidden;
 	padding: 0;
 	font-family: 'Play', sans-serif;
+}
+
+.pre-match-preview-fade {
+	transition: opacity 0.3s ease, visibility 0s !important;
+}
+
+.pre-match-preview-hidden {
+	opacity: 0 !important;
+	visibility: hidden !important;
+	pointer-events: none !important;
+	transition: opacity 0.3s ease, visibility 0s linear 0.3s !important;
 }
 
 /* Desktop: ensure websiteButton stays hidden (only gameTitle shows) */
@@ -1875,7 +1886,7 @@ a {
 
 @media (max-height: 555px) and (max-width: 1023px) {
 	#matchMaking {
-		background: black url('assets/interface/bgs/skulls.jpg') repeat;
+		background: black url('assets/interface/skulls.jpg') repeat !important;
 	}
 }
 
@@ -2265,12 +2276,19 @@ a {
 	gap: 6px;
 
 	#devvitTitle {
+		cursor: pointer;
+
 		img {
 			display: block;
 			margin: 0 auto;
 			max-width: 300px;
 			width: 100%;
 			height: auto;
+			transition: filter 0.15s ease;
+		}
+
+		&:hover img {
+			filter: brightness(120%);
 		}
 	}
 
@@ -2445,11 +2463,13 @@ body:not(.in-game).companion-overlay-open .companion-overlay {
 @media (prefers-reduced-motion: reduce) {
 	#gameSetupContainer,
 	#portrait-logo,
+	.pre-match-preview-fade,
+	.pre-match-preview-hidden,
 	body.companion-overlay-open #gameSetupContainer,
 	body.companion-overlay-open #fullscreen,
 	body.companion-overlay-open #version,
 	body:not(.in-game).companion-overlay-open #portrait-logo {
-		transition: none;
+		transition: none !important;
 	}
 }
 

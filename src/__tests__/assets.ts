@@ -34,6 +34,7 @@ function readOption(name: string): string[] {
 
 const assetFiles = readOption('assetFiles');
 const assetDirs = readOption('assetDirs');
+const screenDirs = readOption('screenDirs');
 
 /** Recursively list the files under `dir` as repo-relative, slash-separated paths. */
 function walk(dir: string): string[] {
@@ -158,6 +159,14 @@ describe('literal Phaser texture keys in source', () => {
 });
 
 describe('on-demand texture sources', () => {
+	test('the pre-match screen directory includes the Reaper default', () => {
+		const screens = screenDirs.flatMap(walk).map(textureKeyOf);
+
+		expect(screens).toContain('Reaper');
+		expect(screens.length).toBeGreaterThan(1);
+		expect(onDemandDirs).toContain('assets/interface');
+	});
+
 	test('cardboards are published so a lazy load can resolve them', () => {
 		expect(onDemandDirs).toContain('assets/units/cardboards');
 	});

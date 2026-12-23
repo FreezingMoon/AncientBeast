@@ -15,7 +15,7 @@
 				height: 100%;
 				width: 100%;
 				font-family: 'Play', sans-serif;
-				background: black url('<%= require('assets/interface/bgs/skulls.jpg') %>') repeat;
+				background: black url('<%= require('assets/interface/skulls.jpg') %>') repeat;
 				overflow: hidden;
 				padding: 0;
 				color: white;
@@ -30,16 +30,36 @@
 				top: 0;
 				z-index: 98;
 				text-align: center;
-				background: black url('<%= require('platforms/devvit/assets/interface/splash.jpg') %>') no-repeat center;
+				background: black url('<%= require('assets/interface/screens/Reaper.jpg') %>') no-repeat center;
 				background-size: cover;
 				background-position: center;
 				overflow: auto;
+			}
+			.pre-match-preview-fade {
+				transition: opacity 0.3s ease, visibility 0s !important;
+			}
+			.pre-match-preview-hidden {
+				opacity: 0 !important;
+				visibility: hidden !important;
+				pointer-events: none !important;
+				transition: opacity 0.3s ease, visibility 0s linear 0.3s !important;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.pre-match-preview-fade,
+				.pre-match-preview-hidden {
+					transition: none !important;
+				}
 			}
 			#gameSetupContainer {
 				display: flex;
 				flex-direction: column;
 				height: 100vh;
 				caret-color: transparent;
+			}
+			@media (max-height: 555px) and (max-width: 1023px) {
+				#matchMaking {
+					background: black url('<%= require('assets/interface/skulls.jpg') %>') repeat !important;
+				}
 			}
 			#pre-match {
 				flex: 1;
@@ -60,6 +80,11 @@
 				max-width: 300px;
 				width: 100%;
 				height: auto;
+				cursor: pointer;
+				transition: filter 0.15s ease;
+			}
+			#devvitTitle:hover img {
+				filter: brightness(120%);
 			}
 			.lobby-row {
 				display: flex;
