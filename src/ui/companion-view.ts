@@ -859,7 +859,7 @@ export class CompanionView {
 				} else {
 					this.talk(
 						'How do I learn the game?',
-						'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, keep Red set to Local, set Blue to Bot, and leave unused Green and Orange slots Closed. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
+						'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against droids, keep Red set to Local, set Blue to Droid, and leave unused Green and Orange slots Closed. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
 					);
 				}
 				break;
@@ -926,17 +926,17 @@ export class CompanionView {
 				break;
 			case 'legal-actions':
 				this.addAssistantMessage(
-					'Legal actions analysis requires a connected LLM provider. Configure one in the Dark Priest tab.',
+					'Legal actions analysis requires a connected model provider. Configure one in the Dark Priest tab.',
 				);
 				break;
 			case 'threat-summary':
 				this.addAssistantMessage(
-					'Threat summary requires a connected LLM provider. Configure one in the Dark Priest tab.',
+					'Threat summary requires a connected model provider. Configure one in the Dark Priest tab.',
 				);
 				break;
 			case 'recommendation':
 				this.addAssistantMessage(
-					'Tactical recommendations require a connected LLM provider. Configure one in the Dark Priest tab.',
+					'Tactical recommendations require a connected model provider. Configure one in the Dark Priest tab.',
 				);
 				break;
 		}
@@ -1045,7 +1045,10 @@ export class CompanionView {
 		const $container = this.$overlay?.find('.companion-tables-container');
 		if (!$container || !this.game) return;
 
-		const players = this.game.players?.filter((p: any) => p) || [];
+		const players =
+			this.game.players?.filter(
+				(player: any) => player && !this.game.isPlayerSlotClosed?.(player.id),
+			) || [];
 		let html = `
 			<table class="companion-table">
 				<thead>
@@ -1054,7 +1057,8 @@ export class CompanionView {
 				<tbody>
 		`;
 
-		players.forEach((p: any, i: number) => {
+		players.forEach((p: any) => {
+			const i = p.id;
 			const aliveCreatures =
 				this.game.creatures?.filter((c: any) => c && c.team === i && !c.dead && !c.temp) || [];
 			const totalHp = aliveCreatures.reduce((sum: number, c: any) => sum + c.health, 0);
@@ -1209,7 +1213,7 @@ export class CompanionView {
 			<div class="settings-section">
 				<div class="setting-row-group">
 				<div class="setting-row">
-					<label>LLM Provider</label>
+					<label>Model Provider</label>
 					<select id="companion-provider-select">
 		`;
 
@@ -2031,7 +2035,7 @@ export class CompanionView {
 			this.addAssistantMessage(this.creatureRosterText());
 		} else if (/(tutorial|learn|how do i play|first match)/.test(text)) {
 			this.addAssistantMessage(
-				'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, keep Red set to Local, set Blue to Bot, and leave unused Green and Orange slots Closed. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
+				'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against droids, keep Red set to Local, set Blue to Droid, and leave unused Green and Orange slots Closed. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
 			);
 		} else if (/(setup|set up|match|plasma|points|1v1|2v2|game mode|turn time)/.test(text)) {
 			this.addAssistantMessage(this.setupSummaryText());
@@ -2084,7 +2088,7 @@ export class CompanionView {
 
 		if (!isProviderConfigured(this.providerSettings)) {
 			this.addAssistantMessage(
-				'Please add an LLM API key first (switch to the Dark Priest and type it into the chat input) if you want LLM replies. I can still help with deterministic features like the Creature Browser and game setup!',
+				'Please add a model API key first (switch to the Dark Priest and type it into the chat input) if you want model replies. I can still help with deterministic features like the Creature Browser and game setup!',
 			);
 			return;
 		}
@@ -2116,12 +2120,12 @@ export class CompanionView {
 			]);
 			this.addAssistantMessage(
 				reply ||
-					'The provider returned an empty reply. Try rephrasing, or check the model in the LLM settings.',
+					'The provider returned an empty reply. Try rephrasing, or check the model in the model settings.',
 			);
 		} catch (e) {
 			const detail = e instanceof Error ? e.message : String(e);
 			this.addAssistantMessage(
-				`LLM request failed (${detail}). Check your API key and provider/model in the LLM settings, then try again.`,
+				`Model request failed (${detail}). Check your API key and provider/model in the model settings, then try again.`,
 			);
 		}
 	}
@@ -2887,7 +2891,7 @@ export async function executeSandboxScenario(
 	if (game?.multiplayer) throw new Error('sandbox scenarios can only be built in a local match');
 	await waitForSandboxGame(game);
 
-	const players = game.players;
+	const players = game.players.filter((player: any) => !game.isPlayerSlotClosed?.(player.id));
 	const casterPlayer = players.find((player: any) => player?.controller !== 'bot') ?? players[0];
 	const targetPlayer =
 		players.find((player: any) => player !== casterPlayer && player?.controller === 'bot') ??
@@ -3747,7 +3751,7 @@ export async function executeSandboxScenario(
 			'• The targets march toward your caster on their turns, spending their movement points, and stop once they are next to it.',
 		);
 	} else if (scenario.targets.length) {
-		lines.push('• The targets are bot-controlled and will fight back.');
+		lines.push('• The targets are droid-controlled and will fight back.');
 	}
 	if (scenario.restoration !== 'none') {
 		lines.push(

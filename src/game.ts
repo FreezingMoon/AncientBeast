@@ -50,7 +50,7 @@ import type { AuthoritativeState, Intent } from './multiplayer/authoritative';
 import type { AbilityTarget } from './multiplayer/types';
 import { getVisibilityAwareDelay } from './utility/time';
 import { DEBUG_DISABLE_GAME_STATUS_CONSOLE_LOG, DEBUG_DISABLE_MUSIC } from './debug';
-import { Point, configure as configurePointFacade } from './utility/pointfacade';
+import { configure as configurePointFacade } from './utility/pointfacade';
 import { full as version } from './utility/version';
 import { Ability } from './ability';
 import { Effect } from './effect';
@@ -60,6 +60,7 @@ import { Drop } from './drop';
 import { CreatureType, Realm, UnitData } from './data';
 import { setAudioMode, getAudioMode, loadAudioSettings } from './sound/soundsys';
 import BotController from './bot';
+import { getPlayerSeatSetups, getPlayerStartingPosition } from './player-controller';
 import { locationPaths } from '../assets/index';
 import type { GameEngine, SpriteHandle } from './engine/types';
 import { GameStateMachine, type GameState } from './engine/GameStateMachine';
@@ -1104,15 +1105,25 @@ export default class Game {
 		const humanSeats: number[] = this.multiplayer
 			? [0, 1, 2, 3].slice(0, gameMode)
 			: this.configData.players ?? [0];
-		return Array.from({ length: gameMode }, (_, id) =>
-			getDarkPriestCardboardKey({
-				color: getPlayerColor(id as PlayerID),
-				controller:
-					this.multiplayer || humanSeats.includes(id) || this.botOpponentIds.has(id as PlayerID)
-						? 'human'
-						: 'bot',
-			}),
+		return Array.from({ length: gameMode }, (_, id) => id).flatMap((id) =>
+			this.isPlayerSlotClosed(id)
+				? []
+				: [
+						getDarkPriestCardboardKey({
+							color: getPlayerColor(id as PlayerID),
+							controller:
+								this.multiplayer ||
+								humanSeats.includes(id) ||
+								this.botOpponentIds.has(id as PlayerID)
+									? 'human'
+									: 'bot',
+						}),
+				  ],
 		);
+	}
+
+	isPlayerSlotClosed(playerId: number): boolean {
+		return !this.multiplayer && this.configData.playerSlots?.[playerId] === 'closed';
 	}
 
 	/** Called by {@link GameScene#update} once per Phaser frame. */
@@ -1259,9 +1270,21 @@ export default class Game {
 		this.badBreathClouds = [];
 		this.drops = [];
 		this.effects = [];
+		const closedPlayerIds = Array.from({ length: gameMode }, (_, playerId) => playerId).filter(
+			(playerId) => this.isPlayerSlotClosed(playerId),
+		);
+		const playerSeatSetups = getPlayerSeatSetups(
+			gameMode,
+			this.configData.players,
+			closedPlayerIds,
+		);
+		const activePlayerIds = playerSeatSetups.flatMap((seat, playerId) =>
+			seat.active ? [playerId] : [],
+		);
 		for (let i = 0; i < gameMode; i++) {
 			const player = new Player(i as PlayerID, this);
 			this.players.push(player);
+			const seat = playerSeatSetups[i];
 			// Prefer the platform-provided display name (e.g. CrazyGames username)
 			// for the seat, so the scoreboard/vignette show real names.
 			const lobbySeat = this.lobbyState?.players.find((seat) => seat.playerIndex === i);
@@ -1271,72 +1294,32 @@ export default class Game {
 			if (this.multiplayer) {
 				player.controller = 'human';
 			} else {
-				player.controller = this.configData.players?.includes(player.id) ? 'human' : 'bot';
+				player.controller = seat?.controller ?? 'bot';
 			}
 			if (this.botOpponentIds.has(player.id)) {
 				player.controller = 'bot';
 			}
 			player.avatar = getDarkPriestAvatarUrl(player);
-			// Initialize players' starting positions
-			let pos: Point;
-
-			if (gameMode > 2) {
-				// If 4 players
-				switch (player.id) {
-					case 0:
-						pos = {
-							x: 0,
-							y: 1,
-						};
-						break;
-					case 1:
-						pos = {
-							x: 15,
-							y: 1,
-						};
-						break;
-					case 2:
-						pos = {
-							x: 0,
-							y: 7,
-						};
-						break;
-					case 3:
-						pos = {
-							x: 15,
-							y: 7,
-						};
-						break;
-				}
-			} else {
-				// If 2 players
-				switch (player.id) {
-					case 0:
-						pos = {
-							x: 0,
-							y: 4,
-						};
-						break;
-					case 1:
-						pos = {
-							x: 14,
-							y: 4,
-						};
-						break;
-				}
+			if (!seat?.active) {
+				player.hasLost = true;
+				player.totalTimePool = 0;
+				continue;
 			}
 
-			player.summon('--', pos); // Summon Dark Priest
+			player.summon('--', getPlayerStartingPosition(player.id, activePlayerIds)); // Summon Dark Priest
 		}
 
-		if (this.players.length && this.players[0].creatures.length) {
-			this.activeCreature = this.players[0].creatures[0]; // Prevent errors
-			// Show plasma field for the active Dark Priest immediately at match
-			// start, instead of waiting for the first activate() call which is
-			// delayed by nextCreature() → nextRound() → nextCreature() chain.
-			if (this.activeCreature.isDarkPriest()) {
-				this.activeCreature.setPlasmaFieldActiveTurn(true);
-			}
+		const firstActiveCreature = this.players.find((player) => player.creatures.length)
+			?.creatures[0];
+		if (!firstActiveCreature) {
+			throw new Error('[Game] Cannot set up a match without active player slots.');
+		}
+		this.activeCreature = firstActiveCreature;
+		// Show plasma field for the active Dark Priest immediately at match
+		// start, instead of waiting for the first activate() call which is
+		// delayed by nextCreature() → nextRound() → nextCreature() chain.
+		if (this.activeCreature.isDarkPriest()) {
+			this.activeCreature.setPlasmaFieldActiveTurn(true);
 		}
 
 		this.UI = new UI(
@@ -1362,7 +1345,9 @@ export default class Game {
 		this.gameState = 'playing';
 
 		this.log(`Welcome to Ancient Beast ${version}`);
-		this.log('Setting up a ' + gameMode + ' player match');
+		this.log(
+			'Setting up a ' + playerSeatSetups.filter((seat) => seat.active).length + ' player match',
+		);
 
 		this.timeInterval = setInterval(() => {
 			this.checkTime();

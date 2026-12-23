@@ -1,6 +1,7 @@
 import $j from 'jquery';
 import type Game from '../game';
 import { DEMO_IDLE_MS, DEMO_FUSE_MS } from '../debug';
+import { createPlayerSlotLayout } from './player-slots';
 
 /** Time the end screen of a finished demo match stays up before the menu returns. */
 const DEMO_END_PAUSE_MS = 5000;
@@ -18,9 +19,11 @@ const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * ite
  * Values are among the ones offered on the main menu. Every seat is a bot.
  */
 export function getRandomDemoSettings() {
+	const gameMode = pick([2, 2, 4]);
 	return {
 		players: [] as number[],
-		gameMode: pick([2, 2, 4]),
+		gameMode,
+		playerSlots: createPlayerSlotLayout(gameMode),
 		plasma_amount: pick([30, 40, 50, 60]),
 		creaLimitNbr: pick([3, 4, 5]),
 		abilityUpgrades: pick([3, 4, 5]),

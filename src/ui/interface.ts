@@ -3679,16 +3679,17 @@ export class UI {
 
 		// Update player info
 		for (let i = game.players.length - 1; i >= 0; i--) {
-			$j('#dash .playertabs.p' + i + ' .vignette').css(
-				'background-image',
-				`url("${game.players[i].avatar}")`,
-			);
-			$j('#dash .playertabs.p' + i + ' .name').text(game.players[i].name);
-			$j('#dash .playertabs.p' + i + ' .plasma').text('Plasma ' + game.players[i].plasma);
-			$j('#dash .playertabs.p' + i + ' .score').text('Score ' + game.players[i].getScore().total);
-			$j('#dash .playertabs.p' + i + ' .units').text(
-				'Units ' + game.players[i].getNbrOfCreatures() + ' / ' + game.configData.creaLimitNbr,
-			);
+			const $playerTab = $j('#dash .playertabs.p' + i);
+			$playerTab.toggle(!(game.isPlayerSlotClosed?.(i) ?? false));
+			$playerTab.find('.vignette').css('background-image', `url("${game.players[i].avatar}")`);
+			$playerTab.find('.name').text(game.players[i].name);
+			$playerTab.find('.plasma').text('Plasma ' + game.players[i].plasma);
+			$playerTab.find('.score').text('Score ' + game.players[i].getScore().total);
+			$playerTab
+				.find('.units')
+				.text(
+					'Units ' + game.players[i].getNbrOfCreatures() + ' / ' + game.configData.creaLimitNbr,
+				);
 		}
 
 		// Change to the player tab
@@ -4825,10 +4826,18 @@ export class UI {
 
 					if (score1 > score2) {
 						// Left side wins
-						appendWinnerMessage([game.players[0], game.players[2]]);
+						appendWinnerMessage(
+							[game.players[0], game.players[2]].filter(
+								(player) => !(game.isPlayerSlotClosed?.(player.id) ?? false),
+							),
+						);
 					} else if (score1 < score2) {
 						// Right side wins
-						appendWinnerMessage([game.players[1], game.players[3]]);
+						appendWinnerMessage(
+							[game.players[1], game.players[3]].filter(
+								(player) => !(game.isPlayerSlotClosed?.(player.id) ?? false),
+							),
+						);
 					} else if (score1 == score2) {
 						// Draw
 						this.$scoreboard.find('#scoreboardTitle').text('Draw!');

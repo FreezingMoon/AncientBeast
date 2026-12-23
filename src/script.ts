@@ -41,12 +41,23 @@ import { bootstrapCrazyGames } from '../platforms/crazygames/crazygames';
 import { startInstantMultiplayerLobby } from '../platforms/crazygames/instant-multiplayer';
 import { applyPlatformMute } from './sound/soundsys';
 import { setPlayerDisplayName } from './multiplayer/identity';
+import {
+	createPlayerSlotLayout,
+	DEFAULT_PLAYER_SLOTS,
+	getPlayerSlotStartPrompt,
+	isPlayerSlotType,
+	resolvePlayerSlots,
+	restoreActivePlayerSlots,
+	restoreLegacyPlayerSlots,
+	type PlayerSlotType,
+} from './ui/player-slots';
 
 const PRE_MATCH_SETTINGS_STORAGE_KEY = 'ab:pre-match-settings';
 
 type PreMatchSettings = {
 	gameMode: number;
 	players: number[];
+	playerSlots: PlayerSlotType[];
 	plasmaPoints: number;
 	idleDemo: number;
 	activeUnits: number;
@@ -83,6 +94,16 @@ function loadPreMatchSettings(): Partial<PreMatchSettings> | null {
 		if (!parsed || typeof parsed !== 'object') {
 			return null;
 		}
+		const hasPlayerSlotEraSettings = parsed.drops !== undefined || parsed.mode !== undefined;
+		// The first slot UI stored active Bot and Local seats together, so those
+		// controller types cannot be distinguished from the old shape alone.
+		if (
+			hasPlayerSlotEraSettings &&
+			!Array.isArray(parsed.playerSlots) &&
+			Array.isArray(parsed.players)
+		) {
+			parsed.playerSlots = restoreActivePlayerSlots(parsed.gameMode, parsed.players);
+		}
 		parsed.idleDemo ??= 1;
 		parsed.mode = 1;
 		delete parsed.demoMode;
@@ -115,22 +136,54 @@ function setSelectValue(name: string, value: number): void {
 	}
 }
 
+function getPlayerSlotValues(): PlayerSlotType[] {
+	return DEFAULT_PLAYER_SLOTS.map((fallback, index) => {
+		const select = document.querySelector<HTMLSelectElement>(
+			`.playerSlot[data-slot="${index}"] .playerSlot__select`,
+		);
+		return select && isPlayerSlotType(select.value) ? select.value : fallback;
+	});
+}
+
+function setPlayerSlotValues(values: readonly unknown[]): void {
+	resolvePlayerSlots(values).slots.forEach((value, index) => {
+		const select = document.querySelector<HTMLSelectElement>(
+			`.playerSlot[data-slot="${index}"] .playerSlot__select`,
+		);
+		if (select) {
+			select.value = value;
+			updatePreMatchSelectText(select);
+		}
+	});
+}
+
+function getPlayerSlotMatchConfig() {
+	return resolvePlayerSlots(getPlayerSlotValues());
+}
+
+function syncPlayerSlotFormDrivers() {
+	const config = getPlayerSlotMatchConfig();
+	setPlayerSlotValues(config.slots);
+
+	$j('input[name="players"]').each((_, element) => {
+		const playerId = parseInt($j(element).val() as string, 10);
+		$j(element).prop('checked', config.players.includes(playerId));
+	});
+	setCheckedRadio('gameMode', config.gameMode > 2 ? 4 : 2);
+
+	return config;
+}
+
 function getSelectNumber(name: string, allowed: number[], fallback: number): number {
 	return clampPreMatchInt($j(`select[name="${name}"]`).val(), allowed, fallback);
 }
 
 function getPreMatchSettingsFromForm(): PreMatchSettings {
-	let players = $j('input[name="players"]:checked')
-		.map((_, element) => parseInt($j(element).val() as string, 10))
-		.get()
-		.filter((p: number) => [0, 1, 2, 3].includes(p));
-	if (!players.length) {
-		players = [0];
-	}
-	const gameMode = clampPreMatchInt(players.length, [2, 3, 4], 2);
+	const { gameMode, players, slots } = getPlayerSlotMatchConfig();
 	return {
 		gameMode,
 		players,
+		playerSlots: slots,
 		plasmaPoints: getSelectNumber('plasmaPoints', [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 30),
 		idleDemo: getSelectNumber('idleDemo', [0, 1], 1),
 		activeUnits: getSelectNumber('activeUnits', [1, 2, 3, 4, 5, 6, 7], 3),
@@ -145,24 +198,12 @@ function getPreMatchSettingsFromForm(): PreMatchSettings {
 function applyPreMatchSettings(settings: Partial<PreMatchSettings> | null): void {
 	if (!settings) return;
 
-	if (settings.gameMode !== undefined && !Array.isArray(settings.players)) {
-		const count = clampPreMatchInt(settings.gameMode, [2, 3, 4], 2);
-		$j('input[name="players"]').prop('checked', false);
-		for (let i = 0; i < count; i++) {
-			$j(`input[name="players"][value="${i}"]`).prop('checked', true);
-		}
-	}
-
-	if (Array.isArray(settings.players)) {
-		const valid = settings.players.filter((p): p is number => [0, 1, 2, 3].includes(p as number));
-		$j('input[name="players"]').each((_, element) => {
-			const val = parseInt($j(element).val() as string, 10);
-			$j(element).prop('checked', valid.includes(val));
-		});
-		// Ensure at least Red remains checked if nothing valid restored.
-		if (!$j('input[name="players"]:checked').length) {
-			$j('#player1').prop('checked', true);
-		}
+	if (Array.isArray(settings.playerSlots)) {
+		setPlayerSlotValues(settings.playerSlots);
+	} else if (Array.isArray(settings.players)) {
+		setPlayerSlotValues(restoreLegacyPlayerSlots(settings.gameMode, settings.players));
+	} else if (settings.gameMode !== undefined) {
+		setCheckedRadio('gameMode', clampPreMatchInt(settings.gameMode, [2, 4], 2));
 	}
 
 	if (settings.plasmaPoints !== undefined) {
@@ -221,10 +262,6 @@ const PLAYER_SLOT_ICONS = [
 	{ heart: '💚', circle: '🟢', square: '🟩' },
 	{ heart: '🧡', circle: '🟠', square: '🟧' },
 ] as const;
-
-function isPlayerSlotType(value: string): value is keyof typeof PLAYER_SLOT_ICON_KINDS {
-	return value in PLAYER_SLOT_ICON_KINDS;
-}
 
 function updatePlayerSlotIcon(select: HTMLSelectElement, card: HTMLElement): void {
 	const slotIndex = Number(card.dataset.slot);
@@ -445,6 +482,7 @@ $j(() => {
 					...getGameConfig(),
 					gameMode: 2,
 					players: [0],
+					playerSlots: createPlayerSlotLayout(2, [0]),
 				};
 				void G.loadGame(botConfig).catch((error) => {
 					console.error('[Game] Could not start the bot match', error);
@@ -687,7 +725,6 @@ $j(() => {
 			select.value = values[index] ?? select.value;
 			$j(select).trigger('change');
 		});
-		$j(allBots ? '#p2' : '#p4').trigger('click');
 	};
 
 	const startScreenHotkeys = {
@@ -865,14 +902,14 @@ $j(() => {
 	}
 
 	function updateStartPrompt() {
-		const activeCount = $j('input[name="players"]:checked').length;
-		const demoMode = activeCount === 0;
-
-		setStartPrompt(
-			demoMode ? 'VIEW' : 'PRESS',
-			demoMode ? 'DEMO' : 'START',
-			demoMode ? 'MODE' : 'BUTTON',
-		);
+		const config = getPlayerSlotMatchConfig();
+		const prompt = config.isValid
+			? getPlayerSlotStartPrompt(config)
+			: { prefix: 'PRESS', button: 'START', suffix: 'BUTTON' };
+		$j('#startButton, #start > button')
+			.prop('disabled', !config.isValid)
+			.toggleClass('disabled', !config.isValid);
+		setStartPrompt(prompt.prefix, prompt.button, prompt.suffix);
 	}
 
 	let refreshIdleDemo = () => undefined;
@@ -938,22 +975,7 @@ $j(() => {
 	}
 
 	function syncSlotsToForm(): void {
-		const active: number[] = [];
-		$j('.playerSlot__select').each(function (i, el) {
-			const val = ($j(el).val() as string) ?? '';
-			if (val === 'local' || val === 'bot' || val === 'llm') {
-				active.push(i);
-			}
-		});
-
-		$j('input[name="players"]').prop('checked', false);
-		active.forEach((p) => {
-			$j(`input[name="players"][value="${p}"]`).prop('checked', true);
-		});
-		if (!$j('input[name="players"]:checked').length) {
-			$j('input[name="players"][value="0"]').prop('checked', true);
-		}
-
+		syncPlayerSlotFormDrivers();
 		updateStartPrompt();
 		savePreMatchSettings();
 	}
@@ -977,23 +999,13 @@ $j(() => {
 		}
 	});
 
-	// Initialize the hidden player checkboxes from the slot defaults
-	// (Red Local, Blue Bot, Green/Orange Closed) so restoration doesn't clobber them.
-	$j('.playerSlot__select').each(function (i, el) {
-		const v = ($j(el).val() as string) ?? '';
-		$j(`input[name="players"][value="${i}"]`).prop(
-			'checked',
-			v === 'local' || v === 'bot' || v === 'llm',
-		);
-	});
-
 	applyPreMatchSettings(loadPreMatchSettings());
 	$j('.gameOption__select, .playerSlot__select').each(function () {
 		updatePreMatchSelectText(this as HTMLSelectElement);
 	});
+	syncSlotsToForm();
 	syncIdleDemoControls();
 	bindPreMatchSettingsPersistence();
-	savePreMatchSettings();
 	applyCompactPreMatchLayout();
 	window.addEventListener('resize', applyCompactPreMatchLayout);
 
@@ -1042,6 +1054,7 @@ $j(() => {
 				...base,
 				gameMode: seatCount,
 				players: [0],
+				playerSlots: createPlayerSlotLayout(seatCount, [0]),
 				unitDrops: scenario.drops ? 1 : 0,
 				plasma_amount: Math.max(base.plasma_amount || 0, plasmaNeeded + 20),
 				creaLimitNbr: Math.max(
@@ -1159,7 +1172,7 @@ $j(() => {
 			setStartPrompt('PRESS', 'START', 'BUTTON');
 		}
 
-		$j('input[name="players"]').prop('disabled', hasLobby);
+		$j('input[name="players"], .playerSlot__select').prop('disabled', hasLobby);
 		$j(
 			'input[name="gameMode"], select[name="plasmaPoints"], select[name="activeUnits"], ' +
 				'select[name="abilityUpgrades"], select[name="turnTime"], select[name="timePool"]',
@@ -1310,6 +1323,10 @@ $j(() => {
 				gameMode: startPlayerCount === 2 ? 2 : 4,
 			};
 			G.startMultiplayerMatch(config);
+			return;
+		}
+
+		if (!getPlayerSlotMatchConfig().isValid) {
 			return;
 		}
 
@@ -1660,9 +1677,9 @@ async function startDevvitBotPractice(playerId: string) {
 
 	$button.val('Loading...').prop('disabled', true).toggleClass('disabled', true);
 	$j('#devvitQueueButton').prop('disabled', true).toggleClass('disabled', true);
-	$j('#devvitQueueStatus').text('Starting bot practice...');
+	$j('#devvitQueueStatus').text('Starting droid practice...');
 
-	// Bot Practice is a purely local (hotseat) 1v1: the human is player 0 and the
+	// Droid Practice is a purely local (hotseat) 1v1: the human is player 0 and the
 	// engine auto-assigns every other player to the client-side BotController
 	// (see game.ts — `players.includes(id) ? 'human' : 'bot'`). No server lobby or
 	// matchmaking is involved, so there's nothing to poll and nothing to navigate to.
@@ -1672,12 +1689,13 @@ async function startDevvitBotPractice(playerId: string) {
 			...getGameConfig(),
 			gameMode: 2,
 			players: [0],
+			playerSlots: createPlayerSlotLayout(2, [0]),
 		};
 		await G.loadGame(config);
 	} catch (error) {
-		console.error('Bot practice error:', error);
-		$j('#devvitQueueStatus').text('Could not start bot practice, try again!');
-		$button.val('Bot Practice').prop('disabled', false).toggleClass('disabled', false);
+		console.error('Droid practice error:', error);
+		$j('#devvitQueueStatus').text('Could not start droid practice, try again!');
+		$button.val('Droid Practice').prop('disabled', false).toggleClass('disabled', false);
 		$j('#devvitQueueButton').prop('disabled', false).toggleClass('disabled', false);
 	}
 }
@@ -1951,17 +1969,11 @@ function renderGameModeType(isMultiPlayer) {
  */
 export function getGameConfig() {
 	const combatLocation = locationPaths[Math.floor(Math.random() * locationPaths.length)];
+	const playerSlots = getPlayerSlotMatchConfig();
 	const defaultConfig = {
-		gameMode: (() => {
-			const players = $j('input[name="players"]:checked')
-				.map((_, element) => parseInt($j(element).val() as string, 10))
-				.get()
-				.filter((p: number) => [0, 1, 2, 3].includes(p));
-			return clampPreMatchInt(players.length, [2, 3, 4], 2);
-		})(),
-		players: $j('input[name="players"]:checked')
-			.map((_, element) => parseInt($j(element).val() as string, 10))
-			.get(),
+		gameMode: playerSlots.gameMode,
+		players: playerSlots.players,
+		playerSlots: playerSlots.slots,
 		creaLimitNbr: parseInt($j('select[name="activeUnits"]').val() as string, 10), // DP counts as One
 		unitDrops: parseInt($j('select[name="drops"]').val() as string, 10),
 		abilityUpgrades: parseInt($j('select[name="abilityUpgrades"]').val() as string, 10),
