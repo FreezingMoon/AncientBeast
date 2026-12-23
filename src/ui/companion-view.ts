@@ -363,9 +363,9 @@ export class CompanionView {
 		this.$panel?.toggleClass('is-dark-priest', isPriest);
 		this.$overlay?.find('.companion-menu-anchor').prop('hidden', isPriest);
 
-		// Both views follow the active persona; Gargo owns the settings view.
+		// Chat lotus follows the active persona; the settings lotus is always the Dark Priest lotus (Gargo owns the settings view).
 		this.$panel.find('.companion-lotus-img').attr('src', isPriest ? priestLotus : gargoArtwork);
-		this.$panel.find('.dark-priest-lotus-img').attr('src', isPriest ? priestLotus : gargoArtwork);
+		this.$panel.find('.dark-priest-lotus-img').attr('src', priestLotus);
 		this.$overlay?.attr('aria-label', isPriest ? 'Dark Priest' : 'Gargo');
 		this.$panel
 			.find('.companion-persona-switch')
@@ -859,7 +859,7 @@ export class CompanionView {
 				} else {
 					this.talk(
 						'How do I learn the game?',
-						'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, start a match with the extra player buttons (like P2) left unticked: unticked seats are run by bots, so you can learn at your own pace. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
+						'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, keep Red set to Local, set Blue to Bot, and leave unused Green and Orange slots Closed. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
 					);
 				}
 				break;
@@ -1566,11 +1566,16 @@ export class CompanionView {
 		}
 		const checkedLabel = (name: string): string | null => {
 			const input = form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`);
-			if (!input) return null;
-			return input.labels?.[0]?.textContent?.trim() || input.value;
+			if (input) {
+				return input.labels?.[0]?.textContent?.trim() || input.value;
+			}
+
+			const select = form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
+			return select?.selectedOptions[0]?.text.trim() || select?.value || null;
 		};
+		const playerColorNames = ['Red', 'Blue', 'Green', 'Orange'];
 		const players = [...form.querySelectorAll<HTMLInputElement>('input[name="players"]:checked')]
-			.map((input) => `P${Number(input.value) + 1}`)
+			.map((input) => playerColorNames[Number(input.value)])
 			.join(', ');
 		const lines: string[] = [];
 		const mode = checkedLabel('gameMode');
@@ -1584,9 +1589,9 @@ export class CompanionView {
 		const upgrades = checkedLabel('abilityUpgrades');
 		if (upgrades) lines.push(`• Ability upgrades: ${upgrades}`);
 		const turnTime = checkedLabel('turnTime');
-		if (turnTime) lines.push(`• Turn time: ${turnTime === '∞' ? '∞' : `${turnTime} seconds`}`);
+		if (turnTime) lines.push(`• Turn time: ${turnTime}`);
 		const timePool = checkedLabel('timePool');
-		if (timePool) lines.push(`• Time pools: ${timePool === '∞' ? '∞' : `${timePool} minutes`}`);
+		if (timePool) lines.push(`• Time pools: ${timePool}`);
 		if (!lines.length) {
 			return 'I can help configure your match! What would you like to adjust? Idle Demo, plasma points, active units, turn time, ability upgrades, or game mode (1v1 vs 2v2)?';
 		}
@@ -1620,7 +1625,12 @@ export class CompanionView {
 		};
 		const labelOf = (name: string): string | null => {
 			const input = form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`);
-			return input?.labels?.[0]?.textContent?.trim() || input?.value || null;
+			if (input) {
+				return input.labels?.[0]?.textContent?.trim() || input.value || null;
+			}
+
+			const select = form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
+			return select?.selectedOptions[0]?.text.trim() || select?.value || null;
 		};
 		const blockedBySandbox =
 			/(enemies|enemy|opponents|opponent|surround|stationary|dummies|each player|every player|all players|infinite energy|no cooldowns?|next to|beside)/.test(
@@ -1641,13 +1651,23 @@ export class CompanionView {
 					labelOf(name) ?? 'its current value'
 				}.`;
 			}
-			const input = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
-			if (!input)
+			const field =
+				form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`) ??
+				form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
+			if (
+				!field ||
+				(field instanceof HTMLSelectElement && !field.querySelector(`[value="${value}"]`))
+			) {
 				return `That option isn't on the pre-match screen, so I left ${settingLabel} unchanged.`;
+			}
 			const was = labelOf(name);
-			input.checked = true;
-			input.dispatchEvent(new Event('change', { bubbles: true }));
-			input.dispatchEvent(new Event('input', { bubbles: true }));
+			if (field instanceof HTMLSelectElement) {
+				field.value = String(value);
+			} else {
+				field.checked = true;
+			}
+			field.dispatchEvent(new Event('change', { bubbles: true }));
+			field.dispatchEvent(new Event('input', { bubbles: true }));
 			return `Done — ${pretty}.${
 				was ? ` (was ${was})` : ''
 			} Say "start" when you're happy with the setup and I'll start the match.`;
@@ -1682,10 +1702,10 @@ export class CompanionView {
 		const plasmaResult = applyValue(
 			'plasmaPoints',
 			plasma,
-			[20, 30, 40, 50, 60, 70, 80, 90, 100],
+			[10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
 			'plasma points',
 			`plasma points set to ${plasma}`,
-			'20, 30, 40, 50, 60, 70, 80, 90 or 100',
+			'10, 20, 30, 40, 50, 60, 70, 80, 90 or 100',
 		);
 		if (plasmaResult) return plasmaResult;
 
@@ -1708,11 +1728,11 @@ export class CompanionView {
 				[-1, 5, 4, 3, 2, 1, 0],
 				'ability upgrades',
 				upgrades === -1
-					? 'ability upgrades turned off'
+					? 'ability upgrades disabled'
 					: upgrades === 0
-					? 'ability upgrades turned on'
-					: `ability upgrades set to ${upgrades} uses`,
-				'Off, 5, 4, 3, 2, 1 uses, or On (unlimited)',
+					? 'ability upgrades enabled'
+					: `ability upgrades set to ${upgrades}x`,
+				'Disabled, 5x, 4x, 3x, 2x, 1x, or Enabled',
 			);
 			if (upgradesResult) return upgradesResult;
 		} else if (/\bupgrades?\b[^.!?\n]{0,20}\b(off|on)\b/.test(text)) {
@@ -1722,8 +1742,8 @@ export class CompanionView {
 				off ? -1 : 0,
 				[-1, 5, 4, 3, 2, 1, 0],
 				'ability upgrades',
-				off ? 'ability upgrades turned off' : 'ability upgrades turned on',
-				'Off, 5, 4, 3, 2, 1 uses, or On (unlimited)',
+				off ? 'ability upgrades disabled' : 'ability upgrades enabled',
+				'Disabled, 5x, 4x, 3x, 2x, 1x, or Enabled',
 			);
 			if (upgradesResult) return upgradesResult;
 		}
@@ -2011,7 +2031,7 @@ export class CompanionView {
 			this.addAssistantMessage(this.creatureRosterText());
 		} else if (/(tutorial|learn|how do i play|first match)/.test(text)) {
 			this.addAssistantMessage(
-				'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, start a match with the extra player buttons (like P2) left unticked: unticked seats are run by bots, so you can learn at your own pace. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
+				'The tutorial teaches the basics in your first match: materializing units with the Dark Priest, moving around, using abilities and skipping turns with the hourglass — during rounds 1-3 you can also click the round marker to reopen the tutorial steps. To practice against bots, keep Red set to Local, set Blue to Bot, and leave unused Green and Orange slots Closed. Properly read each unit\'s abilities before summoning it — range, cost and effects are listed with every unit. Abilities are also easier to test in a Sandbox: tell Gargo a scenario like "surround my Impaler with 6 stationary enemies" and he will set it up for real in a local match.',
 			);
 		} else if (/(setup|set up|match|plasma|points|1v1|2v2|game mode|turn time)/.test(text)) {
 			this.addAssistantMessage(this.setupSummaryText());

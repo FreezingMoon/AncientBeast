@@ -46,102 +46,133 @@
 						</div>
 						<form id="gameSetup">
 							<div class="game-options border-frame">
-								<div class="gameOption">
-									<h2>Game Mode&nbsp;<span id="gameModeType"></span></h2>
-									<div id="gameMode" class="typeRadio">
-										<input type="radio" id="p2" name="gameMode" value="2" checked>
-										<label for="p2" class="dragIt">1 vs 1</label>
-										<input type="radio" id="p4" name="gameMode" value="4">
-										<label for="p4" class="dragIt">2 vs 2</label>
+								<div class="game-options__row">
+									<div class="playerSlot" data-slot="0" data-selected-label="Local" style="--slot-color:#f55;">
+										<span class="playerSlot__tag"><span class="playerSlot__icon" aria-hidden="true">❤️</span>Red</span>
+										<select class="playerSlot__select" name="playerSlot0" aria-label="Red player slot" data-default-value="local"></select>
+									</div>
+									<div class="gameOption gameOption--compact" id="mode" data-selected-label="Mirror">
+										<span class="gameOption__icon" aria-hidden="true">🎮</span>
+										<h2 title="Game Mode">Mode</h2>
+										<select class="gameOption__select" id="modeSelect" name="mode" aria-label="Game Mode">
+											<option value="0" disabled>Shared</option>
+											<option value="1" selected>Mirror</option>
+											<option value="2" disabled>Revive</option>
+											<option value="3" disabled>Clones</option>
+										</select>
+									</div>
+									<div class="gameOption gameOption--compact" id="plasmaPoints" data-selected-label="30">
+										<span class="gameOption__icon" aria-hidden="true">🌐</span>
+										<h2 title="Plasma Points">Plasma</h2>
+										<select class="gameOption__select" id="plasmaPointsSelect" name="plasmaPoints" aria-label="Plasma Points">
+											<option value="100">100</option>
+											<option value="90">90</option>
+											<option value="80">80</option>
+											<option value="70">70</option>
+											<option value="60">60</option>
+											<option value="50">50</option>
+											<option value="40">40</option>
+											<option value="30" selected>30</option>
+											<option value="20">20</option>
+											<option value="10">10</option>
+										</select>
+									</div>
+									<div class="gameOption gameOption--compact" id="abilityUpgrades" data-selected-label="3x">
+										<span class="gameOption__icon" aria-hidden="true">🎖️</span>
+										<h2 title="Ability Upgrades">Upgs</h2>
+										<select class="gameOption__select" id="abilityUpgradesSelect" name="abilityUpgrades" aria-label="Ability Upgrades">
+											<option value="0">Enabled</option>
+											<option value="1">1x</option>
+											<option value="2">2x</option>
+											<option value="3" selected>3x</option>
+											<option value="4">4x</option>
+											<option value="5">5x</option>
+											<option value="-1">Disabled</option>
+										</select>
+									</div>
+									<div class="gameOption gameOption--compact" id="turnTime" data-selected-label="∞">
+										<span class="gameOption__icon" aria-hidden="true">⏳</span>
+										<h2 title="Turn Time (seconds)">Turn</h2>
+										<select class="gameOption__select" id="turnTimeSelect" name="turnTime" aria-label="Turn Time (seconds)">
+											<option value="-1" selected>∞</option>
+											<option value="99">99s</option>
+											<option value="80">80s</option>
+											<option value="60">60s</option>
+											<option value="40">40s</option>
+											<option value="20">20s</option>
+										</select>
+									</div>
+									<div class="playerSlot" data-slot="1" data-selected-label="Bot" style="--slot-color:#5bf;">
+										<span class="playerSlot__tag"><span class="playerSlot__icon" aria-hidden="true">🔵</span>Blue</span>
+										<select class="playerSlot__select" name="playerSlot1" aria-label="Blue player slot" data-default-value="bot"></select>
 									</div>
 								</div>
-									<div class="gameOption">
-										<h2>Match Lobby [ players ]</h2>
-										<div id="playerList">
-											<label class="playerToggle" data-player-index="0">
-												<input type="checkbox" id="player1" name="players" value="0" checked>
-												<span>P1</span>
-											</label>
-											<label class="playerToggle" data-player-index="1">
-												<input type="checkbox" id="player2" name="players" value="1">
-												<span>P2</span>
-											</label>
-											<label class="playerToggle" data-player-index="2">
-												<input type="checkbox" id="player3" name="players" value="2">
-												<span>P3</span>
-											</label>
-											<label class="playerToggle" data-player-index="3">
-												<input type="checkbox" id="player4" name="players" value="3">
-												<span>P4</span>
-											</label>
-										</div>
+								<div class="game-options__row">
+									<div class="playerSlot" data-slot="2" data-selected-label="Closed" style="--slot-color:#5f5;">
+										<span class="playerSlot__tag"><span class="playerSlot__icon" aria-hidden="true">🟩</span>Green</span>
+										<select class="playerSlot__select" name="playerSlot2" aria-label="Green player slot" data-default-value="closed"></select>
 									</div>
-								<div class="gameOption">
-									<h2>Plasma Points [ materialization ]</h2>
-									<div id="plasmaPoints" class="typeRadio">
-										<input type="radio" id="plasmaPointsOpt1" name="plasmaPoints" value="20"><label for="plasmaPointsOpt1" class="dragIt">20</label>
-										<input type="radio" id="plasmaPointsOpt2" name="plasmaPoints" value="30" checked><label for="plasmaPointsOpt2" class="dragIt">30</label>
-										<input type="radio" id="plasmaPointsOpt3" name="plasmaPoints" value="40"><label for="plasmaPointsOpt3" class="dragIt">40</label>
-										<input type="radio" id="plasmaPointsOpt4" name="plasmaPoints" value="50"><label for="plasmaPointsOpt4" class="dragIt">50</label>
-										<input type="radio" id="plasmaPointsOpt5" name="plasmaPoints" value="60"><label for="plasmaPointsOpt5" class="dragIt">60</label>
-										<input type="radio" id="plasmaPointsOpt6" name="plasmaPoints" value="70"><label for="plasmaPointsOpt6" class="dragIt">70</label>
-										<input type="radio" id="plasmaPointsOpt7" name="plasmaPoints" value="80"><label for="plasmaPointsOpt7" class="dragIt">80</label>
-										<input type="radio" id="plasmaPointsOpt8" name="plasmaPoints" value="90"><label for="plasmaPointsOpt8" class="dragIt">90</label>
-										<input type="radio" id="plasmaPointsOpt9" name="plasmaPoints" value="100"><label for="plasmaPointsOpt9" class="dragIt">100</label>
+									<div class="gameOption gameOption--compact" id="idleDemo" data-selected-label="Enabled">
+										<span class="gameOption__icon" aria-hidden="true">⚡</span>
+										<h2 title="Idle Demo">Demo</h2>
+										<select class="gameOption__select" id="idleDemoSelect" name="idleDemo" aria-label="Idle Demo">
+											<option value="0">Disabled</option>
+											<option value="1" selected>Enabled</option>
+										</select>
 									</div>
-								</div>
-								<div class="gameOption">
-									<h2>Idle Demo</h2>
-									<div id="idleDemo" class="typeRadio">
-										<input type="radio" id="idleDemoOff" name="idleDemo" value="0"><label for="idleDemoOff" class="dragIt">Off</label>
-										<input type="radio" id="idleDemoOn" name="idleDemo" value="1" checked><label for="idleDemoOn" class="dragIt">On</label>
+									<div class="gameOption gameOption--compact" id="activeUnits" data-selected-label="[3]">
+										<span class="gameOption__icon" aria-hidden="true">👾</span>
+										<h2 title="Active Units">Units</h2>
+										<select class="gameOption__select" id="activeUnitsSelect" name="activeUnits" aria-label="Active Units">
+											<option value="7">[7]</option>
+											<option value="6">[6]</option>
+											<option value="5">[5]</option>
+											<option value="4">[4]</option>
+											<option value="3" selected>[3]</option>
+											<option value="2">[2]</option>
+											<option value="1">[1]</option>
+										</select>
 									</div>
-								</div>
-								<div class="gameOption">
-									<h2>Active Units [ Psyhelm limit ]</h2>
-									<div id="activeUnits" class="typeRadio">
-										<input type="radio" id="activeUnitsOpt1" name="activeUnits" value="1"><label for="activeUnitsOpt1" class="dragIt">1</label>
-										<input type="radio" id="activeUnitsOpt2" name="activeUnits" value="2"><label for="activeUnitsOpt2" class="dragIt">2</label>
-										<input type="radio" id="activeUnitsOpt3" name="activeUnits" value="3" checked><label for="activeUnitsOpt3" class="dragIt">3</label>
-										<input type="radio" id="activeUnitsOpt4" name="activeUnits" value="4"><label for="activeUnitsOpt4" class="dragIt">4</label>
-										<input type="radio" id="activeUnitsOpt5" name="activeUnits" value="5"><label for="activeUnitsOpt5" class="dragIt">5</label>
-										<input type="radio" id="activeUnitsOpt6" name="activeUnits" value="6"><label for="activeUnitsOpt6" class="dragIt">6</label>
-										<input type="radio" id="activeUnitsOpt7" name="activeUnits" value="7"><label for="activeUnitsOpt7" class="dragIt">7</label>
+									<div class="gameOption gameOption--compact" id="drops" data-selected-label="Enabled">
+										<span class="gameOption__icon" aria-hidden="true">🍒</span>
+										<h2 title="Drops">Drops</h2>
+										<select class="gameOption__select" id="dropsSelect" name="drops" aria-label="Drops">
+											<option value="1" selected>Enabled</option>
+											<option value="0">Disabled</option>
+										</select>
+									</div>
+									<div class="gameOption gameOption--compact" id="timePool" data-selected-label="∞">
+										<span class="gameOption__icon" aria-hidden="true">⏱️</span>
+										<h2 title="Time Pools (minutes)">Time</h2>
+										<select class="gameOption__select" id="timePoolSelect" name="timePool" aria-label="Time Pools (minutes)">
+											<option value="-1" selected>∞</option>
+											<option value="30">30m</option>
+											<option value="25">25m</option>
+											<option value="20">20m</option>
+											<option value="15">15m</option>
+										</select>
+									</div>
+									<div class="playerSlot" data-slot="3" data-selected-label="Closed" style="--slot-color:#ff7f00;">
+										<span class="playerSlot__tag"><span class="playerSlot__icon" aria-hidden="true">🟧</span>Orange</span>
+										<select class="playerSlot__select" name="playerSlot3" aria-label="Orange player slot" data-default-value="closed"></select>
 									</div>
 								</div>
-								<div class="gameOption">
-									<h2>Ability Upgrades [ uses ]</h2>
-									<div id="abilityUpgrades" class="typeRadio">
-										<input type="radio" id="abilityUpgrade1" name="abilityUpgrades" value="-1"><label for="abilityUpgrade1" class="dragIt">Off</label>
-										<input type="radio" id="abilityUpgrade2" name="abilityUpgrades" value="5"><label for="abilityUpgrade2" class="dragIt">5</label>
-										<input type="radio" id="abilityUpgrade3" name="abilityUpgrades" value="4"><label for="abilityUpgrade3" class="dragIt">4</label>
-										<input type="radio" id="abilityUpgrade4" name="abilityUpgrades" value="3" checked><label for="abilityUpgrade4" class="dragIt">3</label>
-										<input type="radio" id="abilityUpgrade5" name="abilityUpgrades" value="2"><label for="abilityUpgrade5" class="dragIt">2</label>
-										<input type="radio" id="abilityUpgrade6" name="abilityUpgrades" value="1"><label for="abilityUpgrade6" class="dragIt">1</label>
-										<input type="radio" id="abilityUpgrade7" name="abilityUpgrades" value="0"><label for="abilityUpgrade7" class="dragIt">On</label>
-									</div>
+								<div class="prematch-hidden-drivers">
+									<template id="playerSlotOptions">
+										<option value="local">Local</option>
+										<option value="bot">Bot</option>
+										<option value="closed">Closed</option>
+										<option value="remote" disabled>Remote</option>
+										<option value="llm" disabled>LLM</option>
+										<option value="scan" disabled>Scan</option>
+									</template>
+									<input type="radio" id="p2" name="gameMode" value="2" checked>
+									<input type="radio" id="p4" name="gameMode" value="4">
+									<input type="checkbox" id="player1" name="players" value="0" checked>
+									<input type="checkbox" id="player2" name="players" value="1">
+									<input type="checkbox" id="player3" name="players" value="2">
+									<input type="checkbox" id="player4" name="players" value="3">
 								</div>
-								<div class="gameOption">
-									<h2>Turn Time [ seconds ]</h2>
-									<div id="turnTime" class="typeRadio">
-										<input type="radio" id="turnTimeOpt1" name="turnTime" value="20"><label for="turnTimeOpt1" class="dragIt">20</label>
-										<input type="radio" id="turnTimeOpt2" name="turnTime" value="40"><label for="turnTimeOpt2" class="dragIt">40</label>
-										<input type="radio" id="turnTimeOpt3" name="turnTime" value="60"><label for="turnTimeOpt3" class="dragIt">60</label>
-										<input type="radio" id="turnTimeOpt4" name="turnTime" value="80"><label for="turnTimeOpt4" class="dragIt">80</label>
-										<input type="radio" id="turnTimeOpt5" name="turnTime" value="99"><label for="turnTimeOpt5" class="dragIt">99</label>
-										<input type="radio" id="turnTimeOpt6" name="turnTime" value="-1" checked><label for="turnTimeOpt6" class="dragIt">&#8734;</label>
-									</div>
-								</div>
-								<div class="gameOption">
-									<h2>Time Pools [ minutes ]</h2>
-									<div id="timePool" class="typeRadio">
-										<!-- <input type="radio" id="timePoolOpt0" name="timePool" value="1" ><label for="timePoolOpt0">1 min</label> -->
-										<input type="radio" id="timePoolOpt1" name="timePool" value="15"><label for="timePoolOpt1" class="dragIt">15</label>
-										<input type="radio" id="timePoolOpt2" name="timePool" value="20"><label for="timePoolOpt2" class="dragIt">20</label>
-										<input type="radio" id="timePoolOpt3" name="timePool" value="25"><label for="timePoolOpt3" class="dragIt">25</label>
-										<input type="radio" id="timePoolOpt4" name="timePool" value="30"><label for="timePoolOpt4" class="dragIt">30</label>
-										<input type="radio" id="timePoolOpt5" name="timePool" value="-1" checked><label for="timePoolOpt5" class="dragIt">&#8734;</label>
-									</div>
 								</div>
 							</div>
 							<div class="button-wrapper" id="start-btn">
