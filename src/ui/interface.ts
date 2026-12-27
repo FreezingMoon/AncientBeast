@@ -37,6 +37,7 @@ import { setHandCursor } from '../display/cursor';
 import { Tutorial } from './tutorial';
 import type { SpriteHandle } from '../engine/types';
 import type { Ability } from '../ability';
+import { getCloseButtonFuseState, updateCloseButtonFuse } from './close-button-fuse';
 import {
 	getCompactDashLayout,
 	getNextRealmUnit,
@@ -6076,6 +6077,16 @@ export class UI {
 			}
 			this.infinitePoolBarInitialized = true;
 		}
+
+		updateCloseButtonFuse(
+			getCloseButtonFuseState({
+				elapsedMs: date - playerStartTime,
+				turnDurationMs: game.turnTimePool * 1000,
+				poolDurationMs: game.timePool * 1000,
+				poolRemainingMs: game.activeCreature.player.totalTimePool,
+				playerColor: game.activeCreature.player.color,
+			}),
+		);
 
 		// Keep scoreboard values and bars in sync while it is open.
 		this.refreshScoreboard();
