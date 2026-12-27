@@ -2142,6 +2142,10 @@ export class Animations {
 		creature.healthHide();
 		creature.creatureSprite.setAngle(0, 0);
 
+		// Remember the resting scale so `rise()` can restore it exactly.
+		(creature as any)._meltRestingScaleX = startScaleX;
+		(creature as any)._meltRestingScaleY = startScaleY;
+
 		// Squash and fade the sprite as it melts into the puddle
 		this.game.gameEngine
 			.tween(sprite.scale)
@@ -2164,8 +2168,12 @@ export class Animations {
 	rise(creature: Creature, opts: AnimationOptions) {
 		const speed = !opts.overrideSpeed ? 650 : opts.overrideSpeed;
 		const sprite = creature.sprite;
-		const startScaleX = sprite.scaleX;
-		const startScaleY = sprite.scaleY;
+		// `melt()` leaves the sprite squashed; restore the resting scale saved
+		// by `melt()` rather than reverse-engineering its factors.
+		const startScaleX = (creature as any)._meltRestingScaleX ?? sprite.scaleX / 1.1;
+		const startScaleY = (creature as any)._meltRestingScaleY ?? sprite.scaleY / 0.2;
+		delete (creature as any)._meltRestingScaleX;
+		delete (creature as any)._meltRestingScaleY;
 
 		creature.healthHide();
 		creature.creatureSprite.setAngle(0, 0);
