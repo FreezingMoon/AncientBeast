@@ -222,3 +222,60 @@ describe('Hotkeys.pressSpace', () => {
 		expect(randomizeCombatLocation).not.toHaveBeenCalled();
 	});
 });
+
+describe('Hotkeys.pressEscape', () => {
+	const showFramedModal = (wrapped: boolean) => {
+		const modal = document.createElement('div');
+		modal.className = 'framed-modal';
+		modal.getBoundingClientRect = () => ({ width: 320, height: 240, x: 0, y: 0 } as DOMRect);
+
+		const root = wrapped ? document.createElement('div') : modal;
+		if (wrapped) {
+			root.className = 'framed-modal__wrapper';
+			root.appendChild(modal);
+		}
+		document.body.appendChild(root);
+		return root;
+	};
+
+	const createHotkeys = (interfaceViewOpen: boolean) => {
+		const cancelTutorial = jest.fn();
+		const closeOpenInterfaceViews = jest.fn();
+		const ui = {
+			companionViewOpen: false,
+			isViewOpen: jest.fn(() => false),
+			closeReccoView: jest.fn(),
+			tutorial: { isActive: true, cancel: cancelTutorial },
+			isInterfaceViewOpen: jest.fn(() => interfaceViewOpen),
+			activeAbility: false,
+			fullscreen: { updateButtonState: jest.fn() },
+			closeOpenInterfaceViews,
+		} as unknown as UI;
+
+		return { hotkeys: new Hotkeys(ui), cancelTutorial, closeOpenInterfaceViews };
+	};
+
+	test('closes a framed interface view instead of cancelling the tutorial', () => {
+		document.body.replaceChildren();
+		const root = showFramedModal(true);
+		const { hotkeys, cancelTutorial, closeOpenInterfaceViews } = createHotkeys(true);
+
+		hotkeys.pressEscape();
+
+		expect(closeOpenInterfaceViews).toHaveBeenCalledTimes(1);
+		expect(cancelTutorial).not.toHaveBeenCalled();
+		root.remove();
+	});
+
+	test('leaves a standalone confirmation dialog to its own Escape handler', () => {
+		document.body.replaceChildren();
+		const root = showFramedModal(false);
+		const { hotkeys, cancelTutorial, closeOpenInterfaceViews } = createHotkeys(true);
+
+		hotkeys.pressEscape();
+
+		expect(closeOpenInterfaceViews).not.toHaveBeenCalled();
+		expect(cancelTutorial).not.toHaveBeenCalled();
+		root.remove();
+	});
+});

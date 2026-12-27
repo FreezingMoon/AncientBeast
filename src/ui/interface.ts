@@ -4393,6 +4393,8 @@ export class UI {
 
 	closeOpenInterfaceViews() {
 		(Object.keys(interfaceViewSignals) as InterfaceView[]).forEach((view) => this.closeView(view));
+		this.chat.hide();
+		this.metaPowers?._closeModal();
 		this.tutorial?.syncOverlayVisibility();
 	}
 
@@ -4421,6 +4423,7 @@ export class UI {
 		return (
 			this.chat.isOpen ||
 			this.companionViewOpen ||
+			this.metaPowers?.$els?.modal?.hasClass('hide') === false ||
 			(Object.keys(interfaceViewSignals) as InterfaceView[]).some((view) => this.isViewOpen(view))
 		);
 	}

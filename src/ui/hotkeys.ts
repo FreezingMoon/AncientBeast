@@ -1,8 +1,13 @@
 import { DEBUG } from '../debug';
 import { UI } from './interface';
 
-function isFramedModalOpen() {
+function isBlockingFramedModalOpen() {
 	return [...document.querySelectorAll<HTMLElement>('.framed-modal')].some((modal) => {
+		// Full-screen interface views use framed modals too, but Escape should close
+		// those through `UI.closeOpenInterfaceViews`. Only standalone dialogs block it.
+		if (modal.closest('.framed-modal__wrapper')) {
+			return false;
+		}
 		const rect = modal.getBoundingClientRect();
 		const style = window.getComputedStyle(modal);
 		if (
@@ -427,10 +432,11 @@ export class Hotkeys {
 			return;
 		}
 		const tutorial = this.ui.tutorial;
-		if (isFramedModalOpen()) {
+		if (isBlockingFramedModalOpen()) {
 			return;
 		}
-		if (tutorial?.isActive) {
+		const interfaceViewOpen = this.ui.isInterfaceViewOpen();
+		if (tutorial?.isActive && !interfaceViewOpen) {
 			tutorial.cancel();
 			return;
 		}
