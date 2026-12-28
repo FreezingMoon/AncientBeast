@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp'
 import { z } from 'zod'
 import { unitData } from '../src/units'
-import type { UnitData } from '../src/data'
+import type { Unit } from '../src/data'
 
 const app = new Hono()
 
@@ -72,7 +72,7 @@ mcpServer.registerTool(
 		}),
 	},
 	async ({ realm }) => {
-		let units = unitData as unknown as UnitData[]
+		let units = unitData as unknown as Unit[]
 		if (realm) {
 			units = units.filter((u) => u.realm === realm)
 		}
