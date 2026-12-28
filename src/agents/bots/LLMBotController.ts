@@ -1,12 +1,6 @@
 import Game from '../../game';
 import type { Creature } from '../../creature';
-import type {
-	BotConfig,
-	MatchContext,
-	CreatureSnapshot,
-	ActionDTO,
-	BotDecisionResult,
-} from '../types';
+import type { BotConfig, ActionDTO, BotDecisionResult } from '../types';
 import { buildMatchContext, buildCreatureSnapshot } from './state-to-prompt';
 import { buildPrompt } from './bot-prompt';
 import { parseLLMResponse, createSkipAction } from './parse-model-output';

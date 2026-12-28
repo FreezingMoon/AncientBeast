@@ -10,7 +10,6 @@ export interface FallbackBot {
 
 export function createFallbackBot(): FallbackBot {
 	let botController: BotController | null = null;
-	let currentGame: Game | null = null;
 	let resolveTurn: ((action: ActionDTO | null) => void) | null = null;
 	let pendingAction: ActionDTO | null = null;
 
@@ -18,7 +17,6 @@ export function createFallbackBot(): FallbackBot {
 		takeTurn(game: Game): Promise<ActionDTO | null> {
 			return new Promise((resolve) => {
 				resolveTurn = resolve;
-				currentGame = game;
 
 				if (!botController) {
 					botController = new BotController(game);
@@ -90,9 +88,8 @@ export function patchBotControllerForFallback(botController: BotController): voi
 			externalPendingAction = null;
 
 			if (action.type === 'move' && action.targetHex) {
-				const hex = queryOptions.hexes.find(
-					(h: any) => h.x === action.targetHex!.x && h.y === action.targetHex!.y,
-				);
+				const targetHex = action.targetHex;
+				const hex = queryOptions.hexes.find((h: any) => h.x === targetHex.x && h.y === targetHex.y);
 				if (hex) {
 					setTimeout(() => {
 						try {
@@ -123,9 +120,8 @@ export function patchBotControllerForFallback(botController: BotController): voi
 			}
 
 			if (action.type === 'summon' && action.targetHex) {
-				const hex = queryOptions.hexes.find(
-					(h: any) => h.x === action.targetHex!.x && h.y === action.targetHex!.y,
-				);
+				const targetHex = action.targetHex;
+				const hex = queryOptions.hexes.find((h: any) => h.x === targetHex.x && h.y === targetHex.y);
 				if (hex) {
 					setTimeout(() => {
 						try {

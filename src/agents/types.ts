@@ -1,5 +1,3 @@
-import type { Creature } from '../creature';
-import type { Hex } from '../utility/hex';
 import type { GameConfig } from '../multiplayer/types';
 
 export type CompanionMode = 'site' | 'local' | 'sandbox' | 'online' | 'post-match';

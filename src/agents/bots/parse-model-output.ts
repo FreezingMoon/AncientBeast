@@ -1,11 +1,5 @@
-import {
-	LLMResponseSchema,
-	ActionSchema,
-	type ValidatedAction,
-	type ValidatedLLMResponse,
-} from './bot-prompt';
+import { LLMResponseSchema, type ValidatedAction } from './bot-prompt';
 import type { ActionDTO, MatchContext, CreatureSnapshot, AbilitySnapshot } from '../types';
-import { z } from 'zod';
 
 export interface ParseResult {
 	success: boolean;

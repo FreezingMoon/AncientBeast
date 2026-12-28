@@ -1,7 +1,6 @@
 import Game from '../../game';
 import type { Creature } from '../../creature';
 import type { Ability } from '../../ability';
-import type { Hex } from '../../utility/hex';
 import type { GameConfig } from '../../multiplayer/types';
 import type {
 	MatchContext,
@@ -35,7 +34,7 @@ export function buildMatchContext(game: Game): MatchContext {
 export function buildCreatureSnapshot(creature: Creature, game: Game): CreatureSnapshot {
 	const abilities = creature.abilities
 		.filter((a): a is Ability => !!a)
-		.map((a, index) => buildAbilitySnapshot(a, creature, game));
+		.map((a) => buildAbilitySnapshot(a, creature));
 
 	const statuses = getStatuses(creature);
 	const isRetreating = isCreatureRetreating(creature, game);
@@ -63,12 +62,12 @@ export function buildCreatureSnapshot(creature: Creature, game: Game): CreatureS
 	};
 }
 
-function buildAbilitySnapshot(ability: Ability, creature: Creature, game: Game): AbilitySnapshot {
+function buildAbilitySnapshot(ability: Ability, creature: Creature): AbilitySnapshot {
 	const range = ability.upgraded
 		? ability.range?.upgraded ?? ability.range?.regular ?? 1
 		: ability.range?.regular ?? ability.range?.upgraded ?? 1;
 	const cost = getAbilityCost(ability);
-	const usable = isAbilityUsable(ability, creature);
+	const usable = isAbilityUsable(ability);
 	const usableReason = usable ? undefined : getUnusableReason(ability, creature);
 
 	const damageTypes = getDamageTypes(ability);
@@ -95,7 +94,7 @@ function getAbilityCost(ability: Ability): number {
 	return 0;
 }
 
-function isAbilityUsable(ability: Ability, creature: Creature): boolean {
+function isAbilityUsable(ability: Ability): boolean {
 	if (ability.used) return false;
 	if (ability.trigger !== 'onQuery') return false;
 	if (typeof ability.require !== 'function') return false;

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type {
 	ActionDTO,
-	ActionType,
 	CreatureSnapshot,
 	AbilitySnapshot,
 	QueueEntry,
@@ -208,7 +207,7 @@ function getLegalActionsForCreature(
 	});
 
 	if (creature.type === '--' && creature.abilities[3]?.usable) {
-		const summonTypes = getAvailableSummonTypes(context, creature);
+		const summonTypes = getAvailableSummonTypes();
 		summonTypes.forEach((type) => {
 			const validHexes = getValidSummonHexes(context, creature, type);
 			validHexes.forEach((hex) => {
@@ -274,7 +273,7 @@ function getValidTargetsForAbility(
 	return targets;
 }
 
-function getAvailableSummonTypes(context: MatchContext, creature: CreatureSnapshot): string[] {
+function getAvailableSummonTypes(): string[] {
 	return ['S1', 'S2', 'S3', 'S4', 'S5', 'A1', 'A2', 'W1', 'W2', 'G1', 'P1', 'L1'];
 }
 
