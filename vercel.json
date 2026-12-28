@@ -1,7 +1,7 @@
 {
 	"version": 2,
 	"functions": {
-		"api/mcp.ts": { "runtime": "nodejs18.x", "memory": 512, "maxDuration": 10 }
+		"api/mcp.ts": { "memory": 512, "maxDuration": 10 }
 	},
 	"routes": [
 		{
