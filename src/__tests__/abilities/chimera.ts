@@ -3,7 +3,9 @@
  *
  * Disturbing Sound fires a two-part missile — a spinning circle with the
  * musical note layered inside it (only the circle rotates) — and applies
- * damage plus the kill-chain only when the projectile lands.
+ * damage plus the kill-chain only when the projectile lands. On impact the
+ * missile expands from the hit location while fading out instead of
+ * vanishing instantly.
  */
 
 jest.mock('phaser', () =>
@@ -47,18 +49,22 @@ function makeProjectileHarness() {
 		y: 20,
 		rotation: 0,
 		alpha: 1,
+		scale: { x: 1, y: 1 },
 		destroy: jest.fn(),
-	};
-	const spinTween = {
-		stop: jest.fn(),
 	};
 	const note = {
 		x: 0,
 		y: 0,
+		alpha: 1,
+		scale: { x: 1, y: 1 },
 		destroy: jest.fn(),
 		setOrigin: jest.fn(),
 		setScale: jest.fn(),
 	};
+	note.setScale.mockImplementation((x: number, y: number) => {
+		note.scale.x = x;
+		note.scale.y = y;
+	});
 
 	const projectile = jest.fn(
 		(
@@ -72,25 +78,81 @@ function makeProjectileHarness() {
 		) => [tween, circle] as const,
 	);
 	const addSprite = jest.fn((_x: unknown, _y: unknown, _key: unknown) => note);
-	const spinTo = jest.fn(() => spinTween);
-	const makeTween = jest.fn(() => ({
-		to: spinTo,
-	}));
+
+	// Every gameEngine.tween(target) call is recorded so tests can inspect
+	// the spin and the impact-bloom tweens. The first recorded tween is the
+	// circle's spin; the rest are created when the missile lands.
+	type RecordedTween = {
+		target: unknown;
+		props: Record<string, number> | null;
+		duration: number | null;
+		completeCbs: Array<TweenCompleteHandler>;
+		handle: {
+			stop: ReturnType<typeof jest.fn>;
+			to: ReturnType<typeof jest.fn>;
+			onComplete: {
+				add: (cb: () => void, ctx?: unknown) => void;
+				addOnce: (cb: () => void, ctx?: unknown) => void;
+			};
+			onUpdateCallback: ReturnType<typeof jest.fn>;
+		};
+	};
+	const tweens: RecordedTween[] = [];
+	const makeTween = jest.fn((target: unknown) => {
+		const record: RecordedTween = {
+			target,
+			props: null,
+			duration: null,
+			completeCbs: [],
+			handle: {
+				stop: jest.fn(),
+				to: jest.fn(),
+				onComplete: {
+					add: (cb: () => void, ctx?: unknown) => {
+						record.completeCbs.push({ cb, ctx });
+					},
+					addOnce: (cb: () => void, ctx?: unknown) => {
+						record.completeCbs.push({ cb, ctx });
+					},
+				},
+				onUpdateCallback: jest.fn(),
+			},
+		};
+		record.handle.to.mockImplementation((props: Record<string, number>, duration: number) => {
+			record.props = props;
+			record.duration = duration;
+			return record.handle;
+		});
+		record.handle.onUpdateCallback.mockImplementation(() => record.handle);
+		tweens.push(record);
+		return record.handle;
+	});
 
 	return {
 		projectile,
 		addSprite,
 		makeTween,
-		spinTo,
+		tweens,
 		tween,
 		circle,
 		note,
-		spinTween,
+		get spinTween() {
+			return tweens[0]?.handle;
+		},
 		triggerComplete: () => {
 			if (!complete.cb) {
 				throw new Error('Projectile completion callback was not registered');
 			}
 			(complete.cb as () => void).call(complete.ctx);
+		},
+		triggerImpactComplete: () => {
+			// The spin tween (index 0) has no completion work; fire every
+			// impact-bloom tween created after the missile landed.
+			for (const record of tweens.slice(1)) {
+				for (const handler of record.completeCbs) {
+					(handler.cb as () => void).call(handler.ctx);
+				}
+			}
 		},
 		triggerUpdate: () => {
 			for (const cb of updateCbs) {
@@ -210,8 +272,30 @@ describe('Chimera Disturbing Sound', () => {
 		projectileHarness.triggerComplete();
 		expect(target.takeDamage).toHaveBeenCalledTimes(1);
 		expect(projectileHarness.spinTween.stop).toHaveBeenCalledTimes(1);
-		expect(projectileHarness.note.destroy).toHaveBeenCalledTimes(1);
 		expect(queryMove).toHaveBeenCalledTimes(1);
+
+		// Instead of vanishing, both parts of the missile bloom at the hit
+		// location: scale up (from each sprite's current scale) and fade out.
+		expect(projectileHarness.circle.destroy).not.toHaveBeenCalled();
+		expect(projectileHarness.note.destroy).not.toHaveBeenCalled();
+		const impactTweens = projectileHarness.tweens.slice(1);
+		expect(impactTweens).toHaveLength(4);
+		expect(impactTweens[0].target).toBe(projectileHarness.circle.scale);
+		expect(impactTweens[0].props).toEqual({ x: 2, y: 2 });
+		expect(impactTweens[1].target).toBe(projectileHarness.circle);
+		expect(impactTweens[1].props).toEqual({ alpha: 0 });
+		expect(impactTweens[2].target).toBe(projectileHarness.note.scale);
+		expect(impactTweens[2].props).toEqual({ x: 2, y: 2 });
+		expect(impactTweens[3].target).toBe(projectileHarness.note);
+		expect(impactTweens[3].props).toEqual({ alpha: 0 });
+		// Scale and fade run together over the same bloom duration.
+		expect(impactTweens[1].duration).toBe(impactTweens[0].duration);
+		expect(impactTweens[3].duration).toBe(impactTweens[2].duration);
+
+		// Each sprite is destroyed only once its fade completes.
+		projectileHarness.triggerImpactComplete();
+		expect(projectileHarness.circle.destroy).toHaveBeenCalledTimes(1);
+		expect(projectileHarness.note.destroy).toHaveBeenCalledTimes(1);
 	});
 
 	test('launches from the lower head mouth instead of the group centre', () => {
@@ -259,10 +343,24 @@ describe('Chimera Disturbing Sound', () => {
 		// Direction.Left: the note is mirrored to face left...
 		expect(projectileHarness.note.setScale).toHaveBeenCalledWith(-1, 1);
 		// ...and the circle swirls counter-clockwise instead of clockwise.
-		const spinToCalls = projectileHarness.spinTo.mock.calls as unknown as [{ rotation: number }];
-		const endRotation = spinToCalls[0][0].rotation;
+		const endRotation = projectileHarness.tweens[0].props?.rotation;
 		const startRotation = -Math.PI / 3 + (4 * Math.PI) / 3;
 		expect(endRotation).toBeCloseTo(startRotation - Math.PI * 2, 5);
+
+		// On impact the bloom keeps that flip: the note grows to x=-2 (not +2)
+		// while fading, instead of losing its facing.
+		projectileHarness.triggerComplete();
+		const noteScaleTween = projectileHarness.tweens.find(
+			(record) => record.target === projectileHarness.note.scale,
+		);
+		expect(noteScaleTween?.props).toEqual({ x: -2, y: 2 });
+		const noteFadeTween = projectileHarness.tweens.find(
+			(record) => record.target === projectileHarness.note,
+		);
+		expect(noteFadeTween?.props).toEqual({ alpha: 0 });
+		expect(projectileHarness.note.destroy).not.toHaveBeenCalled();
+		projectileHarness.triggerImpactComplete();
+		expect(projectileHarness.note.destroy).toHaveBeenCalledTimes(1);
 	});
 
 	test('continues the kill-chain to the next creature in line', () => {

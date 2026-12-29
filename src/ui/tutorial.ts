@@ -4,6 +4,7 @@ import type { Hex } from '../utility/hex';
 import type { CreatureType } from '../data';
 import type { UI } from './interface';
 import { getSummonCandidates } from '../utility/summon-candidates';
+import { isCombatLocationHotkey } from '../input/hotkey-gate';
 
 type TutorialStep = {
 	text: string;
@@ -1303,6 +1304,12 @@ export class Tutorial {
 			if (typeof event.stopImmediatePropagation === 'function') {
 				event.stopImmediatePropagation();
 			}
+			return;
+		}
+		// Ctrl+Space re-rolls the cosmetic combat location (see Hotkeys.pressSpace):
+		// board-free, so the in-game hotkey handler gets it instead of the
+		// tutorial's Space-as-confirm handling below.
+		if (isCombatLocationHotkey(event)) {
 			return;
 		}
 		if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {

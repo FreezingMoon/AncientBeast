@@ -10,6 +10,9 @@
 // like src/utility/clientVersion.ts does for the full game. By then the globals
 // exist and the call succeeds.
 import { getDevvitAppVersion, getGameVersion } from '../../src/utility/clientVersion';
+import { screenPaths } from '../../assets/index';
+import { getUrl } from '../../src/assets';
+import { installPreMatchScreenSwitcher } from '../../src/ui/pre-match-screen';
 
 const LAUNCH_KEY = 'ab:devvitLaunch';
 const GAME_ENTRY = 'game';
@@ -41,6 +44,17 @@ const $queue = document.getElementById('devvitQueueButton') as HTMLInputElement;
 const $status = document.getElementById('devvitQueueStatus') as HTMLDivElement;
 const $counter = document.getElementById('devvitMatchesCounter') as HTMLDivElement;
 const $badge = document.getElementById('badge') as HTMLDivElement;
+const $matchMaking = document.getElementById('matchMaking') as HTMLDivElement;
+const $title = document.getElementById('devvitTitle') as HTMLDivElement;
+
+installPreMatchScreenSwitcher({
+	background: $matchMaking,
+	logos: [$title],
+	screens: screenPaths,
+	additionalTargets: [$badge],
+	keyboardShortcutActive: () => true,
+	resolveUrl: (screen) => getUrl(`interface/screens/${screen}`),
+});
 
 function setStatus(html: string) {
 	$status.innerHTML = html;

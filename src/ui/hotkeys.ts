@@ -1,8 +1,13 @@
 import { DEBUG } from '../debug';
 import { UI } from './interface';
 
-function isFramedModalOpen() {
+function isBlockingFramedModalOpen() {
 	return [...document.querySelectorAll<HTMLElement>('.framed-modal')].some((modal) => {
+		// Full-screen interface views use framed modals too, but Escape should close
+		// those through `UI.closeOpenInterfaceViews`. Only standalone dialogs block it.
+		if (modal.closest('.framed-modal__wrapper')) {
+			return false;
+		}
 		const rect = modal.getBoundingClientRect();
 		const style = window.getComputedStyle(modal);
 		if (
@@ -418,11 +423,20 @@ export class Hotkeys {
 	}
 
 	pressEscape() {
-		const tutorial = this.ui.tutorial;
-		if (isFramedModalOpen()) {
+		if (this.ui.companionViewOpen) {
+			this.ui.closeCompanionView();
 			return;
 		}
-		if (tutorial?.isActive) {
+		if (this.ui.isViewOpen('recco')) {
+			this.ui.closeReccoView();
+			return;
+		}
+		const tutorial = this.ui.tutorial;
+		if (isBlockingFramedModalOpen()) {
+			return;
+		}
+		const interfaceViewOpen = this.ui.isInterfaceViewOpen();
+		if (tutorial?.isActive && !interfaceViewOpen) {
 			tutorial.cancel();
 			return;
 		}
@@ -476,6 +490,14 @@ export class Hotkeys {
 		this.ui.toggleHotkeysScreen();
 	}
 
+	pressC() {
+		this.ui.toggleCompanionView();
+	}
+
+	pressO() {
+		this.ui.toggleObserveView();
+	}
+
 	pressSpace(event: KeyboardEvent) {
 		// jQuery re-wraps the native KeyboardEvent and drops most of its
 		// properties (including `repeat`), so read it off the original event.
@@ -495,6 +517,15 @@ export class Hotkeys {
 		// cooldown expires, so a single held Spacebar would otherwise confirm
 		// (and shout) the hovered unit over and over. Skip the synthetic repeats.
 		if (isRepeat) {
+			return;
+		}
+
+		// Ctrl+Space (the keyboard twin of Ctrl+clicking the revealed brand
+		// logo): move the fight to a different combat location instead of
+		// confirming the hovered hex or materializing. The repeat guard above
+		// keeps a held chord to a single switch.
+		if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
+			this.ui.game.randomizeCombatLocation();
 			return;
 		}
 
@@ -555,6 +586,16 @@ export function getHotKeys(hk) {
 		KeyF: {
 			onkeydown(event) {
 				hk.pressF(event);
+			},
+		},
+		KeyC: {
+			onkeydown() {
+				hk.pressC();
+			},
+		},
+		KeyO: {
+			onkeydown() {
+				hk.pressO();
 			},
 		},
 		KeyX: {
@@ -620,7 +661,12 @@ export function getHotKeys(hk) {
 		},
 		Space: {
 			onkeydown(event) {
-				if (hk.ui.tutorial?.isActive && !event.shiftKey && hk.ui.tutorial.allowsEnterConfirmation) {
+				if (
+					hk.ui.tutorial?.isActive &&
+					!event.shiftKey &&
+					!event.ctrlKey &&
+					hk.ui.tutorial.allowsEnterConfirmation
+				) {
 					hk.pressEnter();
 					return;
 				}

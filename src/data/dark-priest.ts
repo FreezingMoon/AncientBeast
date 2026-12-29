@@ -64,6 +64,10 @@ export const darkPriest: Unit = {
 			costs: {
 				energy: 20,
 			},
+			range: {
+				regular: 3,
+				upgraded: 4,
+			},
 		},
 		{
 			title: 'Disruptor Beam',
@@ -80,6 +84,10 @@ export const darkPriest: Unit = {
 			costs: {
 				energy: 20,
 				plasma: 'target unit size',
+			},
+			range: {
+				regular: 3,
+				upgraded: 3,
 			},
 		},
 		{

@@ -121,6 +121,10 @@ export default (G: Game) => {
 				return true;
 			},
 
+			getAnimationData: function () {
+				return { sound: 'sounds/sword' };
+			},
+
 			//	query():
 			query: function () {
 				const ability = this;
@@ -196,7 +200,7 @@ export default (G: Game) => {
 							axis: 'horizontal',
 						});
 						ability.end(true);
-						game.soundsys.playSFX('sounds/swing2');
+						game.soundsys.playSFX('sounds/sword');
 						target.takeDamage(damage);
 						G.log('%CreatureName' + ability.creature.id + '% used ' + ability.title + ' twice');
 					}, 1000);

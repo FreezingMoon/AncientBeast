@@ -13,6 +13,8 @@ import {
 	spawnToxicCloud,
 	spawnToxicClouds,
 	spawnSwamplerBadBreath,
+	getEngine,
+	fadeDestroy,
 } from '../vfx/bad-breath';
 import { spawnGooSneeze } from '../vfx/goo-sneeze';
 import { applyGooContagion, registerContagionSnapshotBehaviors } from './contagion';
@@ -417,6 +419,33 @@ export default (G: Game) => {
 					spawnCloud(G, crea, pseudoTargets, upgraded, resumeQueryMove, ability);
 				} else {
 					resumeQueryMove();
+				}
+
+				// Apply cloud damage to any creature (ally or enemy) already on the target hexes.
+				// The initial damage only hits enemies; clouds should damage anyone in them.
+				// Clouds that deal damage vanish immediately.
+				const cloudDamage = { poison: 10 };
+				const gameAny = G as unknown as { badBreathClouds?: any[] };
+				const clouds: any[] = gameAny.badBreathClouds ?? [];
+				for (const h of targetHexes) {
+					const c = h.creature;
+					if (c instanceof Creature && !c.dead) {
+						const alreadyDamaged = isTeam(crea, c, this._targetTeam);
+						if (!alreadyDamaged) {
+							c.takeDamage(new Damage(crea, { ...cloudDamage }, 1, [], G));
+							// Remove the cloud from this hex since it dealt damage.
+							const cloudIdx = clouds.findIndex((cl) => cl.hex.x === h.x && cl.hex.y === h.y);
+							if (cloudIdx >= 0) {
+								const cloud = clouds.splice(cloudIdx, 1)[0];
+								const engine = getEngine(G);
+								for (const sprite of cloud.sprites) {
+									if (sprite?.active !== false) {
+										fadeDestroy(sprite, engine);
+									}
+								}
+							}
+						}
+					}
 				}
 			},
 		},

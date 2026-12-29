@@ -5,6 +5,11 @@ import {
 	spawnDisruptorBeam,
 } from '../../vfx/disruptor';
 import { PlasmaField } from '../../vfx/plasma/field';
+import {
+	DISRUPTOR_SCAN_LINE_HEIGHT,
+	disruptorScanRow,
+	disruptorScanStrip,
+} from '../../vfx/disruptor-look';
 
 jest.mock('../../utility/easing', () => ({
 	Easing: {
@@ -93,6 +98,21 @@ describe('Dark Priest Disruptor Beam visual', () => {
 		]);
 	});
 
+	test('tapers the inverted slice to zero rows at both ends of the scan', () => {
+		const height = 180;
+		const at = (row: number) => {
+			const strip = disruptorScanStrip(row, height, 0);
+			return { ...strip, rows: strip.bottom - strip.top };
+		};
+
+		expect(at(disruptorScanRow(0, height)).rows).toBe(0);
+		expect(at(0).rows).toBe(DISRUPTOR_SCAN_LINE_HEIGHT / 2);
+		expect(at(DISRUPTOR_SCAN_LINE_HEIGHT / 2).rows).toBe(DISRUPTOR_SCAN_LINE_HEIGHT);
+		expect(at(height / 2).rows).toBe(DISRUPTOR_SCAN_LINE_HEIGHT);
+		expect(at(height).rows).toBe(DISRUPTOR_SCAN_LINE_HEIGHT / 2);
+		expect(at(disruptorScanRow(1, height)).rows).toBe(0);
+	});
+
 	test('reveals a muted target from top to bottom before completing', () => {
 		let tweenState: { value: number } | undefined;
 		const sourceSprite = {
@@ -144,17 +164,18 @@ describe('Dark Priest Disruptor Beam visual', () => {
 		spawnDisruptorBeam(game as never, caster as never, target as never, false, complete);
 
 		expect(overlay.setTint).toHaveBeenCalledWith(0x929b9b);
-		expect(overlay.setCrop).toHaveBeenLastCalledWith(0, 0, 100, 1);
+		expect(overlay.setCrop).toHaveBeenLastCalledWith(0, 0, 100, 0);
 		expect(tween.to).toHaveBeenCalledWith(
 			expect.objectContaining({ value: 1 }),
 			1400,
 			expect.any(Function),
 		);
 		expect(onUpdate).toBeDefined();
+		tweenState.value = 0.5;
 		onUpdate?.();
 		expect(targetSprite.setCrop).not.toHaveBeenCalled();
 		expect(beam.lineTo).toHaveBeenCalled();
-		const triangleAlpha = beam.beginFill.mock.calls[0][1] as number;
+		const triangleAlpha = beam.beginFill.mock.calls.at(-1)?.[1] as number;
 		expect(triangleAlpha).toBeGreaterThan(0.05);
 		expect(triangleAlpha).toBeLessThan(0.15);
 		const scanLineStyles = beam.lineStyle.mock.calls as [number, number, number][];
@@ -441,7 +462,7 @@ describe('Dark Priest Disruptor Beam visual', () => {
 
 		expect(targetSprite.alpha).toBe(0);
 		expect(overlay.setTint).not.toHaveBeenCalled();
-		const triangleAlpha = beam.beginFill.mock.calls[0][1] as number;
+		const triangleAlpha = beam.beginFill.mock.calls.at(-1)?.[1] as number;
 		expect(triangleAlpha).toBeGreaterThan(0.05);
 		expect(triangleAlpha).toBeLessThan(0.15);
 		expect(beam.moveTo).toHaveBeenCalledWith(100, -34);
@@ -601,8 +622,7 @@ describe('Dark Priest Disruptor Beam visual', () => {
 		const flickerAlpha = shaderBeam.setUniform.mock.calls.find(
 			([name]) => name === 'uAlpha',
 		)?.[1] as number;
-		expect(flickerAlpha).toBeGreaterThan(0.35);
-		expect(flickerAlpha).toBeLessThan(0.45);
+		expect(flickerAlpha).toBe(0);
 	});
 
 	test('applies damage immediately when the renderer is unavailable', () => {

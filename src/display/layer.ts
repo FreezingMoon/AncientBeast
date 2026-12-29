@@ -64,7 +64,7 @@ export type DepthBand = keyof typeof DEPTH_BAND;
  * in the unscaled coordinate system, which is why `Hex` keeps an
  * `originalDisplayPos` alongside its squashed `displayPos`.
  */
-export const BOARD_ORIGIN_X = 230;
+export const BOARD_ORIGIN_X = 240;
 export const BOARD_ORIGIN_Y = 380;
 export const BOARD_DEPTH_SCALE_Y = 0.75;
 

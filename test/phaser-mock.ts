@@ -55,12 +55,72 @@ class Vector2Mock {
 }
 
 class GeomPolygonMock {
-	points: unknown;
+	points: Array<{ x: number; y: number }>;
 	constructor(points?: unknown) {
-		this.points = points ?? [];
+		this.points = Array.isArray(points) ? points : [];
 	}
-	contains(): boolean {
-		return true;
+	contains(x: number, y: number): boolean {
+		let inside = false;
+		for (
+			let current = 0, previous = this.points.length - 1;
+			current < this.points.length;
+			previous = current++
+		) {
+			const currentPoint = this.points[current];
+			const previousPoint = this.points[previous];
+			const crossesY = currentPoint.y > y !== previousPoint.y > y;
+			const boundaryX =
+				((previousPoint.x - currentPoint.x) * (y - currentPoint.y)) /
+					(previousPoint.y - currentPoint.y) +
+				currentPoint.x;
+			if (crossesY && x < boundaryX) {
+				inside = !inside;
+			}
+		}
+		return inside;
+	}
+}
+
+class FilterControllerMock {
+	active = true;
+	ignoreDestroy = false;
+	camera: unknown;
+	renderNode: string;
+	paddingOverride = { x: 0, y: 0, width: 0, height: 0 };
+
+	constructor(camera: unknown, renderNode: string) {
+		this.camera = camera;
+		this.renderNode = renderNode;
+	}
+
+	setPaddingOverride(left = 0, top = 0, right = left, bottom = top): this {
+		this.paddingOverride = {
+			x: left,
+			y: top,
+			width: right - left,
+			height: bottom - top,
+		};
+		return this;
+	}
+
+	destroy(): void {
+		this.active = false;
+	}
+}
+
+class BaseFilterShaderMock {
+	readonly programManager = {
+		setUniform: () => undefined,
+	};
+	readonly fragmentSource?: string;
+
+	constructor(
+		_name: string,
+		_manager: unknown,
+		_fragmentShaderKey?: string,
+		fragmentSource?: string,
+	) {
+		this.fragmentSource = fragmentSource;
 	}
 }
 
@@ -252,6 +312,14 @@ export function createPhaserMock() {
 		Events: { EventEmitter: EventEmitterMock },
 		/** Phaser 4 moved the geometry classes out of `GameObjects`. */
 		Geom: { Polygon: GeomPolygonMock },
+		Filters: { Controller: FilterControllerMock },
+		Renderer: {
+			WebGL: {
+				RenderNodes: {
+					BaseFilterShader: BaseFilterShaderMock,
+				},
+			},
+		},
 		GameObjects: {
 			Polygon: class PolygonGameObjectMock extends GeomPolygonMock {
 				constructor(_scene?: unknown, _x?: number, _y?: number, points?: unknown) {

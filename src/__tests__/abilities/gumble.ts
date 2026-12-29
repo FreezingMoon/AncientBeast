@@ -133,6 +133,7 @@ describe('Gumble abilities', () => {
 			registerSnapshotTrapBehavior: jest.fn(),
 			activeCreature: null,
 			log: jest.fn(),
+			soundsys: { playSFX: jest.fn() },
 			grid: {
 				hexAt: jest.fn(() => ({ x: 4, y: 4 })),
 				forEachHex: jest.fn(),
@@ -278,6 +279,7 @@ describe('Gumble abilities', () => {
 			{ x: 5, y: 3, creature: enemy },
 		]);
 
+		expect(game.soundsys.playSFX).toHaveBeenCalledWith('sounds/squeak');
 		expect(enemy.takeDamage).toHaveBeenCalledTimes(1);
 		expect(ally.takeDamage).toHaveBeenCalledTimes(1);
 		// Enemy damage must be doubled, ally damage must not.

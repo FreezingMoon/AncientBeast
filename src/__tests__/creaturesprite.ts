@@ -76,6 +76,7 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 			key: PLACEHOLDER.key,
 			text: '',
 			texture: { width: 0, height: 0 },
+			crop: null as unknown,
 			anchor: { setTo: () => undefined },
 			scale: { setTo: () => undefined },
 			data: {},
@@ -97,6 +98,11 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 			setScale: (sx: number, sy?: number) => {
 				sprite.scaleX = sx;
 				sprite.scaleY = sy === undefined ? sx : sy;
+				return sprite;
+			},
+			setCrop: (...args: unknown[]) => {
+				sprite.crop =
+					args.length === 0 ? null : { x: args[0], y: args[1], width: args[2], height: args[3] };
 				return sprite;
 			},
 			setPosition: (x: number, y: number) => {
@@ -224,7 +230,10 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 		return group;
 	};
 
+	const tweens: any[] = [];
+
 	return {
+		tweens,
 		groups: { creatureGroup: createGroup() },
 		add: {
 			group: (parent?: any) => createGroup(parent),
@@ -242,12 +251,31 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 				return parent ? parent.add(sprite) : sprite;
 			}),
 			image: (x: number, y: number, key: string) => createSprite(key),
-			text: (x: number, y: number) => {
+			text: (x: number, y: number, text: unknown) => {
 				const sprite = createSprite('');
 				sprite.x = x;
 				sprite.y = y;
 				sprite.type = 'Text';
-				sprite.text = '';
+				sprite.canvas = {};
+				sprite.context = {
+					measureText: (value: string) => ({
+						width: Array.from(value).reduce((width, char) => {
+							const digitWidth = char === '8' ? 13 : char === '7' ? 9 : 11;
+							return width + digitWidth;
+						}, 0),
+					}),
+				};
+				sprite.style = { strokeThickness: 6, syncFont: () => undefined };
+				sprite.padding = { left: 0 };
+				sprite.setText = (value: unknown) => {
+					sprite.text = String(value);
+					sprite.width = Array.from(String(sprite.text)).reduce((width, char) => {
+						const digitWidth = char === '8' ? 13 : char === '7' ? 9 : 11;
+						return width + digitWidth;
+					}, 0);
+					return sprite;
+				};
+				sprite.setText(text ?? '');
 				return sprite;
 			},
 		},
@@ -256,29 +284,52 @@ function createEngineMock(resident: Map<string, { width: number; height: number 
 		 *
 		 * `hint()` chains `.to().to().start()`, yoyos, and hooks both
 		 * `onUpdateCallback` and `onComplete.add`, so every link has to return the
-		 * tween rather than undefined. The callbacks are never fired: these tests
-		 * assert on what `hint()` *builds*, not on the animation it would play.
+		 * tween rather than undefined. The callbacks only fire when a test calls
+		 * `step()` or `finish()`, so ordinary hint tests can inspect what was built.
 		 */
-		tween: (_target?: unknown) => {
+		tween: (target?: unknown) => {
+			const updateCallbacks: Array<() => void> = [];
+			const completeCallbacks: Array<() => void> = [];
 			const tween: any = {
 				isRunning: false,
 				isDestroyed: false,
-				stop: () => tween,
+				stop: () => {
+					tween.isRunning = false;
+					return tween;
+				},
 				pause: () => tween,
 				play: () => tween,
 				yoyo: () => tween,
 				repeat: () => tween,
 				delay: () => tween,
-				onUpdateCallback: () => tween,
-				onComplete: { add: () => undefined },
+				onUpdateCallback: (callback: () => void) => {
+					updateCallbacks.push(callback);
+					return tween;
+				},
+				onComplete: {
+					add: (callback: () => void) => completeCallbacks.push(callback),
+					addOnce: (callback: () => void) => completeCallbacks.push(callback),
+				},
 				onStart: { add: () => undefined },
 				onStop: { add: () => undefined },
 			};
-			tween.to = () => tween;
+			tween.to = (_props: unknown, duration = 0) => {
+				tween.duration = duration;
+				return tween;
+			};
 			tween.start = () => {
 				tween.isRunning = true;
 				return tween;
 			};
+			tween.step = (values: Record<string, number>) => {
+				Object.assign(target ?? {}, values);
+				updateCallbacks.forEach((callback) => callback());
+			};
+			tween.finish = () => {
+				tween.isRunning = false;
+				completeCallbacks.forEach((callback) => callback());
+			};
+			tweens.push(tween);
 			return tween;
 		},
 		cache: { getImage: () => null },
@@ -369,6 +420,9 @@ const getGameMock = (engine: any, resident: Map<string, { width: number; height:
 			tickInfernalCardboardEffect: jest.fn(),
 			disposeInfernalCardboardEffect: jest.fn(),
 			rekeyInfernalCardboardEffect: jest.fn(),
+			initAbolishedCardboardEffect: jest.fn(),
+			tickAbolishedCardboardEffect: jest.fn(),
+			disposeAbolishedCardboardEffect: jest.fn(),
 		},
 		signals: { metaPowers: { add: jest.fn() } },
 		UI: { selectedAbility: -1 },
@@ -437,6 +491,39 @@ describe('CreatureSprite cardboard', () => {
 		expect(creature.sprite.y).toBe(OFFSET_Y + CARDBOARD.height);
 	});
 
+	test('the crown flame effect follows the cardboard lifecycle', () => {
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+
+		expect(game.animations.initAbolishedCardboardEffect).toHaveBeenCalledWith(
+			creature,
+			creature.sprite,
+		);
+
+		creature.creatureSprite.tickXray();
+		expect(game.animations.tickAbolishedCardboardEffect).toHaveBeenCalledWith(creature);
+
+		creature.creatureSprite.destroy();
+		expect(game.animations.disposeAbolishedCardboardEffect).toHaveBeenCalledWith(creature);
+	});
+
+	test('x-ray restoration keeps a body-only cardboard override', () => {
+		resident.set('Abolished', CARDBOARD);
+		resident.set('__abolished_body__', CARDBOARD);
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+		const sprite = creature.sprite;
+
+		creature.creatureSprite.setCardboardVisualTexture('__abolished_body__');
+		expect(sprite.key).toBe('__abolished_body__');
+
+		(creature.creatureSprite as any)._restoreOriginalTexture();
+		expect(sprite.key).toBe('__abolished_body__');
+
+		creature.creatureSprite.restoreCardboardVisualTexture('__abolished_body__');
+		expect(sprite.key).toBe('Abolished');
+	});
+
 	test('the group update hook does not double-tick the Infernal effect', () => {
 		// Phaser still calls `_group.update()` every step, and `phaserUpdate()`
 		// drives `tickXray()` too. Delegating from the hook ticked the effect
@@ -453,6 +540,116 @@ describe('CreatureSprite cardboard', () => {
 		expect(tickSpy).not.toHaveBeenCalled();
 	});
 
+	test('flips only the changed plasma digit without splitting the number layout', () => {
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+		const sprite = creature.creatureSprite as any;
+		creature.type = '--';
+		creature.player.plasma = 98;
+		creature.plasmaField = { setVisible: jest.fn() } as any;
+
+		creature.creatureSprite.setHealth(98, 'plasma');
+		creature.player.plasma = 97;
+		creature.displayPlasmaShield();
+
+		const tween = engine.tweens[engine.tweens.length - 1];
+		expect(sprite._healthIndicatorText.text).toBe('98');
+		expect(sprite._healthIndicatorText.scaleX).toBe(1);
+		expect(sprite._healthIndicatorText.scaleY).toBe(1);
+		expect(sprite._healthIndicatorAnimationText.text).toBe('98');
+		expect(tween.duration).toBe(300);
+		expect(tween.isRunning).toBe(true);
+		const fullNumberX = sprite._healthIndicatorText.x;
+		const staticCropWidth = sprite._healthIndicatorText.crop.width;
+		const animationCropX = sprite._healthIndicatorAnimationText.crop.x;
+		expect(staticCropWidth).toBeLessThan(sprite._healthIndicatorText.width);
+		expect(animationCropX).toBeGreaterThan(0);
+		expect(staticCropWidth).toBeGreaterThanOrEqual(animationCropX);
+
+		const tweenCount = engine.tweens.length;
+		creature.displayPlasmaShield();
+		expect(engine.tweens).toHaveLength(tweenCount);
+		expect(tween.isRunning).toBe(true);
+
+		tween.step({ progress: 0.49 });
+		expect(sprite._healthIndicatorText.text).toBe('98');
+		expect(sprite._healthIndicatorText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorAnimationText.text).toBe('98');
+		expect(sprite._healthIndicatorAnimationText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorAnimationText.scaleX).toBe(1);
+		expect(sprite._healthIndicatorAnimationText.scaleY).toBeLessThan(0.1);
+
+		tween.step({ progress: 0.51 });
+		expect(sprite._healthIndicatorText.text).toBe('97');
+		expect(sprite._healthIndicatorText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorText.crop.width).toBe(staticCropWidth);
+		expect(sprite._healthIndicatorAnimationText.text).toBe('97');
+		expect(sprite._healthIndicatorAnimationText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorAnimationText.crop.x).toBe(animationCropX);
+		expect(sprite._healthIndicatorAnimationText.scaleX).toBe(1);
+		expect(sprite._healthIndicatorAnimationText.scaleY).toBeLessThan(0.1);
+		expect(sprite._healthIndicatorAnimationText.alpha).toBeLessThan(1);
+
+		tween.step({ progress: 0.85 });
+		expect(sprite._healthIndicatorAnimationText.scaleY).toBeGreaterThan(0.75);
+
+		tween.finish();
+		expect(sprite._healthIndicatorText.text).toBe('97');
+		expect(sprite._healthIndicatorText.x).toBe(fullNumberX);
+		expect(sprite._healthIndicatorText.crop).toBeNull();
+		expect(sprite._healthIndicatorAnimationText.crop).toBeNull();
+		expect(sprite._healthIndicatorAnimationText.alpha).toBe(0);
+
+		creature.displayPlasmaShield();
+		expect(engine.tweens).toHaveLength(tweenCount);
+		expect(sprite._healthIndicatorText.text).toBe('97');
+		expect(sprite._healthIndicatorText.crop).toBeNull();
+	});
+
+	test('resetting the health count restores the animation text scale', () => {
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+		const sprite = creature.creatureSprite as any;
+		const animationText = sprite._healthIndicatorAnimationText;
+		animationText.setScale(2, 0.5);
+
+		creature.creatureSprite.setHealth(98, 'plasma');
+
+		expect(animationText.scaleX).toBe(1);
+		expect(animationText.scaleY).toBe(1);
+		expect(animationText.alpha).toBe(0);
+	});
+
+	test('uses the full texture when every plasma digit changes', () => {
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+		const sprite = creature.creatureSprite as any;
+		creature.type = '--';
+		creature.player.plasma = 30;
+		creature.plasmaField = { setVisible: jest.fn() } as any;
+
+		creature.creatureSprite.setHealth(30, 'plasma');
+		creature.player.plasma = 29;
+		creature.displayPlasmaShield();
+
+		const tween = engine.tweens[engine.tweens.length - 1];
+		expect(sprite._healthIndicatorText.text).toBe('30');
+		expect(sprite._healthIndicatorText.alpha).toBe(0);
+		expect(sprite._healthIndicatorText.crop).toBeNull();
+		expect(sprite._healthIndicatorAnimationText.text).toBe('30');
+		expect(sprite._healthIndicatorAnimationText.crop).toBeNull();
+
+		tween.step({ progress: 0.51 });
+		expect(sprite._healthIndicatorAnimationText.text).toBe('29');
+		expect(sprite._healthIndicatorAnimationText.crop).toBeNull();
+
+		tween.finish();
+		expect(sprite._healthIndicatorText.text).toBe('29');
+		expect(sprite._healthIndicatorText.alpha).toBe(1);
+		expect(sprite._healthIndicatorText.crop).toBeNull();
+		expect(sprite._healthIndicatorAnimationText.alpha).toBe(0);
+	});
+
 	test('a torn-down sprite is left alone when its cardboard lands', () => {
 		// @ts-expect-error partial Creature options
 		const creature = new Creature(getCreatureObjMock(), game);
@@ -464,6 +661,47 @@ describe('CreatureSprite cardboard', () => {
 		resident.set('Abolished', CARDBOARD);
 		expect(() => notifyTextureLoaded('Abolished')).not.toThrow();
 		expect(sprite.key).toBe(PLACEHOLDER.key);
+	});
+});
+
+describe('Dark Priest plasma indicator', () => {
+	test('keeps counting plasma during the final Plasma Field burst', () => {
+		const creature = Object.create(Creature.prototype) as any;
+		creature.type = '--';
+		creature.player = { plasma: 0 };
+		creature.plasmaField = { burstPowerVisible: 0.5 };
+		creature.creatureSprite = { setHealth: jest.fn() };
+		creature.hidePlasmaShield = jest.fn();
+
+		creature.displayHealthStats();
+
+		expect(creature.creatureSprite.setHealth).toHaveBeenCalledWith(0, 'plasma');
+		expect(creature.hidePlasmaShield).not.toHaveBeenCalled();
+	});
+
+	test('switches from plasma to health only after the final burst ends', () => {
+		const creature = Object.create(Creature.prototype) as any;
+		const field = {
+			burst: jest.fn(),
+			onBurstEnd: null as (() => void) | null,
+			setVisible: jest.fn(),
+		};
+		creature.type = '--';
+		creature.player = { plasma: 0 };
+		creature.plasmaField = field;
+		creature.removePlasmaShield = jest.fn();
+		creature.updateHealth = jest.fn();
+
+		creature.burstPlasmaField();
+
+		expect(field.setVisible).toHaveBeenCalledWith(true);
+		expect(field.burst).toHaveBeenCalledTimes(1);
+		expect(field.onBurstEnd).not.toBeNull();
+
+		field.onBurstEnd?.();
+
+		expect(creature.removePlasmaShield).toHaveBeenCalledWith(true);
+		expect(creature.updateHealth).toHaveBeenCalledTimes(1);
 	});
 });
 

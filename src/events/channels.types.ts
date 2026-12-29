@@ -23,6 +23,7 @@ export type UiMessage =
 	| 'toggleMusicPlayer'
 	| 'toggleSecretView'
 	| 'toggleMetaPowers'
+	| 'toggleRecco'
 	| 'closeInterfaceScreens'
 	| 'onOpenDash'
 	| 'onCloseDash'

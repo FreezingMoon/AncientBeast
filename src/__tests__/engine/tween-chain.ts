@@ -9,6 +9,7 @@ import { Phaser4Engine } from '../../engine/Phaser4Engine';
 const createChainFactory = () => {
 	const built: Array<Record<string, unknown>> = [];
 	const played: Array<unknown> = [];
+	const playedDestroyed: Array<unknown> = [];
 	const state = { inits: 0 };
 
 	const chain = (config: { tweens?: unknown[] }) => {
@@ -40,10 +41,17 @@ const createChainFactory = () => {
 				);
 			},
 			play() {
+				// Real Phaser destroys the chain on `stop()`; playing it again
+				// only warns ("Cannot play destroyed TweenChain") and never moves.
+				if ((this as { destroyed?: boolean }).destroyed) {
+					playedDestroyed.push(instance);
+				}
 				played.push(instance);
 				this.init();
 			},
-			stop() {},
+			stop() {
+				(this as { destroyed?: boolean }).destroyed = true;
+			},
 			destroy() {},
 			on() {},
 			once() {},
@@ -57,11 +65,11 @@ const createChainFactory = () => {
 		return instance;
 	};
 
-	return { chain, built, played, state };
+	return { chain, built, played, playedDestroyed, state };
 };
 
 const createEngine = () => {
-	const { chain, built, played, state } = createChainFactory();
+	const { chain, built, played, playedDestroyed, state } = createChainFactory();
 	const scene = {
 		tweens: {
 			chain,
@@ -76,6 +84,7 @@ const createEngine = () => {
 		engine: new Phaser4Engine({} as never, scene as unknown as Phaser.Scene),
 		built,
 		played,
+		playedDestroyed,
 		state,
 	};
 };
@@ -151,5 +160,24 @@ describe('TweenAdapter chain construction', () => {
 		// Every step tween keeps the original targets.
 		expect(tweens[0].targets).toBe(target);
 		expect(tweens[1].targets).toBe(target);
+	});
+
+	test('start after stop rebuilds a fresh chain instead of replaying the stopped one', () => {
+		const { engine, built, played, playedDestroyed } = createEngine();
+
+		// The Greater Pyre flare pauses idle scale tweens with `stop()` and
+		// restarts them with `start()` at settle; replaying the stopped chain
+		// left every lingering flame's scale idle tween dead (frozen scales,
+		// "Cannot play destroyed TweenChain" warning spam every frame).
+		const tween = engine.tween({ alpha: 1 }).to({ alpha: 0.5 }, 100, undefined, true);
+		expect(played).toHaveLength(1);
+		const firstChain = played[0];
+
+		tween.stop();
+		tween.start();
+
+		expect(playedDestroyed).toHaveLength(0);
+		expect(built.length).toBeGreaterThanOrEqual(2);
+		expect(played[played.length - 1]).not.toBe(firstChain);
 	});
 });

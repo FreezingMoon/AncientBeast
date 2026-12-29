@@ -1,5 +1,5 @@
 import { Easing } from './easing';
-import type { GameEngine, SpriteHandle } from '../engine/types';
+import type { GameEngine, SpriteHandle, TweenHandle } from '../engine/types';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import $j from 'jquery';
 import { Direction, Hex } from './hex';
@@ -13,7 +13,12 @@ import { GHOST_PREVIEW_ALPHA, HEX_WIDTH_PX } from './const';
 import { Point } from './pointfacade';
 import { AugmentedMatrix } from './matrices';
 import { PierceThroughBehavior } from '../ability';
-import { getDarkPriestCardboardKey, getDarkPriestDisplayOffsetX } from '../player';
+import {
+	getDarkPriestCardboardKey,
+	getDarkPriestDisplayOffsetX,
+	getPlayerColor,
+	type PlayerID,
+} from '../player';
 import { ensureCardboard, isTextureReady } from '../assets';
 import { getFrameSize } from '../display/texture';
 import { getHoveredHex, isPointerWithinBoard, setHoveredHex } from '../input/input';
@@ -23,6 +28,7 @@ import {
 	sortLayerByDepth,
 	type DepthBand,
 } from '../display/layer';
+import { BLEND_MODE_ADD } from '../phaser/runtime';
 
 export type { DepthBand };
 
@@ -68,6 +74,7 @@ export interface QueryOptions {
 	minDistance: number;
 
 	isDirectionsQuery: boolean;
+	fadeInMovementRange: boolean;
 
 	/**
 	 * After this distance, the direction choice will be be visualised by shrunken hexes.
@@ -325,6 +332,13 @@ export class HexGrid {
 	materialize_overlay: any;
 	secondary_overlay: any;
 	lastQueryOpt: any;
+	/**
+	 * Mirror of the live query closure's post-confirm lock (see
+	 * `isQueryLockedAfterConfirm` in `queryHexes()`), so pointer-out handling
+	 * in `hex.ts` can honour it without reaching into that closure.
+	 */
+	queryLockedAfterConfirm = false;
+	private movementRangeFadeTweens = new Map<Hex, TweenHandle>();
 
 	/**
 	 * Bumped by every *fresh* query installed through queryHexes() — a redo of
@@ -1280,6 +1294,57 @@ export class HexGrid {
 		this.queryHexes(this.lastQueryOpt);
 	}
 
+	private cancelMovementRangeFade() {
+		const activeTweens = this.movementRangeFadeTweens;
+		if (!activeTweens) return;
+
+		activeTweens.forEach((tween, hex) => {
+			tween.stop();
+			hex.forcedDisplayAlpha = undefined;
+			if (hex.display?.active !== false) {
+				hex.updateStyle();
+			}
+		});
+		activeTweens.clear();
+	}
+
+	private fadeInMovementRange(hexes: Hex[], duration = 220) {
+		const activeFootprint = new Set(this.game.activeCreature?.hexagons ?? []);
+		const uniqueHexes = [...new Set(hexes)].filter(
+			(hex) => !activeFootprint.has(hex) && hex.reachable && hex.display?.active !== false,
+		);
+		const gameEngine = this.game.gameEngine;
+		if (!gameEngine || uniqueHexes.length === 0) return;
+
+		const activeTweens = this.movementRangeFadeTweens;
+		uniqueHexes.forEach((hex) => {
+			const targetAlpha = hex.display.alpha;
+			if (targetAlpha <= 0) return;
+
+			const tweenState = { alpha: 0 };
+			hex.forcedDisplayAlpha = 0;
+			hex.display.alpha = 0;
+
+			const tween = gameEngine
+				.tween(tweenState)
+				.to({ alpha: targetAlpha }, duration, Easing.Quadratic.Out, true);
+			activeTweens.set(hex, tween);
+			tween.onUpdateCallback(() => {
+				if (activeTweens.get(hex) !== tween) return;
+				hex.forcedDisplayAlpha = tweenState.alpha;
+				hex.display.alpha = tweenState.alpha;
+			});
+			tween.onComplete.addOnce(() => {
+				if (activeTweens.get(hex) !== tween) return;
+				activeTweens.delete(hex);
+				hex.forcedDisplayAlpha = undefined;
+				if (hex.display?.active !== false) {
+					hex.updateStyle();
+				}
+			});
+		});
+	}
+
 	/**
 	 * Re-evaluate hover state for the hex currently under the pointer.
 	 * Call this whenever freezedInput transitions to false so the cursor and
@@ -1298,12 +1363,14 @@ export class HexGrid {
 			return;
 		}
 
-		// Rings by step distance from the unit's footprint, up to `radius`.
-		const rings: Hex[][] = [creature.hexagons.slice()];
+		// Start outside the footprint: its persistent active highlight is installed
+		// synchronously at activation and must not flicker with the temporary cue.
+		const rings: Hex[][] = [];
 		const seen = new Set<Hex>(creature.hexagons);
-		while (rings.length <= radius) {
+		let current: Hex[] = creature.hexagons.slice();
+		while (rings.length < radius) {
 			const next: Hex[] = [];
-			for (const hex of rings[rings.length - 1]) {
+			for (const hex of current) {
 				for (const neighbor of hex.adjacentHex(1)) {
 					if (!seen.has(neighbor)) {
 						seen.add(neighbor);
@@ -1315,14 +1382,17 @@ export class HexGrid {
 				break;
 			}
 			rings.push(next);
+			current = next;
 		}
-
-		const texture = `hex_p${creature.team}`;
+		if (rings.length === 0) {
+			return;
+		}
+		const texture = 'hex_' + getPlayerColor(creature.team as PlayerID);
 		const stepMS = totalMS / rings.length;
 		const fadeMS = Math.max(stepMS * 1.5, 100);
 
 		rings.forEach((ring, distance) => {
-			// The outermost ring goes first, the unit's own hexes last.
+			// The outermost ring goes first and the ring nearest the unit last.
 			const delay = (rings.length - 1 - distance) * stepMS;
 			ring.forEach((hex) => {
 				// The hit box is always pinned top-left on the hex's draw point, while
@@ -1418,13 +1488,16 @@ export class HexGrid {
 		const isFreshQuery = o !== this.lastQueryOpt;
 		if (isFreshQuery) {
 			this.queryGeneration++;
+			this.cancelMovementRangeFade();
 		}
 		const defaultOpt = {
 			fnOnConfirm: () => {
 				game.activeCreature?.queryMove();
 			},
 			fnOnSelect: (hex: Hex) => {
-				game.activeCreature.faceHex(hex);
+				if (!o.keepFacing) {
+					game.activeCreature.faceHex(hex);
+				}
 				if (
 					!(
 						o.targeting &&
@@ -1454,6 +1527,8 @@ export class HexGrid {
 			flipped: false,
 			hideNonTarget: false,
 			ownCreatureHexShade: false,
+			fadeInMovementRange: false,
+			keepFacing: false,
 			targeting: true,
 			fillHexOnHover: true,
 			fillOnlyHoveredCreature: false,
@@ -1621,6 +1696,9 @@ export class HexGrid {
 		if (o.callbackAfterQueryHexes) {
 			o.callbackAfterQueryHexes();
 		}
+		if (isFreshQuery && o.fadeInMovementRange && (game.animationQueue?.length ?? 0) === 0) {
+			this.fadeInMovementRange(o.hexes);
+		}
 
 		const onCreatureHover = (creature: Creature, queueEffect, hex: Hex) => {
 			this.hoveredCreature = creature;
@@ -1629,6 +1707,9 @@ export class HexGrid {
 					if (creature.hasCreaturePlayerGotPlasma()) {
 						creature.displayPlasmaShield();
 					}
+				} else if (o.targeting && creature.hasCreaturePlayerGotPlasma()) {
+					// Targeting an enemy Dark Priest with plasma: show plasma shield, not health
+					creature.displayPlasmaShield();
 				} else {
 					creature.displayHealthStats();
 				}
@@ -1668,6 +1749,7 @@ export class HexGrid {
 		// Once a reachable hex is confirmed, ignore any late hover callbacks tied to
 		// this query instance until queryHexes() installs a fresh set of handlers.
 		let isQueryLockedAfterConfirm = false;
+		this.queryLockedAfterConfirm = false;
 
 		// ONCLICK
 		const onConfirmFn = (hex: Hex) => {
@@ -1754,8 +1836,11 @@ export class HexGrid {
 				}
 
 				hex = this.hexes[y][x]; // New coords
-				game.activeCreature.faceHex(hex);
+				if (!o.keepFacing) {
+					game.activeCreature.faceHex(hex);
+				}
 				isQueryLockedAfterConfirm = true;
+				this.queryLockedAfterConfirm = true;
 				this.lastMouseHex = undefined;
 
 				if (game.activeCreature === hex.creature && hex.creature.noActionPossible) {
@@ -1794,8 +1879,16 @@ export class HexGrid {
 				}
 				// toggle hover off event
 				if (creature.isDarkPriest()) {
-					// the plasma would have been displayed so now display the health again
-					creature.updateHealth();
+					// In targeting mode, don't hide plasma shield for enemy Dark Priests with plasma
+					if (
+						!(
+							o.targeting &&
+							creature !== game.activeCreature &&
+							creature.hasCreaturePlayerGotPlasma()
+						)
+					) {
+						creature.updateHealth();
+					}
 				}
 
 				if (game.activeCreature === hex.creature && hex.creature.noActionPossible) {
@@ -2030,7 +2123,16 @@ export class HexGrid {
 		const hoveredTrapSprites = this.game.traps
 			.filter((trap) => trap.x === hex.x && trap.y === hex.y)
 			.flatMap((trap) => trap.getVisualSprites())
-			.filter((sprite) => sprite.active && typeof sprite.getBounds === 'function');
+			// Additive glow overlays (scorched-ground inner/outer glow) are light
+			// halos larger than the trap itself. As xray refs they made blockers
+			// fade over the whole halo and let the glow blaze through them; the
+			// normally-blended base sprite alone defines the reveal area.
+			.filter(
+				(sprite) =>
+					sprite.active &&
+					typeof sprite.getBounds === 'function' &&
+					sprite.blendMode !== BLEND_MODE_ADD,
+			);
 		const hoveredTrap =
 			hoveredTrapSprites.length > 0 ||
 			this.game.traps.some((trap) => trap.x === hex.x && trap.y === hex.y);
@@ -2075,6 +2177,12 @@ export class HexGrid {
 				return {
 					sprite,
 					grp: this.creatureGroup,
+					// Trap/drop sprites render behind creatures, so the xray must
+					// only fade the obstructor to reveal the real sprite showing
+					// through. Blending its snapshot colours onto the obstructor
+					// (as creature refs do) paints flames/a drop onto the unit in
+					// front — the trap looked like it was burning Uncle Fungus.
+					xrayFadeOnly: true,
 				} as unknown as Creature;
 			});
 			if (hoveredRevealCreature) {
@@ -2178,7 +2286,7 @@ export class HexGrid {
 		if (isActiveCreatureHex) {
 			// Preserve the active creature's persistent display/overlay classes so any
 			// hover preview or path cleanup cannot restart the glow state.
-			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden');
+			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden abilityRange');
 			hex.cleanOverlayVisualState(
 				'reachable targetCursor targetOverflow weakDmg moveto selected hover ownCreatureHexShade h_player0 h_player1 h_player2 h_player3 p0 p1 p2 p3',
 			);
@@ -2254,6 +2362,28 @@ export class HexGrid {
 	}
 
 	/**
+	 * Tell the live query the pointer has left the hovered hex entirely
+	 * (off the board, or onto canvas with no hex under it), via its
+	 * `fnOnHoverOutside` callback when it defines one.
+	 *
+	 * Transient cleanup alone only restores the single hex that was left,
+	 * which is enough for queries whose reachable visuals are rebuilt by
+	 * `restoreReachableHexVisual()`. Area-preview queries (e.g. Greater
+	 * Pyre) instead paint the whole blast in `fnOnSelect`, so cleaning only
+	 * the departed hex leaves it plain `hex.png` while every other hex in
+	 * the blast keeps its hover art. Re-running the query's own
+	 * hover-outside render resets the whole area to its base state; the
+	 * next pointer-over repaints it. No-op once the query is locked by a
+	 * confirm, mirroring the hover handlers' lock check.
+	 */
+	notifyHoverOutsideArea() {
+		if (this.queryLockedAfterConfirm) {
+			return;
+		}
+		this.lastQueryOpt?.fnOnHoverOutside?.();
+	}
+
+	/**
 	 * Clear transient hover visuals for a single hex without rebuilding the whole
 	 * query state. This is used during mouse transitions between adjacent hexes.
 	 */
@@ -2273,7 +2403,7 @@ export class HexGrid {
 			// Clean only transient display state so the creature's persistent `creature`
 			// and `playerN` classes stay intact. That avoids reintroducing outline hexes
 			// while still removing hover-added dashed/path state.
-			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden');
+			hex.cleanDisplayVisualState('adj hover dashed shrunken deadzone hidden abilityRange');
 			hex.cleanOverlayVisualState(
 				'hover h_player0 h_player1 h_player2 h_player3 p0 p1 p2 p3 crashing-globe-target',
 			);
@@ -2824,7 +2954,10 @@ export class HexGrid {
 				const occupiedByOwnerCreature =
 					occupyingCreature instanceof Creature && occupyingCreature === trap.ownerCreature;
 				const shouldRenderOverUnits = Boolean(
-					trap.typeOver || (trap.type === 'bonfire-spring' && occupiedByOwnerCreature),
+					trap.typeOver ||
+						(trap.type === 'bonfire-spring' &&
+							occupiedByOwnerCreature &&
+							!trap.suppressOwnerOverUnits),
 				);
 				if (typeof trap.syncTypeOverVisual === 'function') {
 					trap.syncTypeOverVisual(shouldRenderOverUnits);

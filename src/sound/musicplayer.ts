@@ -29,12 +29,37 @@ interface JQuery<T = HTMLElement> extends ArrayLike<T> {
 
 import $j from 'jquery';
 
+export function syncVolumeLabelPosition(slider: HTMLInputElement): void {
+	const min = Number(slider.min);
+	const max = Number(slider.max);
+	const value = Number(slider.value);
+	if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min || !Number.isFinite(value)) {
+		return;
+	}
+
+	const control = slider.parentElement;
+	if (!control) {
+		return;
+	}
+
+	const trackLength = slider.offsetWidth || 128;
+	const controlLength = control.clientHeight || 136;
+	const thumbLength =
+		Number.parseFloat(getComputedStyle(control).getPropertyValue('--volume-thumb-length')) || 46;
+	const ratio = (value - min) / (max - min);
+	const trackInset = Math.max(0, (controlLength - trackLength) / 2);
+	const labelPosition = trackInset + thumbLength / 2 + ratio * (trackLength - thumbLength);
+
+	control.style.setProperty('--volume-label-position', `${labelPosition}px`);
+}
+
 export class MusicPlayer {
 	audio: HTMLAudioElement;
 	playlist: JQuery<HTMLElement>;
 	tracks: JQuery<HTMLElement>;
 	repeat: boolean;
 	beastAudio: HTMLAudioElement;
+	private shuffle = true;
 	private _cancelGestureRetry: (() => void) | null = null;
 	currentlyPlaying?: JQuery<HTMLElement>;
 
@@ -88,6 +113,7 @@ export class MusicPlayer {
 
 				allTracks.addClass('hidden'); // First we will hide all the tracks and then
 				activeTracks.removeClass('hidden'); // Make the active ones visible
+				this.refreshPlaylistDropdown();
 			});
 
 		// Debug playlist track selection
@@ -98,14 +124,80 @@ export class MusicPlayer {
 				e.preventDefault();
 				e.stopPropagation();
 				this.run($j(e.currentTarget));
+				this.closePlaylist();
+			});
+
+		$j('#playlist-dropdown')
+			.off('click')
+			.on('click', (e: JQuery.ClickEvent) => {
+				const item = (e.target as Element).closest<HTMLElement>('li[data-track-index]');
+				if (!item) {
+					return;
+				}
+				const track = this.playlist.find('li')[Number(item.dataset.trackIndex)];
+				if (track) {
+					e.preventDefault();
+					e.stopPropagation();
+					this.run($j(track));
+					this.closePlaylist(true);
+				}
+			});
+
+		$j('.track-display')
+			.off('click')
+			.on('click', () => {
+				const dropdown = document.getElementById('playlist-dropdown');
+				if (dropdown) {
+					this.setPlaylistOpen(dropdown.hidden);
+				}
+			});
+		$j(document)
+			.off('.musicPlayerDropdown')
+			.on('click.musicPlayerDropdown', (e: JQuery.ClickEvent) => {
+				const controls = document.querySelector('.audio-player-controls');
+				if (controls && !controls.contains(e.target as Node)) {
+					this.closePlaylist();
+				}
+			})
+			.on('keydown.musicPlayerDropdown', (e: JQuery.KeyDownEvent) => {
+				const dropdown = document.getElementById('playlist-dropdown');
+				if (e.key === 'Escape' && dropdown && !dropdown.hidden) {
+					e.preventDefault();
+					e.stopPropagation();
+					this.closePlaylist(true);
+				}
+			});
+
+		$j('.previous-track')
+			.off('click')
+			.on('click', () => this.playPrevious());
+		$j('.next-track')
+			.off('click')
+			.on('click', () => this.playNext());
+		$j('.toggle-shuffle')
+			.attr('aria-pressed', String(this.shuffle))
+			.off('click')
+			.on('click', (e: JQuery.ClickEvent) => {
+				this.shuffle = !this.shuffle;
+				e.currentTarget.setAttribute('aria-pressed', String(this.shuffle));
+			});
+		$j('.toggle-play')
+			.off('click')
+			.on('click', () => {
+				if (!this.audio.paused) {
+					this.audio.pause();
+				} else if (!this.audio.src) {
+					this.playAdjacent(1);
+				} else {
+					this.playAudio();
+				}
 			});
 
 		this.audio.addEventListener('ended', () => {
-			// Check if tracks list exists, and if it does, play random track, else stop playback
-			if (this.tracks) {
+			if (this.shuffle) {
 				this.playRandom();
 			} else {
-				this.stopMusic();
+				this.playAdjacent(1);
 			}
 		});
 
@@ -125,9 +217,11 @@ export class MusicPlayer {
 		$j('#vol')
 			.off('change input')
 			.on('change input', (e: JQuery.ChangeEvent) => {
-				const vol = Number((e.target as HTMLInputElement).value);
+				const input = e.target as HTMLInputElement;
+				const vol = Number(input.value);
 				(this.audio as any)._preferredVolume = vol;
 				this.audio.volume = vol;
+				syncVolumeLabelPosition(input);
 				const game = (window as unknown as { G?: any }).G;
 				if (game?.soundsys) {
 					saveAudioSettings(getCurrentAudioSettings(game.soundsys));
@@ -137,12 +231,17 @@ export class MusicPlayer {
 		$j('#sfx')
 			.off('change input')
 			.on('change input', (e: JQuery.ChangeEvent) => {
+				const input = e.target as HTMLInputElement;
+				syncVolumeLabelPosition(input);
 				const game = (window as unknown as { G?: any }).G;
 				if (game && game.soundsys) {
-					game.soundsys.allEffectsMultiplier = Number((e.target as HTMLInputElement).value);
+					game.soundsys.allEffectsMultiplier = Number(input.value);
 					saveAudioSettings(getCurrentAudioSettings(game.soundsys));
 				}
 			});
+
+		const volumeSliders = document.querySelectorAll<HTMLInputElement>('#sfx, #vol');
+		volumeSliders.forEach(syncVolumeLabelPosition);
 	}
 
 	getCurrentTrackIndex(): number {
@@ -151,35 +250,89 @@ export class MusicPlayer {
 		);
 	}
 
-	playRandom(): void {
-		const currentTrackIndex = this.getCurrentTrackIndex();
-		// Check if any genre is active
-		const genreExists = $j('.musicgenres__items').children().hasClass('active-text');
-		// If a genre is active, get a random track and play it, else stop audio
-		if (genreExists) {
-			let rand: number;
-
-			do {
-				rand = Math.floor(Math.random() * (this.tracks.length - 1));
-			} while (rand === currentTrackIndex); // Don't play the same track twice in a row
-
-			const track = this.tracks[rand];
-
-			this.run($j(track));
-		} else {
-			this.stopMusic();
+	private setPlaylistOpen(open: boolean): void {
+		const dropdown = document.getElementById('playlist-dropdown');
+		const display = document.querySelector<HTMLButtonElement>('.track-display');
+		if (dropdown && display) {
+			dropdown.hidden = !open;
+			display.setAttribute('aria-expanded', String(open));
+			if (open) {
+				this.refreshPlaylistDropdown();
+			}
 		}
 	}
 
+	private refreshPlaylistDropdown(): void {
+		const dropdown = document.getElementById('playlist-dropdown');
+		const list = dropdown?.querySelector('.music-playlist__items');
+		if (!dropdown || dropdown.hidden || !list) {
+			return;
+		}
+		const items = Array.from(this.playlist.find('li'), (track, index) => {
+			const item = track.cloneNode(true) as HTMLElement;
+			item.dataset.trackIndex = String(index);
+			return item;
+		});
+		list.replaceChildren(...items);
+	}
+
+	closePlaylist(restoreFocus = false): void {
+		this.setPlaylistOpen(false);
+		if (restoreFocus) {
+			document.querySelector<HTMLButtonElement>('.track-display')?.focus();
+		}
+	}
+
+	playRandom(): void {
+		const tracks = this.playlist.find('li').not('.hidden');
+		if (!tracks.length) {
+			this.stopMusic();
+			return;
+		}
+
+		const currentIndex = Array.prototype.findIndex.call(tracks, (track: HTMLElement) =>
+			track.classList.contains('active-text'),
+		);
+		if (tracks.length === 1 && currentIndex === 0 && !this.repeat) {
+			return;
+		}
+		const excludeCurrent = currentIndex !== -1 && tracks.length > 1;
+		let index = Math.floor(Math.random() * (tracks.length - (excludeCurrent ? 1 : 0)));
+		if (excludeCurrent && index >= currentIndex) {
+			index++;
+		}
+		this.run($j(tracks[index]));
+	}
+
 	playNext(): void {
-		const currentTrackIndex = this.getCurrentTrackIndex();
-		const nextTrackIndex = currentTrackIndex + 1;
-		const isNextTrackExists = this.tracks[nextTrackIndex];
-		const shouldRepeat = !isNextTrackExists && this.repeat;
+		if (this.shuffle) {
+			this.playRandom();
+		} else {
+			this.playAdjacent(1);
+		}
+	}
 
-		const track = shouldRepeat ? this.tracks[0] : this.tracks[nextTrackIndex];
+	playPrevious(): void {
+		this.playAdjacent(-1);
+	}
 
-		this.run($j(track));
+	private playAdjacent(direction: 1 | -1): void {
+		const tracks = this.playlist.find('li').not('.hidden');
+		if (!tracks.length) {
+			return;
+		}
+		const currentIndex = Array.prototype.findIndex.call(tracks, (track: HTMLElement) =>
+			track.classList.contains('active-text'),
+		);
+		let nextIndex =
+			currentIndex === -1 ? (direction === 1 ? 0 : tracks.length - 1) : currentIndex + direction;
+		if (nextIndex < 0 || nextIndex >= tracks.length) {
+			if (!this.repeat) {
+				return;
+			}
+			nextIndex = (nextIndex + tracks.length) % tracks.length;
+		}
+		this.run($j(tracks[nextIndex]));
 	}
 
 	run(track: JQuery<HTMLElement>): void {
@@ -191,6 +344,15 @@ export class MusicPlayer {
 			return;
 		}
 
+		const display = document.querySelector<HTMLButtonElement>('.track-display');
+		const title = display?.querySelector('.track-display__text');
+		if (display && title) {
+			const trackName = link.text().trim();
+			title.textContent = trackName;
+			display.setAttribute('aria-label', `Choose track: ${trackName}`);
+			display.title = trackName;
+		}
+
 		const resolvedNextSrc = new URL(nextSrc, window.location.href).href;
 		const currentSrc = this.audio.currentSrc || this.audio.src;
 		if (currentSrc === resolvedNextSrc && !this.audio.paused) {
@@ -199,18 +361,15 @@ export class MusicPlayer {
 
 		track.addClass('active-text');
 		(track as any).siblings?.().removeClass('active-text');
+		this.refreshPlaylistDropdown();
 		this.audio.src = nextSrc;
 		this.audio.load();
 
-		// Debug play button state
-		const playBtn = document.querySelector('.controls .toggle-play');
-		if (playBtn) {
-			playBtn.classList.remove('play');
-			playBtn.classList.add('pause');
-		}
-
-		// Play audio
 		this.cancelGestureRetry();
+		this.playAudio();
+	}
+
+	private playAudio(): void {
 		this.audio.play().catch((error: any) => {
 			if (error?.name === 'AbortError') {
 				return;

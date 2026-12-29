@@ -33,6 +33,10 @@ const hasNoModifierKeys = (event: KeyboardEvent) =>
 const isShiftOnly = (event: KeyboardEvent) =>
 	event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
 
+/** Ctrl alone: Cmd is deliberately excluded — Cmd+Space is the OS spotlight/search shortcut. */
+const isCtrlOnly = (event: KeyboardEvent) =>
+	event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey;
+
 export const isFullscreenHotkey = (event: KeyboardEvent) =>
 	event.code === 'KeyF' && isShiftOnly(event);
 
@@ -42,6 +46,14 @@ export const isDashViewHotkey = (event: KeyboardEvent) =>
 /** Shift+Space: dev-only hotseat auto-play toggle; must work even while frozen. */
 export const isDevAutoPlayHotkey = (event: KeyboardEvent) =>
 	event.code === 'Space' && isShiftOnly(event);
+
+/**
+ * Ctrl+Space: re-roll the combat location, the keyboard twin of Ctrl+clicking
+ * the revealed brand logo. Purely cosmetic scenery, so it must work even
+ * while frozen (e.g. during a bot turn) instead of confirming the hex.
+ */
+export const isCombatLocationHotkey = (event: KeyboardEvent) =>
+	event.code === 'Space' && isCtrlOnly(event);
 
 export const isScoreViewHotkey = (event: KeyboardEvent) =>
 	event.code === 'KeyT' && hasNoModifierKeys(event);
@@ -86,8 +98,8 @@ export const isScoreboardHotkey = (event: KeyboardEvent) =>
 
 /**
  * Keys that stay live while `game.freezedInput` is true, because none of them
- * act on the board: view toggles, fullscreen, the combat log, and the score
- * actions of an open scoreboard.
+ * act on the board: view toggles, fullscreen, the combat log, the combat
+ * location re-roll, and the score actions of an open scoreboard.
  *
  * Bare `A` belongs here for the same reason the audio button carries
  * `overridefreeze` — cycling the mode only moves volume and the icon, so a
@@ -100,7 +112,10 @@ export const isUtilityHotkey = (event: KeyboardEvent, context: HotkeyGateContext
 	isFullscreenHotkey(event) ||
 	isViewSwitchHotkey(event) ||
 	isDevAutoPlayHotkey(event) ||
+	isCombatLocationHotkey(event) ||
 	(event.code === 'Escape' && context.interfaceViewOpen) ||
+	(event.code === 'KeyC' && hasNoModifierKeys(event)) ||
+	(event.code === 'KeyO' && hasNoModifierKeys(event)) ||
 	(isScoreboardActionHotkey(event) && context.scoreboardOpen) ||
 	(event.code === 'KeyX' && event.shiftKey && event.ctrlKey && !event.metaKey && !event.altKey) ||
 	(event.code === 'KeyS' && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) ||

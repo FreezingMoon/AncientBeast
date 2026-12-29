@@ -319,7 +319,6 @@ export default (G: Game) => {
 
 				game.animations.gummyMallet(ability as Ability, choice, {
 					onHit: () => {
-						game.soundsys.playSFX('sounds/swing2');
 						activateAbility();
 					},
 					callback: () => {
@@ -345,6 +344,7 @@ export default (G: Game) => {
 				const ability = this;
 				ability.end();
 
+				G.soundsys.playSFX('sounds/squeak');
 				shakeBoard({
 					amplitude: 0.08,
 					durationMs: 450,

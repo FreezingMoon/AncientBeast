@@ -103,6 +103,12 @@ export class Ability {
 	affectedByMatSickness?: boolean;
 	/** Show ability range preview on hover even if ability has no query UI (e.g., passive abilities). */
 	showHoverPreviewRange?: boolean;
+	/**
+	 * Keep the creature's current facing when the ability activates instead of
+	 * turning toward the confirmed target (e.g. all-around area abilities
+	 * like Greater Pyre, which hit every adjacent hex regardless of facing).
+	 */
+	keepFacing?: boolean;
 	activate?: (target?: any, hex?: any, path?: Hex[]) => unknown;
 	getAnimationData?: (...args: unknown[]) => unknown;
 	damages?: Partial<CreatureMasteries> & { pure?: number };
@@ -126,6 +132,8 @@ export class Ability {
 	interceptDeath?: (killer: Creature | { player: Player }) => boolean;
 	triggeredThisChain?: boolean;
 	range?: { minimum?: number; regular: number; upgraded?: number };
+	/** Return the current target-area hexes for icon hover and hotkey previews. */
+	_getAbilityRangeHexes?: () => Hex[];
 
 	// Properties that begin with an underscore are used locally in a specific file in the `abilities` directory.
 	// For example: _lastBonus is unique to Gumble.ts.
@@ -211,8 +219,7 @@ export class Ability {
 	_getDamage: (path: Hex[]) => any;
 
 	/**
-	 * Hexes that were checked when this ability last returned noTarget.
-	 * Used by the UI to visualise the ability's range on hover.
+	 * Current hexes used to visualise the ability's range.
 	 */
 	_abilityRangeHexes: Hex[];
 	/** Internal flag: prevents atLeastOneTarget from overwriting _abilityRangeHexes
@@ -671,8 +678,11 @@ export class Ability {
 		// priest's own Plasma Field, … — merely reacts, so re-facing its owner
 		// would snap the creature that is mid-animation back to its default
 		// facing: Horn Head wheeling around while its Meat Sickle hook was still
-		// flying at the shielded priest behind it.
-		if (this.getTrigger() === 'onQuery') {
+		// flying at the shielded priest behind it. Abilities flagged
+		// `keepFacing` (all-around area casts) likewise keep their current
+		// facing: turning toward the confirmed hex would spin the caster
+		// around for no tactical reason when the blast covers every side.
+		if (this.getTrigger() === 'onQuery' && !this.keepFacing) {
 			this.creature.facePlayerDefault();
 
 			// Force creatures to face towards their target
@@ -713,6 +723,7 @@ export class Ability {
 				delay: game.replayMode === 'load' ? 0 : 350,
 				activateAnimation: true,
 				noTilt: false,
+				sound: 'sounds/swing2',
 			};
 
 			if (this.getAnimationData) {
@@ -739,7 +750,10 @@ export class Ability {
 
 			setTimeout(() => {
 				if (!game.triggers.onUnderAttack.test(this.getTrigger())) {
-					game.soundsys.playSFX('sounds/swing2');
+					// Abilities may override the cast sound via getAnimationData
+					// (e.g. Greater Pyre's pyre); it lands in the same tick as
+					// activate(), syncing with the cast's visual flare.
+					game.soundsys.playSFX(animationData.sound);
 					activateAbility();
 				}
 			}, getVisibilityAwareDelay(animationData.delay));
@@ -966,6 +980,12 @@ export class Ability {
 
 		const options = { ...defaultOpt, ...o };
 
+		// Keep the preview current even when a target exists. Only direct
+		// tests aggregate here; testDirections stores its full union separately.
+		if (!this._inDirectionTest) {
+			this._abilityRangeHexes = hexes;
+		}
+
 		for (let i = 0, len = hexes.length; i < len; i++) {
 			const creature = hexes[i].creature;
 
@@ -1000,11 +1020,6 @@ export class Ability {
 		}
 
 		this.message = this.game.msg.abilities.noTarget;
-		// Store tested hexes so the UI can show the ability range on hover,
-		// but only when called directly (testDirections aggregates its own list).
-		if (!this._inDirectionTest) {
-			this._abilityRangeHexes = hexes;
-		}
 		return false;
 	}
 

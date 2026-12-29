@@ -16,6 +16,7 @@ import {
 	PlayerID,
 	getDarkPriestCardboardKey,
 	getDarkPriestDisplayOffsetX,
+	getPlayerColor,
 } from './player';
 import { Damage, DamageResult } from './damage';
 import { AugmentedMatrix } from './utility/matrices';
@@ -40,6 +41,7 @@ import { getFrameSize, MISSING_TEXTURE_KEY } from './display/texture';
 import { onPointerDown } from './input/input';
 import { setHandCursor } from './display/cursor';
 import { createGameCanvasSurface, type CanvasSurface } from './display/canvas-surface';
+import { cancelGodletMaterialization } from './vfx/godlet-materialization';
 
 /** Vertical distance (in pixels) between the Dark Priest's feet and the Plasma Field center. */
 const PLASMA_FIELD_OFFSET_Y = 90;
@@ -173,6 +175,7 @@ type QueryMoveOptions = Partial<{
 	isAbility: boolean;
 	ownCreatureHexShade: boolean;
 	range: Hex[];
+	fadeInMovementRange: boolean;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	callback: (hex: Hex, args: any) => void;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -502,6 +505,9 @@ export class Creature {
 		this.updateHex();
 
 		this.creatureSprite = new CreatureSprite(this);
+		if (this.name === 'Abolished' && !this.temp) {
+			game.animations.initAbolishedCardboardEffect?.(this, this.sprite);
+		}
 
 		if (!this.temp) {
 			let tempCreature: Creature | undefined = undefined;
@@ -655,6 +661,15 @@ export class Creature {
 	activate() {
 		const restoringFromSnapshot = this._restoringFromSnapshot;
 		this._restoringFromSnapshot = false;
+		const game = this.game;
+
+		if (game.activeCreature === this) {
+			// Install the persistent active-tile highlight before the turn-start
+			// cue. The movement query is delayed, but the unit's own hexes should
+			// not depend on that query before becoming visible.
+			game.grid?.updateDisplay?.();
+		}
+
 		if (!restoringFromSnapshot) {
 			this.travelDist = 0;
 			this.oldEnergy = this.energy;
@@ -667,10 +682,9 @@ export class Creature {
 			this._plasmaFieldActiveTurn = this.isDarkPriest() && this.hasCreaturePlayerGotPlasma();
 
 			// Draw the eye to the unit whose turn just started (#1689)
-			this.game.grid?.showActiveUnitRings?.(this);
+			game.grid?.showActiveUnitRings?.(this);
 		}
 
-		const game = this.game;
 		const stats = this.stats;
 		const varReset = () => {
 			this.game.onReset(this);
@@ -1054,6 +1068,7 @@ export class Creature {
 				isAbility: false,
 				ownCreatureHexShade: true,
 				range: game.grid.getMovementRange(this.x, this.y, remainingMove, this.size, this.id),
+				fadeInMovementRange: true,
 				callback: function (hex: Hex, args) {
 					if (hex.x == args.creature.x && hex.y == args.creature.y) {
 						// Prevent null movement
@@ -1230,6 +1245,7 @@ export class Creature {
 
 					id: this.id,
 					hexes: o.range,
+					fadeInMovementRange: o.fadeInMovementRange,
 					ownCreatureHexShade: o.ownCreatureHexShade,
 					targeting: o.targeting,
 				});
@@ -1313,7 +1329,7 @@ export class Creature {
 	}
 
 	highlightCurrentHexesAsDashed() {
-		const dashedTexture = `hex_dashed_p${this.player.id}`;
+		const dashedTexture = `hex_dashed_${getPlayerColor(this.player.id)}`;
 		this.hexagons.forEach((hex) => {
 			if (typeof hex._swamplerHomeOwner === 'number') return;
 			if (hex.display.key !== dashedTexture) {
@@ -1323,7 +1339,7 @@ export class Creature {
 	}
 
 	clearDashedOverlayOnHexes() {
-		const playerTexture = `hex_p${this.player.id}`;
+		const playerTexture = `hex_${getPlayerColor(this.player.id)}`;
 		this.hexagons.forEach((hex) => {
 			if (typeof hex._swamplerHomeOwner === 'number') return;
 			if (hex.display.key !== playerTexture) {
@@ -1871,7 +1887,8 @@ export class Creature {
 			}
 
 			// Burn hit effect (#1125): an explosion when burn is the main kind of damage
-			if ((dmg.burn ?? 0) > 0 && (dmg.burn ?? 0) * 2 >= dmgAmount) {
+			// Skip for Fiery Touch which has its own impact explosion
+			if (!damage.isFromFieryTouch && (dmg.burn ?? 0) > 0 && (dmg.burn ?? 0) * 2 >= dmgAmount) {
 				(
 					game as unknown as { animations: { burnExplosion?: (c: Creature) => void } }
 				).animations.burnExplosion?.(this);
@@ -2003,6 +2020,20 @@ export class Creature {
 	}
 
 	displayHealthStats() {
+		// A blocked hit can consume the last plasma point. Keep the plasma bubble
+		// alive long enough to count down to zero while the field finishes its
+		// burst; otherwise the type switches to health immediately and the
+		// plasma animation is cancelled.
+		if (
+			this.isDarkPriest() &&
+			!this.hasCreaturePlayerGotPlasma() &&
+			this.plasmaField &&
+			this.plasmaField.burstPowerVisible > 0
+		) {
+			this.creatureSprite.setHealth(0, 'plasma');
+			return;
+		}
+
 		// Hide (don't destroy) the field so that re-showing it on the next
 		// hover/display toggle resumes the animation from where it left off
 		// instead of recreating it and resetting the plasma flow.
@@ -2197,9 +2228,16 @@ export class Creature {
 		const field = this.plasmaField;
 		if (!field) return;
 
+		// The field may exist but be hidden by a hover-off fade. Bring that same
+		// instance back before bursting so the flash and its completion callback
+		// remain on the shared ticker.
+		field.setVisible(true);
 		field.burst();
 		if (!this.hasCreaturePlayerGotPlasma()) {
-			field.onBurstEnd = () => this.removePlasmaShield(true);
+			field.onBurstEnd = () => {
+				this.removePlasmaShield(true);
+				this.updateHealth();
+			};
 		}
 	}
 
@@ -2859,6 +2897,7 @@ export class Creature {
 	}
 
 	destroy() {
+		cancelGodletMaterialization(this);
 		this.removePlasmaShield(true);
 		this.creatureSprite.destroy();
 		// NOTE: If this was a temp creature remove it from game.creatures.
@@ -2943,6 +2982,8 @@ class CreatureSprite {
 	private _healthIndicatorGroup: GroupHandle;
 	private _healthIndicatorSprite: SpriteHandle;
 	private _healthIndicatorText: SpriteHandle;
+	private _healthIndicatorAnimationText: SpriteHandle;
+	private _healthIndicatorTextCenterX: number;
 	private _healthIndicatorTween: TweenHandle | null | undefined;
 	private _noActionHintElements: SpriteHandle[] = [];
 	private _noActionHintGroup: SpriteHandle | null = null;
@@ -2978,11 +3019,17 @@ class CreatureSprite {
 			width: number;
 			height: number;
 			xrayDepth: number;
+			/** Sprite alpha at snapshot time; trap overlays are semi-transparent. */
+			alphaScale: number;
 		} | null>;
 	} | null = null;
 	/** Union of ref-creature cardboard silhouettes, in obstructor bitmap pixels. */
 	private _xrayMaskAlpha: Uint8Array | null = null;
+	/** Strongest fade-only ref coverage (texture alpha × sprite alpha) per pixel. */
+	private _xrayFadeAlpha: Uint8Array | null = null;
 	private _xrayRefCreatures: Creature[] = []; // all ref creatures whose shape we cut out
+	/** Texture used when the cardboard is not displaying an x-ray bitmap. */
+	private _visualTextureKey: string;
 
 	private _postUpdateHooks: Array<() => void> = [];
 
@@ -3041,7 +3088,6 @@ class CreatureSprite {
 		if (creature.name === 'Infernal' && !creature.temp) {
 			game.animations.initInfernalCardboardEffect(creature, sprite);
 		}
-
 		// Hint Group
 		const hintGrp = gameEngine.add.group(group, 'creatureHintGrp_' + id);
 		hintGrp.x = 0.5 * HEX_WIDTH_PX * size;
@@ -3071,7 +3117,7 @@ class CreatureSprite {
 		const healthIndicatorSprite = gameEngine.add.sprite(
 			healthIndicatorX,
 			healthIndicatorY,
-			'p' + team + '_health',
+			getPlayerColor(team as PlayerID) + '_health',
 			undefined,
 			healthIndicatorGroup,
 		);
@@ -3089,8 +3135,18 @@ class CreatureSprite {
 		healthIndicatorSprite.x = healthIndicatorX;
 		healthIndicatorSprite.y = healthIndicatorY;
 
+		const healthIndicatorTextCenterX = player.flipped
+			? HEX_WIDTH_PX * 0.5
+			: HEX_WIDTH_PX * (size - 0.5);
+		const healthIndicatorTextStyle = {
+			font: 'bold 15pt Play',
+			color: '#fff',
+			align: 'center',
+			stroke: '#000',
+			strokeThickness: 6,
+		};
 		const healthIndicatorText = gameEngine.add.text(
-			player.flipped ? HEX_WIDTH_PX * 0.5 : HEX_WIDTH_PX * (size - 0.5),
+			healthIndicatorTextCenterX,
 			60,
 			// `health` is a number and `setHealth` owns the real value; the
 			// placeholder only has to be renderable. Stringify it here rather than
@@ -3098,16 +3154,19 @@ class CreatureSprite {
 			// same laundered cast that let a CanvasSurface reach `add.sprite` as a
 			// texture key and silently fall back to the missing-texture placeholder.
 			String(health),
-			{
-				font: 'bold 15pt Play',
-				color: '#fff',
-				align: 'center',
-				stroke: '#000',
-				strokeThickness: 6,
-			},
+			healthIndicatorTextStyle,
 			healthIndicatorGroup,
 		);
 		healthIndicatorText.setOrigin(0.5, 0.5);
+		const healthIndicatorAnimationText = gameEngine.add.text(
+			healthIndicatorTextCenterX,
+			60,
+			String(health),
+			healthIndicatorTextStyle,
+			healthIndicatorGroup,
+		);
+		healthIndicatorAnimationText.setOrigin(0.5, 0.5);
+		healthIndicatorAnimationText.alpha = 0;
 		healthIndicatorGroup.visible = false;
 
 		this._group = group;
@@ -3118,10 +3177,13 @@ class CreatureSprite {
 		this._healthIndicatorGroup = healthIndicatorGroup;
 		this._healthIndicatorSprite = healthIndicatorSprite;
 		this._healthIndicatorText = healthIndicatorText;
+		this._healthIndicatorAnimationText = healthIndicatorAnimationText;
+		this._healthIndicatorTextCenterX = healthIndicatorTextCenterX;
 		this._healthIndicatorTween = undefined;
 		this._healthUiGroup = game.grid.healthIndicatorUiGroup;
 
 		this._originalTextureKey = spriteKey;
+		this._visualTextureKey = spriteKey;
 
 		// Phaser 4 containers have no `update()` tick — `phaserUpdate()` drives
 		// the fade/cutout below via `tickXray()`. Keep the historic `_group.update`
@@ -3154,6 +3216,31 @@ class CreatureSprite {
 		return this._sprite;
 	}
 
+	/**
+	 * Replaces only the normally displayed cardboard while preserving the
+	 * source texture key used for x-ray input and on-demand loading.
+	 */
+	setCardboardVisualTexture(textureKey: string): void {
+		if (this._destroyed) {
+			return;
+		}
+		this._visualTextureKey = textureKey;
+		if (this._xrayBmd || this._isXray) {
+			return;
+		}
+		if (this._sprite.key !== textureKey) {
+			this._sprite.setTexture(textureKey);
+			this._place();
+		}
+	}
+
+	/** Restores the source cardboard only if the supplied visual is still active. */
+	restoreCardboardVisualTexture(textureKey: string): void {
+		if (this._visualTextureKey === textureKey) {
+			this.setCardboardVisualTexture(this._originalTextureKey);
+		}
+	}
+
 	/** Registers a per-frame hook run from the group update (after tweens). */
 	addPostUpdateHook(fn: () => void): void {
 		this._postUpdateHooks.push(fn);
@@ -3182,6 +3269,7 @@ class CreatureSprite {
 	tickXray(): void {
 		if (this._destroyed) return;
 		this._creature.game.animations?.tickInfernalCardboardEffect?.(this._creature);
+		this._creature.game.animations?.tickAbolishedCardboardEffect?.(this._creature);
 		const XRAY_FADE_RATE = 0.08; // ~160 ms fade at 60 fps
 		// Animate xray alpha toward target
 		if (this._xrayAlpha < this._xrayTargetAlpha) {
@@ -3302,8 +3390,9 @@ class CreatureSprite {
 		this._sprite.setScale(dir, 1);
 		this._place();
 		this._healthIndicatorSprite.x = dir === -1 ? 19 : 19 + HEX_WIDTH_PX * (this._creatureSize - 1);
-		this._healthIndicatorText.x =
+		this._healthIndicatorTextCenterX =
 			dir === -1 ? HEX_WIDTH_PX * 0.5 : HEX_WIDTH_PX * (this._creatureSize - 0.5);
+		this._positionHealthCountText();
 	}
 
 	/**
@@ -3408,6 +3497,7 @@ class CreatureSprite {
 			// Re-snap both the obstructor and the refs: a rebuilt bitmap is only
 			// correct when every silhouette comes from the pre-swap cardboards.
 			this._xrayMaskAlpha = null;
+			this._xrayFadeAlpha = null;
 			this._xrayRefCreatures = nextRefCreatures.slice();
 			this._buildXrayTexture(this._xrayRefCreatures);
 		} else if (enable) {
@@ -3435,7 +3525,7 @@ class CreatureSprite {
 	}
 
 	/**
-	 * Swaps the sprite back to the untouched cardboard.
+	 * Swaps the sprite back to its normal visual cardboard.
 	 *
 	 * Separate from {@link _finalizeXrayOff} because restoring the artwork is
 	 * also the right response to a single failed redraw: the cutout is retried
@@ -3446,7 +3536,7 @@ class CreatureSprite {
 		if (this._destroyed) {
 			return;
 		}
-		this._sprite.setTexture(this._originalTextureKey);
+		this._sprite.setTexture(this._visualTextureKey);
 		this._place();
 	}
 
@@ -3466,6 +3556,7 @@ class CreatureSprite {
 		this._xrayOriginalAlpha = null;
 		this._xrayRefAlpha = null;
 		this._xrayMaskAlpha = null;
+		this._xrayFadeAlpha = null;
 		this._restoreOriginalTexture();
 	}
 
@@ -3481,6 +3572,7 @@ class CreatureSprite {
 		this._xrayOriginalAlpha = null;
 		this._xrayRefAlpha = null;
 		this._xrayMaskAlpha = null;
+		this._xrayFadeAlpha = null;
 		this._postUpdateHooks.length = 0;
 		if (this._xrayBmd) {
 			this._xrayBmd.destroy();
@@ -3499,7 +3591,7 @@ class CreatureSprite {
 		// Snapshot the obstructor's cardboard pixels BEFORE swapping the texture
 		// to the xray surface. After loadTexture(surfaceKey), resolving through
 		// the live sprite would self-sample the xray canvas and blank the redraw.
-		const original = this._snapshotCardboardPixels(this._sprite, this._originalTextureKey);
+		const original = this._snapshotCardboardPixels(this._sprite, this._visualTextureKey);
 		if (!original) {
 			return;
 		}
@@ -3513,6 +3605,7 @@ class CreatureSprite {
 			width: number;
 			height: number;
 			xrayDepth: number;
+			alphaScale: number;
 		} | null> = [];
 		for (const refCreature of refCreatures) {
 			const refSprite = (refCreature as Creature)?.sprite;
@@ -3533,11 +3626,15 @@ class CreatureSprite {
 			const depthValue = Number(
 				(refCreature as unknown as { grp?: { depth?: unknown } })?.grp?.depth,
 			);
+			// Snapshot pixels carry texture alpha only; trap overlays render at
+			// fractions of that, so record the sprite alpha to weight the fade.
+			const snapshotAlpha = Number(refSprite?.alpha);
 			refEntries.push({
 				rgba: snapshot.rgba,
 				width: snapshot.width,
 				height: snapshot.height,
 				xrayDepth: Number.isFinite(depthValue) ? depthValue : 0,
+				alphaScale: Number.isFinite(snapshotAlpha) ? Math.min(1, Math.max(0, snapshotAlpha)) : 1,
 			});
 		}
 		if (!refEntries.some((entry) => entry !== null)) {
@@ -3546,6 +3643,7 @@ class CreatureSprite {
 		this._xrayOriginalAlpha = original.rgba;
 		this._xrayRefAlpha = { size: refCreatures.length, entries: refEntries };
 		this._xrayMaskAlpha = null;
+		this._xrayFadeAlpha = null;
 
 		let bmd = this._xrayBmd;
 		if (!bmd || bmd.width !== otw || bmd.height !== oth) {
@@ -3876,15 +3974,119 @@ class CreatureSprite {
 			return false;
 		}
 
-		// Like the Phaser 2 original, position comes from the local sprite
-		// transform, not `getBounds()` (which is world-space and, post-migration,
-		// snaps to the opaque-pixel box instead of the full cardboard). Both
-		// live under the same `display` parent, so the parent terms cancel and
-		// only the relative group/sprite offsets remain.
+		// Like the Phaser 2 original, position comes from the sprite transform,
+		// not `getBounds()` (which snaps to the opaque-pixel box instead of the
+		// full cardboard). The anchor is resolved in world space through each
+		// sprite's real parent chain rather than assuming one shared local
+		// space: creature cardboards live under the unscaled `creatureGroup`,
+		// while trap sprites live under `trapGroup` inside the 0.75-squashed
+		// `gridGroup`, and bonfire overlays carry fractional scales of their
+		// own. The old local-space offsets shifted a hovered bonfire trap
+		// roughly a row down the obstructing unit, blending flames from a trap
+		// two rows above Uncle Fungus onto his feet.
 		const anchorX = Number(oSprite.anchor?.x ?? 0.5);
 		const anchorY = Number(oSprite.anchor?.y ?? 1);
-		const oLeft = Number(oGroup.x ?? 0) + Number(oSprite.x ?? 0) - otw * anchorX;
-		const oTop = Number(oGroup.y ?? 0) + Number(oSprite.y ?? 0) - oth * anchorY;
+		const finiteScale = (value: unknown): number => {
+			const n = Number(value);
+			return Number.isFinite(n) && n !== 0 ? n : 1;
+		};
+		const chainParent = (node: unknown): unknown => {
+			if (!node || typeof node !== 'object') {
+				return null;
+			}
+			const candidate = node as Record<string, unknown>;
+			return candidate.parent ?? candidate.parentContainer ?? null;
+		};
+		const effectiveScale = (sprite: SpriteHandle, fallbackParent: unknown) => {
+			let scaleX = finiteScale(sprite?.scale?.x ?? sprite?.scaleX);
+			let scaleY = finiteScale(sprite?.scale?.y ?? sprite?.scaleY);
+			const seen = new Set<unknown>();
+			let node: unknown = sprite?.parent ?? fallbackParent ?? null;
+			while (node && typeof node === 'object' && !seen.has(node) && seen.size < 32) {
+				seen.add(node);
+				const parent = node as {
+					scale?: { x?: unknown; y?: unknown };
+					scaleX?: unknown;
+					scaleY?: unknown;
+				};
+				scaleX *= finiteScale(parent.scale?.x ?? parent.scaleX);
+				scaleY *= finiteScale(parent.scale?.y ?? parent.scaleY);
+				node = chainParent(node);
+			}
+			return { x: scaleX, y: scaleY };
+		};
+		const worldAnchor = (
+			sprite: SpriteHandle,
+			fallbackParent: { x?: unknown; y?: unknown } | undefined,
+		) => {
+			const localX = Number(sprite?.x ?? 0);
+			const localY = Number(sprite?.y ?? 0);
+			// Only the sprite's own parent may convert its local point: the
+			// fallback group is a stand-in for trap/drop refs (the shared
+			// creatureGroup), whose space the sprite coordinates are not in.
+			const candidates = [sprite?.parent ?? fallbackParent] as Array<
+				| {
+						x?: unknown;
+						y?: unknown;
+						toGlobal?: (point: { x: number; y: number }) => { x?: unknown; y?: unknown };
+				  }
+				| undefined
+			>;
+			for (const candidate of candidates) {
+				if (!candidate || typeof candidate.toGlobal !== 'function') {
+					continue;
+				}
+				try {
+					const point = candidate.toGlobal({ x: localX, y: localY });
+					const wx = Number(point?.x);
+					const wy = Number(point?.y);
+					if (Number.isFinite(wx) && Number.isFinite(wy)) {
+						return { x: wx, y: wy };
+					}
+				} catch {
+					continue;
+				}
+			}
+			return {
+				x: Number(fallbackParent?.x ?? 0) + localX,
+				y: Number(fallbackParent?.y ?? 0) + localY,
+			};
+		};
+		const oScale = effectiveScale(oSprite, oGroup);
+		const oWorld = worldAnchor(oSprite, oGroup);
+		const placementFor = (refCreature: Creature, refIndex: number) => {
+			const entry = this._xrayRefAlpha?.entries[refIndex] ?? null;
+			const refSprite = (refCreature as Creature)?.sprite;
+			if (!entry || !refSprite || !hasLiveSceneObject(refSprite)) {
+				return null;
+			}
+			const refGrp = ((refCreature as Creature)?.grp ?? this._creature.game.grid.creatureGroup) as {
+				x?: unknown;
+				y?: unknown;
+			};
+			const rScale = effectiveScale(refSprite, refGrp);
+			const rWorld = worldAnchor(refSprite, refGrp);
+			const ratioX = rScale.x / oScale.x;
+			const ratioY = rScale.y / oScale.y;
+			const safeRatioX = Number.isFinite(ratioX) && ratioX !== 0 ? ratioX : 1;
+			const safeRatioY = Number.isFinite(ratioY) && ratioY !== 0 ? ratioY : 1;
+			const refAnchorX = Number(refSprite.anchor?.x ?? 0.5);
+			const refAnchorY = Number(refSprite.anchor?.y ?? 1);
+			return {
+				entry,
+				ratioX: safeRatioX,
+				ratioY: safeRatioY,
+				// Trap/drop stand-in refs (see HexGrid.xray) fade the obstructor
+				// only: their real sprites render behind it, so fading reveals
+				// them in place instead of painting their colours onto the unit.
+				fadeOnly: (refCreature as unknown as { xrayFadeOnly?: unknown })?.xrayFadeOnly === true,
+				offX:
+					anchorX * otw + (rWorld.x - oWorld.x) / oScale.x - refAnchorX * entry.width * safeRatioX,
+				offY:
+					anchorY * oth + (rWorld.y - oWorld.y) / oScale.y - refAnchorY * entry.height * safeRatioY,
+			};
+		};
+		const refPlacement = refCreatures.map(placementFor);
 
 		// Union of ref silhouettes in obstructor bitmap pixels, rebuilt every
 		// frame so the cutout tracks movement. Reuse the buffer across frames.
@@ -3896,6 +4098,12 @@ class CreatureSprite {
 			this._xrayMaskAlpha.fill(0);
 		}
 		const union = this._xrayMaskAlpha;
+		if (!this._xrayFadeAlpha || this._xrayFadeAlpha.length !== otw * oth) {
+			this._xrayFadeAlpha = new Uint8Array(otw * oth);
+		} else {
+			this._xrayFadeAlpha.fill(0);
+		}
+		const fadeCoverage = this._xrayFadeAlpha;
 		let drewAnyRef = false;
 
 		// Back rows paint first; nearer (lower-row, higher-depth) refs overwrite
@@ -3906,48 +4114,46 @@ class CreatureSprite {
 		order.sort((a, b) => depthOf(a) - depthOf(b));
 
 		for (const i of order) {
-			const refCreature = refCreatures[i];
-			const refSprite = (refCreature as Creature)?.sprite;
-			if (!hasLiveSceneObject(refSprite)) {
+			const placed = refPlacement[i];
+			if (!placed) {
 				continue;
 			}
-			const cached = this._xrayRefAlpha.entries[i];
-			if (!cached) {
-				continue;
-			}
-			const refGrp = ((refCreature as Creature)?.grp ?? this._creature.game.grid.creatureGroup) as {
-				x?: unknown;
-				y?: unknown;
-			};
-			const refAnchorX = Number(refSprite.anchor?.x ?? 0.5);
-			const refAnchorY = Number(refSprite.anchor?.y ?? 1);
-			const rLeft = Number(refGrp?.x ?? 0) + Number(refSprite.x ?? 0) - cached.width * refAnchorX;
-			const rTop = Number(refGrp?.y ?? 0) + Number(refSprite.y ?? 0) - cached.height * refAnchorY;
-			// Bitmap pixels map 1:1 onto the local transform (same cardboard at
-			// native size), so only the relative group/sprite offset matters.
-			const offX = Math.round(rLeft - oLeft);
-			const offY = Math.round(rTop - oTop);
-			const oFlipped = Number(oSprite.scale?.x ?? 1) < 0;
-			const rFlipped = Number(refSprite.scale?.x ?? 1) < 0;
-			const { rgba, width: rw, height: rh } = cached;
-			for (let y = 0; y < rh; y++) {
-				const dstY = y + offY;
-				if (dstY < 0 || dstY >= oth) continue;
-				for (let x = 0; x < rw; x++) {
+			const { entry, offX, offY, ratioX, ratioY } = placed;
+			const { rgba, width: rw, height: rh } = entry;
+			const rawAlphaScale = Number(entry.alphaScale);
+			const entryAlphaScale = Number.isFinite(rawAlphaScale)
+				? Math.min(1, Math.max(0, rawAlphaScale))
+				: 1;
+			const dstXMin = Math.max(0, Math.floor(Math.min(offX, offX + (rw - 1) * ratioX)));
+			const dstXMax = Math.min(otw - 1, Math.ceil(Math.max(offX, offX + (rw - 1) * ratioX)));
+			const dstYMin = Math.max(0, Math.floor(Math.min(offY, offY + (rh - 1) * ratioY)));
+			const dstYMax = Math.min(oth - 1, Math.ceil(Math.max(offY, offY + (rh - 1) * ratioY)));
+			for (let dstY = dstYMin; dstY <= dstYMax; dstY++) {
+				const ry = Math.round((dstY - offY) / ratioY);
+				if (ry < 0 || ry >= rh) {
+					continue;
+				}
+				for (let dstX = dstXMin; dstX <= dstXMax; dstX++) {
+					const rx = Math.round((dstX - offX) / ratioX);
+					if (rx < 0 || rx >= rw) {
+						continue;
+					}
 					// Cardboard edges are anti-aliased: weight the cutout by the
 					// ref pixel's own alpha so soft fringes blend instead of
 					// stamping a hard rectangle.
-					const refA = rgba[(y * rw + x) * 4 + 3];
-					if (refA <= 0) continue;
-					// The ref's own texture column lands at `offX + srcX` on screen;
-					// only the ref's own mirror matters here. The obstructor's mirror
-					// is applied by the renderer, so the destination column is the
-					// one whose rendered position lands on the ref.
-					const srcX = rFlipped ? rw - 1 - x : x;
-					const dstX = (oFlipped ? otw - 1 - (srcX + offX) : srcX + offX) | 0;
-					if (dstX < 0 || dstX >= otw) continue;
-					union[dstY * otw + dstX] = i + 1;
+					const refA = rgba[(ry * rw + rx) * 4 + 3];
+					if (refA <= 0) {
+						continue;
+					}
+					const dstIndex = dstY * otw + dstX;
+					union[dstIndex] = i + 1;
 					drewAnyRef = true;
+					if (placed.fadeOnly) {
+						const effA = Math.round(refA * entryAlphaScale);
+						if (effA > fadeCoverage[dstIndex]) {
+							fadeCoverage[dstIndex] = effA;
+						}
+					}
 				}
 			}
 		}
@@ -3956,6 +4162,10 @@ class CreatureSprite {
 		}
 
 		const XRAY_OVERLAP_OPACITY = 0.2;
+		// Fade-only refs (traps/drops) keep the obstructor far more present than
+		// creature xray: at full coverage it drops only to this floor, and
+		// semi-transparent trap overlays fade it proportionally less.
+		const XRAY_FADE_ONLY_OPACITY = 0.5;
 		const overlapAlpha = Math.round(255 * (1.0 - (1.0 - XRAY_OVERLAP_OPACITY) * this._xrayAlpha));
 
 		const out = ctx.createImageData(otw, oth);
@@ -3965,30 +4175,9 @@ class CreatureSprite {
 		// renderer mirrors it through `sprite.scaleX`, so the cardboard
 		// snapshot is copied 1:1. Pre-mirroring it here would flip a flipped
 		// (blue) unit's cardboard a second time and it would face backwards
-		// for as long as it stays xrayed.
-		const oFlipped = Number(oSprite.scale?.x ?? 1) < 0;
-		// Cache the winning ref's placement once per frame: the union pass
-		// above already resolved overlaps, so the compositor must reuse the
-		// same offsets instead of re-deriving them per pixel.
-		const refPlacement = refCreatures.map((refCreature, refIndex) => {
-			const entry = this._xrayRefAlpha?.entries[refIndex] ?? null;
-			const refSprite = (refCreature as Creature)?.sprite;
-			if (!entry || !refSprite) return null;
-			const refGrp = ((refCreature as Creature)?.grp ?? this._creature.game.grid.creatureGroup) as {
-				x?: unknown;
-				y?: unknown;
-			};
-			const refAnchorX = Number(refSprite?.anchor?.x ?? 0.5);
-			const refAnchorY = Number(refSprite?.anchor?.y ?? 1);
-			const rLeft = Number(refGrp?.x ?? 0) + Number(refSprite?.x ?? 0) - entry.width * refAnchorX;
-			const rTop = Number(refGrp?.y ?? 0) + Number(refSprite?.y ?? 0) - entry.height * refAnchorY;
-			return {
-				entry,
-				offX: Math.round(rLeft - oLeft),
-				offY: Math.round(rTop - oTop),
-				flipped: Number(refSprite?.scale?.x ?? 1) < 0,
-			};
-		});
+		// for as long as it stays xrayed. `refPlacement` (above) already maps
+		// each ref's texture into this space, flips and scales included, and
+		// the union pass resolved overlaps against those same placements.
 		for (let y = 0; y < oth; y++) {
 			for (let x = 0; x < otw; x++) {
 				const refIndex = union[y * otw + x] - 1;
@@ -4003,16 +4192,27 @@ class CreatureSprite {
 					dst[d + 3] = a;
 					continue;
 				}
+				if (placed.fadeOnly) {
+					// Reveal in place: keep the obstructor's colours, drop its
+					// alpha toward the fade-only floor in proportion to the
+					// strongest covering trap/drop pixel (texture × sprite
+					// alpha), so the real sprite behind shows through a unit
+					// that is still clearly there.
+					const coverage = (fadeCoverage[y * otw + x] ?? 0) / 255;
+					dst[d] = src[s];
+					dst[d + 1] = src[s + 1];
+					dst[d + 2] = src[s + 2];
+					dst[d + 3] = Math.round(
+						a * (1 - (1 - XRAY_FADE_ONLY_OPACITY) * this._xrayAlpha * coverage),
+					);
+					continue;
+				}
 				// Map the output pixel back into the winning ref's cardboard so
-				// its silhouette can be multiplied over the obstructor.
-				// `x` is the obstructor's texture column, so the matching point
-				// on screen is the same one the union pass resolved; a flipped
-				// ref reads that point back out of its own mirrored cardboard.
+				// its silhouette can be multiplied over the obstructor, inverting
+				// the placement the union pass resolved this pixel against.
 				const refEntry = placed.entry;
-				const unobX = oFlipped ? otw - 1 - x : x;
-				let rx = unobX - placed.offX;
-				if (placed.flipped) rx = refEntry.width - 1 - rx;
-				const ry = y - placed.offY;
+				const rx = Math.round((x - placed.offX) / placed.ratioX);
+				const ry = Math.round((y - placed.offY) / placed.ratioY);
 				const refOff =
 					rx >= 0 && rx < refEntry.width && ry >= 0 && ry < refEntry.height
 						? (ry * refEntry.width + rx) * 4
@@ -4028,6 +4228,7 @@ class CreatureSprite {
 				}
 				// Overlay composite: the revealed unit's cardboard modulates the
 				// faded obstructor instead of punching a flat translucent hole.
+				// (Fade-only trap/drop refs took their own branch above.)
 				// Multiply turned every semi-transparent shadow pixel (black,
 				// low alpha) into solid black regardless of its alpha, so the
 				// active unit's shadow stamped an awkward dark box. Overlay
@@ -4059,70 +4260,238 @@ class CreatureSprite {
 		return true;
 	}
 
-	/** Value shown in the health bubble right now, and the timer counting it (#539). */
+	/** Value shown in the health bubble right now, and the tween counting it (#539). */
 	private _shownHealth: { value: number; type: HealthBubbleType } | undefined;
 	private _healthCountTarget: number | undefined;
-	private _healthCountTimer: ReturnType<typeof setInterval> | undefined;
+	private _healthCountTween: TweenHandle | undefined;
 
 	/**
 	 * Animated value transitions (#539): a numeric change of the same bubble
-	 * counts towards the new value one point at a time, in well under a second,
-	 * instead of jumping to it. Asking again for the value already being counted
-	 * to (several refreshes in a row, e.g. at turn start) lets the count go on.
+	 * rolls through its intermediate values in well under a second. Only the
+	 * suffix that changes from one step to the next fades and scales; shared
+	 * leading digits stay still. A one-point change uses a card-clock-style flip
+	 * so it remains visible during hit shake. Repeated refreshes do not restart it.
 	 */
 	setHealth(number: number | string, type: HealthBubbleType) {
 		if (this._destroyed) return;
 		const target = typeof number === 'number' ? number : Number(number);
 		const shown = this._shownHealth;
 
+		if (shown?.type === type && target === shown.value && !this._healthCountTween?.isRunning) {
+			this._writeHealth(number, type);
+			return;
+		}
 		if (
-			this._healthCountTimer !== undefined &&
+			this._healthCountTween?.isRunning &&
 			shown?.type === type &&
 			target === this._healthCountTarget
 		) {
 			return;
 		}
-		clearInterval(this._healthCountTimer);
-		this._healthCountTimer = undefined;
+		this._healthCountTween?.stop();
+		this._healthCountTween = undefined;
 		this._healthCountTarget = undefined;
+		this._setHealthCountVisual(1, 1, 1);
 
 		const steps = shown ? Math.abs(target - shown.value) : 0;
-		if (!shown || shown.type !== type || !Number.isFinite(target) || steps === 0 || steps > 500) {
+		if (
+			!shown ||
+			shown.type !== type ||
+			!Number.isFinite(target) ||
+			!Number.isInteger(target) ||
+			!Number.isInteger(shown.value) ||
+			steps === 0 ||
+			steps > 500
+		) {
 			this._writeHealth(number, type);
 			return;
 		}
 
 		const direction = Math.sign(target - shown.value);
-		const stepMs = Math.max(8, Math.min(40, 600 / steps));
-		let value = shown.value;
+		const from = shown.value;
+		const firstValue = from + direction;
+		const initialChangedDigitStart = this._changedDigitStart(from, firstValue);
+		const singleStepFlip = steps === 1;
+		const duration = singleStepFlip ? 300 : Math.max(320, Math.min(600, steps * 45));
+		const state = { progress: 0 };
+		let lastWritten = from;
 		this._healthCountTarget = target;
-		this._healthCountTimer = setInterval(() => {
-			value += direction;
-			this._writeHealth(value, type);
-			if (value === target || this._destroyed) {
-				clearInterval(this._healthCountTimer);
-				this._healthCountTimer = undefined;
-				this._healthCountTarget = undefined;
+		this._writeHealth(from, type, initialChangedDigitStart);
+
+		const tween = this._gameEngine.tween(state).to({ progress: 1 }, duration, Easing.Linear.None);
+		tween.onUpdateCallback(() => {
+			if (this._destroyed || this._healthCountTween !== tween) return;
+			const progress = Math.max(0, Math.min(1, state.progress));
+			const stepPosition = progress * steps;
+			const stepIndex = Math.min(steps, Math.floor(stepPosition));
+			const localProgress = stepIndex === steps ? 1 : stepPosition - stepIndex;
+			const completedSteps = Math.min(steps, stepIndex + (localProgress >= 0.5 ? 1 : 0));
+			const value = from + direction * completedSteps;
+
+			if (value !== lastWritten) {
+				this._writeHealth(value, type, this._changedDigitStart(lastWritten, value));
+				lastWritten = value;
 			}
-		}, stepMs);
+
+			const half = localProgress < 0.5 ? localProgress * 2 : (localProgress - 0.5) * 2;
+			if (singleStepFlip) {
+				// The changed suffix simulates a card-clock X-axis rotation by
+				// compressing vertically to an edge. It changes only at the
+				// invisible midpoint, then opens with a little physical overshoot.
+				if (localProgress < 0.5) {
+					const eased = half * half;
+					this._setHealthCountVisual(1, 1 - 0.96 * eased, 1 - 0.45 * eased);
+				} else {
+					const eased = 1 - (1 - half) * (1 - half);
+					const overshoot = Math.sin(Math.PI * half) * 0.1;
+					this._setHealthCountVisual(1, 0.04 + 0.96 * eased + overshoot, 0.55 + 0.45 * eased);
+				}
+				return;
+			}
+
+			if (localProgress < 0.5) {
+				this._setHealthCountVisual(1, 1 - 0.18 * half, 1 - 0.55 * half);
+			} else {
+				const eased = 1 - (1 - half) * (1 - half);
+				const overshoot = Math.sin(Math.PI * half) * 0.05;
+				const scaleY = 0.82 + 0.18 * eased + overshoot;
+				this._setHealthCountVisual(1, scaleY, 0.45 + 0.55 * eased);
+			}
+		});
+		tween.onComplete.add(() => {
+			if (this._healthCountTween !== tween) return;
+			this._healthCountTween = undefined;
+			this._setHealthCountVisual(1, 1, 1);
+			this._writeHealth(target, type);
+			this._healthCountTarget = undefined;
+		});
+		this._healthCountTween = tween;
+		tween.start();
 	}
 
-	private _writeHealth(number: number | string, type: HealthBubbleType) {
+	private _changedDigitStart(from: number, to: number): number {
+		const fromText = String(from);
+		const toText = String(to);
+		if (fromText.length !== toText.length) {
+			return 0;
+		}
+
+		let index = 0;
+		while (index < fromText.length && fromText[index] === toText[index]) {
+			index++;
+		}
+		return index;
+	}
+
+	private _setHealthCountVisual(scaleX: number, scaleY: number, alpha: number) {
+		const textObj = this._healthIndicatorAnimationText as SpriteHandle & {
+			setScale?: (x: number, y: number) => unknown;
+		};
+		textObj.alpha = alpha;
+		if (typeof textObj.setScale === 'function') {
+			textObj.setScale(scaleX, scaleY);
+		} else {
+			textObj.scale.setTo(scaleX, scaleY);
+		}
+	}
+
+	private _positionHealthCountText() {
+		const textObj = this._healthIndicatorText as SpriteHandle & {
+			setOrigin?: (x: number, y: number) => unknown;
+		};
+		const animationObj = this._healthIndicatorAnimationText as SpriteHandle & {
+			setOrigin?: (x: number, y: number) => unknown;
+		};
+		textObj.x = this._healthIndicatorTextCenterX;
+		animationObj.x = this._healthIndicatorTextCenterX;
+		textObj.setOrigin?.(0.5, 0.5);
+		animationObj.setOrigin?.(0.5, 0.5);
+	}
+
+	private _cropHealthCountText(display: string, changedDigitStart?: number) {
+		const textObj = this._healthIndicatorText as SpriteHandle & {
+			context?: CanvasRenderingContext2D;
+			canvas?: HTMLCanvasElement;
+			padding?: { left?: number };
+			style?: {
+				strokeThickness?: number;
+				syncFont?: (canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) => void;
+			};
+			setCrop?: (x?: number, y?: number, width?: number, height?: number) => unknown;
+		};
+		const animationObj = this._healthIndicatorAnimationText as SpriteHandle & {
+			setCrop?: (x?: number, y?: number, width?: number, height?: number) => unknown;
+		};
+
+		if (changedDigitStart === undefined) {
+			textObj.setCrop?.();
+			animationObj.setCrop?.();
+			this._setHealthCountVisual(1, 1, 0);
+			return;
+		}
+
+		if (changedDigitStart === 0) {
+			textObj.alpha = 0;
+			textObj.setCrop?.();
+			animationObj.setCrop?.();
+			return;
+		}
+
+		const prefix = display.slice(0, changedDigitStart);
+		let boundary = (changedDigitStart / Math.max(1, Array.from(display).length)) * textObj.width;
+		const context = textObj.context;
+		if (context && textObj.style) {
+			textObj.style.syncFont?.(textObj.canvas as HTMLCanvasElement, context);
+			boundary =
+				(textObj.padding?.left ?? 0) +
+				(textObj.style.strokeThickness ?? 0) / 2 +
+				context.measureText(prefix).width;
+		}
+
+		const width = Math.max(1, textObj.width);
+		const height = Math.max(1, textObj.height);
+		const staticRight = Math.min(width, Math.ceil(boundary));
+		const animationLeft = Math.max(0, Math.min(width, Math.floor(boundary)));
+		textObj.alpha = 1;
+		textObj.setCrop?.(0, 0, staticRight, height);
+		animationObj.setCrop?.(animationLeft, 0, Math.max(0, width - animationLeft), height);
+	}
+
+	private _writeHealth(
+		number: number | string,
+		type: HealthBubbleType,
+		changedDigitStart?: number,
+	) {
 		if (this._destroyed) return;
 		const value = typeof number === 'number' ? number : Number(number);
 		this._shownHealth = Number.isFinite(value) ? { value, type } : undefined;
+		const display = String(number);
 		// Support both Phaser Text API and test doubles without setText()
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const textObj: any = (this as any)._healthIndicatorText;
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const animationObj: any = (this as any)._healthIndicatorAnimationText;
+
 		if (textObj && typeof textObj.setText === 'function') {
-			textObj.setText(String(number));
+			textObj.setText(display);
 		} else if (textObj) {
-			textObj.text = String(number);
+			textObj.text = display;
 		}
+		if (animationObj && typeof animationObj.setText === 'function') {
+			animationObj.setText(display);
+		} else if (animationObj) {
+			animationObj.text = display;
+		}
+
+		textObj.alpha = 1;
+		textObj.setScale?.(1, 1);
+		this._positionHealthCountText();
+		this._cropHealthCountText(display, changedDigitStart);
+
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const spriteObj: any = (this as any)._healthIndicatorSprite;
 		if (spriteObj && typeof spriteObj.setTexture === 'function') {
-			spriteObj.setTexture(`p${this._creatureTeam}_${type}`);
+			spriteObj.setTexture(`${getPlayerColor(this._creatureTeam)}_${type}`);
 		}
 	}
 
@@ -4934,9 +5303,10 @@ class CreatureSprite {
 	destroy() {
 		if (this._destroyed) return;
 		this._destroyed = true;
-		clearInterval(this._healthCountTimer);
+		this._healthCountTween?.stop();
 		this._freeXrayState();
 		this._creature.game.animations.disposeInfernalCardboardEffect(this._creature);
+		this._creature.game.animations.disposeAbolishedCardboardEffect?.(this._creature);
 		this._healthIndicatorTween?.stop();
 		this._noActionHintTween?.stop();
 		// A hover reparents the health bar out of the creature group and into the

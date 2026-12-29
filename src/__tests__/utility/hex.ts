@@ -196,7 +196,7 @@ describe('dashed outline vs player tint', () => {
 		hex.displayClasses = 'dashed player1 creature';
 		(hex as any).updateStyle();
 
-		expect(hex.display.key).toBe('hex_dashed_p1');
+		expect(hex.display.key).toBe('hex_dashed_blue');
 
 		stopAllCursorSpinning();
 	});
@@ -211,7 +211,25 @@ describe('dashed outline vs player tint', () => {
 		hex.displayClasses = 'creature player1';
 		(hex as any).updateStyle();
 
-		expect(hex.display.key).toBe('hex_p1');
+		expect(hex.display.key).toBe('hex_blue');
+
+		stopAllCursorSpinning();
+	});
+
+	test('an ability range marker wins over an occupied hex player tint', () => {
+		const grid = makeGrid() as any;
+		const game = makeGame();
+		const hex = new Hex(5, 4, grid as any, game as any);
+
+		hex.displayClasses = 'creature player1 abilityRange';
+		(hex as any).updateStyle();
+
+		expect(hex.display.key).toBe('ability_range');
+		expect(hex.displayClasses).toContain('abilityRange');
+
+		hex.cleanDisplayVisualState();
+		expect(hex.display.key).toBe('hex');
+		expect(hex.displayClasses).not.toContain('abilityRange');
 
 		stopAllCursorSpinning();
 	});
@@ -240,7 +258,7 @@ describe('dashed outline vs player tint', () => {
 		// the creatures — at the tile's own position and footprint.
 		const over = hex.dashedOverSprite as any;
 		expect(over).toBeDefined();
-		expect(over.key).toBe('hex_dashed_p1');
+		expect(over.key).toBe('hex_dashed_blue');
 		expect(over.visible).toBe(true);
 		expect(over.x).toBe(hex.display.x);
 		expect(over.y).toBe(hex.display.y);
@@ -467,7 +485,7 @@ describe('hexagon coordinate view (#2250)', () => {
 		(hex as any).updateStyle();
 
 		expect(hex.dashedOverSprite?.visible ?? false).toBe(false);
-		expect(hex.display.key).not.toBe('hex_dashed_p1');
+		expect(hex.display.key).not.toBe('hex_dashed_blue');
 	});
 
 	test('unit hexes keep their label with a white outline above the creatures', () => {
@@ -520,7 +538,7 @@ describe('Swampler Natural Habitat marker', () => {
 		expect(hex.display.key).toBe('hex');
 		expect(hex.display.alpha).toBe(0);
 		hex.displayVisualState('dashed player0');
-		expect(hex.display.key).toBe('hex_p0');
+		expect(hex.display.key).toBe('hex_red');
 		expect(hex.display.alpha).toBe(1);
 
 		hex.overlayVisualState('creature player0');

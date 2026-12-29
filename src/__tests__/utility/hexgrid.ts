@@ -72,6 +72,60 @@ describe('HexGrid updateDisplay after a swap', () => {
 	});
 });
 
+describe('HexGrid active-unit cue', () => {
+	test("does not pulse the active unit's occupied hexes", () => {
+		const neighbor = {
+			hitBox: { x: 210, y: 80 },
+			adjacentHex: jest.fn(() => []),
+		};
+		const occupied = {
+			hitBox: { x: 100, y: 80 },
+			adjacentHex: jest.fn(() => [neighbor]),
+		};
+		const sprites: Array<{ x: number; y: number; alpha: number; setOrigin: jest.Mock }> = [];
+		const gameEngine = {
+			add: {
+				sprite: jest.fn(() => {
+					const sprite = {
+						x: 0,
+						y: 0,
+						alpha: 1,
+						setOrigin: jest.fn(),
+					};
+					sprites.push(sprite);
+					return sprite;
+				}),
+			},
+			tween: jest.fn(() => ({
+				to: jest.fn(() => ({
+					onComplete: {
+						addOnce: jest.fn(),
+					},
+				})),
+			})),
+		};
+		const grid = {
+			game: { gameEngine },
+			overlayHexesGroup: {},
+		};
+
+		HexGrid.prototype.showActiveUnitRings.call(
+			grid as never,
+			{ team: 0, hexagons: [occupied] } as never,
+			1,
+			600,
+		);
+
+		expect(sprites).toHaveLength(1);
+		expect(sprites[0]).toMatchObject({
+			x: neighbor.hitBox.x,
+			y: neighbor.hitBox.y,
+			alpha: 0,
+		});
+		expect(sprites[0].x).not.toBe(occupied.hitBox.x);
+	});
+});
+
 describe('HexGrid previewCreature query guards', () => {
 	beforeAll(() => {
 		(global as unknown as { Phaser?: unknown }).Phaser = {
@@ -694,9 +748,61 @@ describe('HexGrid xray hover behavior', () => {
 
 		expect(blocker.xray).toHaveBeenLastCalledWith(
 			true,
-			expect.objectContaining({ sprite: trapSprite, grp: gridMock.creatureGroup }),
+			expect.objectContaining({
+				sprite: trapSprite,
+				grp: gridMock.creatureGroup,
+				xrayFadeOnly: true,
+			}),
 		);
 		expect(farCreature.xray.mock.calls.some((args) => args[0] === true)).toBe(false);
+	});
+
+	test('additive glow sprites alone do not trigger trap xray on a blocker', () => {
+		const active = makeCreature(1, { left: 0, top: 0, right: 10, bottom: 10 });
+		const blocker = makeCreature(2, { left: 18, top: 18, right: 42, bottom: 42 });
+
+		// Scorched-ground style glow halos: additive and larger than the trap,
+		// overlapping the blocker while the base sprite does not.
+		const displaySprite = {
+			active: true,
+			blendMode: 0,
+			frame: { source: {} },
+			getBounds: jest.fn(() => ({ left: 100, top: 100, right: 120, bottom: 120 })),
+		};
+		const glowSprite = {
+			active: true,
+			blendMode: 1,
+			frame: { source: {} },
+			getBounds: jest.fn(() => ({ left: 20, top: 20, right: 40, bottom: 40 })),
+		};
+
+		const gridMock = {
+			creatureGroup: { id: 'creature-group' },
+			game: {
+				activeCreature: active,
+				creatures: [active, blocker],
+				UI: { selectedAbility: -1 },
+				traps: [
+					{
+						x: 8,
+						y: 3,
+						getVisualSprites: () => [displaySprite, glowSprite],
+					},
+				],
+			},
+		};
+
+		const hoverHex = {
+			x: 8,
+			y: 3,
+			reachable: true,
+			creature: null,
+			ghostOverlap: jest.fn(),
+		};
+
+		HexGrid.prototype.xray.call(gridMock, hoverHex as never);
+
+		expect(blocker.xray.mock.calls.some((args) => args[0] === true)).toBe(false);
 	});
 
 	test('hovered non-active creature on trap is revealed while trap blockers are still xrayed', () => {

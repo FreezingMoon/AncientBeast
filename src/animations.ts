@@ -22,6 +22,7 @@ import {
 import { loadTexture, isTextureReady } from './assets';
 import { getFrameSize } from './display/texture';
 import { getDepthAtBand } from './display/layer';
+import { AbolishedCrownFire } from './vfx/abolished-fire';
 
 // to fix @ts-expect-error 2554: properly type the arguments for the trigger functions in `game.ts`
 
@@ -230,17 +231,26 @@ type InfernalCardboardEffectState = {
 
 const BONFIRE_BASELINE_Y_COMPENSATION_PX = -15;
 
+/** Greater Pyre firewall flare: tower-up phase of `flareGreaterPyreFirewalls`. */
+export const GREATER_PYRE_FLARE_TOWER_MS = 300;
+/** Greater Pyre firewall flare: hold at full height before settling back down. */
+export const GREATER_PYRE_FLARE_HOLD_MS = 780;
+/** Greater Pyre firewall flare: settle-back-to-idle phase. */
+export const GREATER_PYRE_FLARE_SETTLE_MS = 420;
+
 export class Animations {
 	game: Game;
 	movementPoints: number;
 	animationCounter: number;
 	private _infernalCardboardFx = new Map<string, InfernalCardboardEffectState>();
+	private _abolishedCrownFire: AbolishedCrownFire;
 	xraySuppressed = false;
 
 	constructor(game: Game) {
 		this.game = game;
 		this.movementPoints = 0;
 		this.animationCounter = 0;
+		this._abolishedCrownFire = new AbolishedCrownFire(game);
 	}
 
 	private _infernalCardboardFxKey(creature: Creature): string {
@@ -411,6 +421,25 @@ export class Animations {
 			.to(props, duration, ease, true, Math.floor(Math.random() * maxPhase), -1, true);
 	}
 
+	/**
+	 * Like `_yoyo` but for a sprite's scale, tagging the tween so callers can
+	 * pause/resume ONLY the scale tweens (see `Trap.pauseIdleScaleAnimation`).
+	 * Scale tweens must never initialise while an effect is overriding sprite
+	 * scales: they would capture the inflated scale as their start value and
+	 * then yoyo back down over the effect's writes.
+	 */
+	private _yoyoScale(
+		sprite: SpriteHandle,
+		props: Record<string, number>,
+		duration: number,
+		ease: (k: number) => number,
+		maxPhase = duration,
+	) {
+		const tween = this._yoyo(sprite.scale, props, duration, ease, maxPhase);
+		(tween as TweenHandle & { _idleScaleTween?: boolean })._idleScaleTween = true;
+		return tween;
+	}
+
 	private _hexKey(hexagon: Hex): string {
 		return `${hexagon.x},${hexagon.y}`;
 	}
@@ -456,10 +485,11 @@ export class Animations {
 
 	private _shouldAffectOverlayAlpha(hexagon: Hex): boolean {
 		const overlayKey = hexagon.overlay?.key;
-		const isPlayerOverlayKey = typeof overlayKey === 'string' && /^hex_p[0-3]$/.test(overlayKey);
+		const isPlayerOverlayKey =
+			typeof overlayKey === 'string' && /^hex_(red|blue|orange|green)$/.test(overlayKey);
 		const isMovementOverlayKey =
 			typeof overlayKey === 'string' &&
-			(overlayKey === 'hex_path' || /^hex_dashed_p[0-3]$/.test(overlayKey));
+			(overlayKey === 'hex_path' || /^hex_dashed_(red|blue|orange|green)$/.test(overlayKey));
 		return (
 			Boolean(hexagon.overlayClasses.match(/\bcreature\b/)) ||
 			Boolean(hexagon.overlayClasses.match(/\breachable\b|\bdashed\b/)) ||
@@ -725,7 +755,7 @@ export class Animations {
 		baseGlow.alpha = 0.4;
 		baseGlow.setScale(1.08, 0.72);
 		idleTweens.push(
-			this._yoyo(baseGlow.scale, { x: 1.14, y: 0.8 }, 180 + randInt(120), Easing.Quadratic.InOut),
+			this._yoyoScale(baseGlow, { x: 1.14, y: 0.8 }, 180 + randInt(120), Easing.Quadratic.InOut),
 			this._yoyo(baseGlow, { alpha: 0.34 }, 180 + randInt(120), Easing.Linear.None),
 		);
 		overlaySprites.push(baseGlow);
@@ -741,7 +771,7 @@ export class Animations {
 		core.alpha = 0.58;
 		core.setScale(0.76, 0.98);
 		idleTweens.push(
-			this._yoyo(core.scale, { x: 0.81, y: 1.1 }, 220 + randInt(120), Easing.Quadratic.InOut),
+			this._yoyoScale(core, { x: 0.81, y: 1.1 }, 220 + randInt(120), Easing.Quadratic.InOut),
 			this._yoyo(core, { alpha: 0.5 }, 220 + randInt(120), Easing.Linear.None),
 		);
 		overlaySprites.push(core);
@@ -759,7 +789,7 @@ export class Animations {
 		const bridgeDrift = 0.8 + rand(0.8);
 		bridge.x = bx - bridgeDrift;
 		idleTweens.push(
-			this._yoyo(bridge.scale, { x: 0.58, y: 1.2 }, 230 + randInt(120), Easing.Quadratic.InOut),
+			this._yoyoScale(bridge, { x: 0.58, y: 1.2 }, 230 + randInt(120), Easing.Quadratic.InOut),
 			this._yoyo(bridge, { alpha: 0.32 }, 230 + randInt(120), Easing.Linear.None),
 			this._yoyo(bridge, { x: bx + bridgeDrift }, 240 + randInt(120), Easing.Sinusoidal.InOut),
 		);
@@ -799,8 +829,8 @@ export class Animations {
 			emberSkirt.alpha = 0.32;
 			emberSkirt.setScale(1.02, 0.44 + c.bodyScaleY * 0.08);
 			idleTweens.push(
-				this._yoyo(
-					emberSkirt.scale,
+				this._yoyoScale(
+					emberSkirt,
 					{ x: emberSkirt.scaleX * 1.12, y: emberSkirt.scaleY * 1.08 },
 					260 + randInt(110),
 					Easing.Quadratic.InOut,
@@ -828,8 +858,8 @@ export class Animations {
 				const depthSway = 0.012 + rand(0.012);
 				depthBody.rotation = -depthSway;
 				idleTweens.push(
-					this._yoyo(
-						depthBody.scale,
+					this._yoyoScale(
+						depthBody,
 						{ y: c.bodyScaleY * row.scaleMul * 1.2 },
 						340 + randInt(110),
 						Easing.Quadratic.InOut,
@@ -862,8 +892,8 @@ export class Animations {
 				const depthTongueDrift = 0.012 + rand(0.012);
 				depthTongue.rotation = -depthTongueDrift;
 				idleTweens.push(
-					this._yoyo(
-						depthTongue.scale,
+					this._yoyoScale(
+						depthTongue,
 						{
 							y: c.tongueScaleY * row.scaleMul * 1.26,
 							x: c.tongueScaleX * 0.58 * row.scaleMul,
@@ -903,8 +933,8 @@ export class Animations {
 			const bodySway = 0.02 + rand(0.02);
 			body.rotation = -bodySway;
 			idleTweens.push(
-				this._yoyo(
-					body.scale,
+				this._yoyoScale(
+					body,
 					{ y: c.bodyScaleY * 1.18 },
 					380 + randInt(120),
 					Easing.Quadratic.InOut,
@@ -927,8 +957,8 @@ export class Animations {
 			const tongueDrift = 0.015 + rand(0.015);
 			tongue.rotation = -tongueDrift;
 			idleTweens.push(
-				this._yoyo(
-					tongue.scale,
+				this._yoyoScale(
+					tongue,
 					{ y: c.tongueScaleY * 1.32, x: c.tongueScaleX * 0.8 },
 					240 + randInt(120),
 					Easing.Quadratic.InOut,
@@ -953,8 +983,8 @@ export class Animations {
 			tip.x = cx - tipDriftX;
 			tip.rotation = -tipSway;
 			idleTweens.push(
-				this._yoyo(
-					tip.scale,
+				this._yoyoScale(
+					tip,
 					{ y: c.tongueScaleY * 1.2, x: c.tongueScaleX * 0.46 },
 					210 + randInt(120),
 					Easing.Quadratic.InOut,
@@ -965,6 +995,238 @@ export class Animations {
 			);
 			overlaySprites.push(tip);
 		}
+	}
+
+	/**
+	 * Upgraded Greater Pyre flare: the freshly laid firewall sprites tower up
+	 * like the Bonfire Spring teleport curtain, hold, then settle back to
+	 * their little idle flames. The caller decides afterwards which traps
+	 * vanish (still occupied) and which linger (empty). Resolves once the
+	 * idle scale is restored.
+	 *
+	 * The idle flame animation keeps running underneath the whole stretch
+	 * and shrink — except its SCALE tweens, which are paused for the flare:
+	 * a scale tween initialising mid-flare would capture the towered scale
+	 * as its start value and then yoyo back down over the flare's writes
+	 * (bottom rows sinking/fading, flicker on the way down). Alpha flicker,
+	 * sway and drift continue, the flare writes absolute scales on top each
+	 * frame with a wobble envelope in onUpdate so the stretched flame keeps
+	 * breathing, and the scale tweens restart at the end to recapture the
+	 * settled base scales. (Pausing everything, as the teleport curtain
+	 * does, froze flames mid-flicker and resuming recreated every overlay
+	 * with a pop.)
+	 */
+	flareGreaterPyreFirewalls(firewallTraps: Trap[]): Promise<void> {
+		const game = this.game;
+		const traps = (firewallTraps ?? []).filter((trap) => trap && game?.traps?.includes(trap));
+		if (traps.length === 0 || game.replayMode === 'load') {
+			return Promise.resolve();
+		}
+
+		const gameEngine = game.gameEngine;
+		const previousTypeOver = new Map<number, boolean>();
+		let layerChanged = false;
+		const ownerCreature = traps[0].ownerCreature;
+
+		traps.forEach((trap) => {
+			previousTypeOver.set(trap.id, Boolean(trap.typeOver));
+			trap.pauseIdleScaleAnimation();
+			// Lift over the units only where the tower belongs in front:
+			// ground trap sprites live in trapGroup, which renders under the
+			// whole creatureGroup layer regardless of depth, so a front-row
+			// tower would slide UNDER Abolished instead of engulfing him.
+			// Occupied hexes couple to the occupant's depth (a back-row flame
+			// then stays behind Abolished); empty hexes couple to the owner,
+			// so only rows BELOW Abolished (`trap.y > owner.y`) may lift —
+			// lifting his own-row or higher-row empties would draw back-row
+			// flames over him.
+			const occupied = trap.hex.creature instanceof Creature;
+			const inFrontOfOwner = ownerCreature ? trap.y > ownerCreature.y : false;
+			if ((occupied || inFrontOfOwner) && !trap.typeOver) {
+				trap.setTypeOver(true, false);
+				layerChanged = true;
+			}
+		});
+
+		// A lingering Bonfire Spring trap under Abolished himself is not part
+		// of this flare, but `orderCreatureZ` would keep it in creatureGroup
+		// (owner-over-units rule), drawing its idle flames over the towering
+		// walls — over every ground-layer tower outright, and tied with the
+		// front towers coupled to the same owner depth. Hold it in the
+		// ground layer for the flare's duration so the walls engulf it like
+		// everything else at his feet; restored in `restore()` below.
+		const demotedTraps = ownerCreature
+			? (game.traps ?? []).filter(
+					(trap) =>
+						trap &&
+						!traps.includes(trap) &&
+						trap.type === 'bonfire-spring' &&
+						trap.ownerCreature === ownerCreature &&
+						trap.hex?.creature === ownerCreature,
+			  )
+			: [];
+		demotedTraps.forEach((trap) => {
+			trap.suppressOwnerOverUnits = true;
+			trap.syncTypeOverVisual(false);
+		});
+
+		if (layerChanged || demotedTraps.length > 0) {
+			game.grid?.orderCreatureZ();
+		}
+
+		const curtainSprites = traps.flatMap((trap) =>
+			trap
+				.getVisualSprites()
+				.filter((sprite) => sprite.active)
+				.map((sprite) => ({ trap, sprite })),
+		);
+
+		curtainSprites.forEach(({ sprite }) => {
+			// Bottom-anchor through setOrigin so scaling towers upward from the
+			// hex baseline (see `startBonfireSpringTrapAnimation`).
+			if (sprite.originY !== 1) {
+				sprite.setOrigin(sprite.originX, 1);
+				sprite.y += sprite.height / 2;
+			}
+		});
+
+		const baseScales = curtainSprites.map(({ sprite }) => ({
+			x: sprite.scaleX,
+			y: sprite.scaleY,
+		}));
+		// Rendered height also depends on ancestor scaleY: ground-layer traps
+		// sit under the board's depth squash (0.75), while flare-lifted traps
+		// render un-squashed in the creature group. Compensate each sprite's
+		// local scaleY by its inverse ancestor scale so every row towers to
+		// the same rendered height; the compensation eases in with the tower
+		// and back out with the settle, so neither boundary pops.
+		const ancestorScaleYs = curtainSprites.map(({ sprite }) => {
+			let scale = 1;
+			let node: unknown = sprite.parent;
+			while (node && typeof node === 'object') {
+				const scaleY = (node as { scaleY?: unknown }).scaleY;
+				if (typeof scaleY !== 'number' || !Number.isFinite(scaleY) || scaleY === 0) {
+					break;
+				}
+				scale *= scaleY;
+				node = (node as { parent?: unknown }).parent;
+			}
+			return scale >= 0.2 && scale <= 5 ? scale : 1;
+		});
+		const baselineHeight = Math.max(
+			1,
+			...curtainSprites.map(({ sprite }) => Math.max(1, Math.abs(sprite.height))),
+		);
+		const ownerSprite = traps[0].ownerCreature?.creatureSprite?.sprite;
+		const cardboardHeight = ownerSprite ? Math.max(70, Math.abs(ownerSprite.height)) : 0;
+		// Half the Bonfire Spring teleport curtain's raise: these walls flare
+		// up around Abolished without dwarfing him like the teleport does.
+		const towerRatio = Math.max(4.2, (cardboardHeight / baselineHeight) * 3.2) / 2;
+
+		const FLAME_FLICKER_AMPLITUDE = 0.16;
+		const FLAME_FLICKER_PERIOD_MS = 340;
+		type FlarePhase = {
+			fromMult: number;
+			toMult: number;
+			duration: number;
+			ease: (k: number) => number;
+			// Ancestor-squash compensation ramp, as a 0..1 fraction of each
+			// sprite's full inverse-ancestor-scale compensation.
+			compFrom: number;
+			compTo: number;
+		};
+		const runFlarePhase = ({ fromMult, toMult, duration, ease, compFrom, compTo }: FlarePhase) =>
+			Promise.all(
+				curtainSprites.map(({ trap, sprite }, index) => {
+					const baseScale = baseScales[index];
+					const riseComp = 1 / ancestorScaleYs[index];
+					const phase = (index * 1.618) % (Math.PI * 2);
+					const proxy = { t: 0 };
+					const scaleTween = gameEngine.tween(proxy).to({ t: 1 }, duration, ease, true);
+					scaleTween.onUpdateCallback(() => {
+						if (!sprite.active || !game.traps?.includes(trap)) {
+							return; // overwritten or destroyed while flaring
+						}
+						const progress = proxy.t;
+						const mult = fromMult + (toMult - fromMult) * progress;
+						const xMult = 1 + (mult - 1) * (0.08 / Math.max(0.001, towerRatio - 1));
+						// Wobble envelope vanishes at phase boundaries so the
+						// final write lands exactly on the base scale.
+						const wobble =
+							1 +
+							FLAME_FLICKER_AMPLITUDE *
+								Math.sin(progress * Math.PI) *
+								Math.sin((progress * duration * (Math.PI * 2)) / FLAME_FLICKER_PERIOD_MS + phase);
+						const compFrac = compFrom + (compTo - compFrom) * progress;
+						const comp = 1 + (riseComp - 1) * compFrac;
+						sprite.scaleX = baseScale.x * xMult;
+						sprite.scaleY = baseScale.y * mult * wobble * comp;
+					});
+					return new Promise<void>((resolve) => {
+						scaleTween.onComplete.addOnce(() => resolve());
+					});
+				}),
+			);
+
+		const restore = () => {
+			let restoreLayerChanged = false;
+			traps.forEach((trap) => {
+				if (!game.traps?.includes(trap)) {
+					return; // overwritten or destroyed while flaring
+				}
+				const shouldStayOver = previousTypeOver.get(trap.id) ?? false;
+				if (trap.typeOver !== shouldStayOver) {
+					trap.setTypeOver(shouldStayOver, false);
+					restoreLayerChanged = true;
+				}
+				// Restart the paused idle scale tweens so they recapture the
+				// settled base scales (alpha/sway/drift ran throughout).
+				trap.resumeIdleScaleAnimation();
+			});
+			demotedTraps.forEach((trap) => {
+				if (!game.traps?.includes(trap)) {
+					return; // overwritten or destroyed while flaring
+				}
+				// orderCreatureZ (below) re-lifts it over the owner via its sync.
+				trap.suppressOwnerOverUnits = false;
+				restoreLayerChanged = true;
+			});
+			if (restoreLayerChanged) {
+				game.grid?.orderCreatureZ();
+			}
+		};
+
+		return runFlarePhase({
+			fromMult: 1,
+			toMult: towerRatio,
+			duration: GREATER_PYRE_FLARE_TOWER_MS,
+			ease: Easing.Cubic.Out,
+			compFrom: 0,
+			compTo: 1,
+		})
+			.then(() =>
+				// Linger at full height a while before coming down, so the raised
+				// walls (and the synced fire-crown) ride out more of pyre.ogg.
+				runFlarePhase({
+					fromMult: towerRatio,
+					toMult: towerRatio,
+					duration: GREATER_PYRE_FLARE_HOLD_MS,
+					ease: Easing.Linear.None,
+					compFrom: 1,
+					compTo: 1,
+				}),
+			)
+			.then(() =>
+				runFlarePhase({
+					fromMult: towerRatio,
+					toMult: 1,
+					duration: GREATER_PYRE_FLARE_SETTLE_MS,
+					ease: Easing.Quadratic.InOut,
+					compFrom: 1,
+					compTo: 0,
+				}),
+			)
+			.then(restore, restore);
 	}
 
 	startScorchedGroundTrapAnimation(
@@ -1232,6 +1494,9 @@ export class Animations {
 			};
 
 			const liftBonfireCurtainFromTraps = (originTraps: Trap[]) => {
+				// A fresh curtain rises at both ends of the teleport (origin and
+				// destination), so the whoosh sounds once per curtain.
+				game.soundsys.playSFX('sounds/teleport');
 				const previousTypeOver = new Map<number, boolean>();
 				let layerChanged = false;
 
@@ -1411,7 +1676,6 @@ export class Animations {
 				.then(() => originCurtains.tweenSprites('idle', 340, Easing.Quadratic.InOut))
 				.then(() => {
 					restoreOriginLayer();
-					game.soundsys.playSFX('sounds/step');
 					return creature.creatureSprite.setHex(currentHex);
 				})
 				.then(() => {
@@ -1745,7 +2009,6 @@ export class Animations {
 										.to({ x: windupX, angle: dir > 0 ? -15 : 15 }, 150, Easing.Cubic.Out, true)
 										.onComplete.add(() => {
 											// Phase 4: Strike - rotate 90 deg, head horizontal over target
-											game.soundsys.playSFX('sounds/swing2');
 											const fullH = malletSprite.height * 1.0;
 											const fullW = malletSprite.width * 1.0;
 											// Head (right side when horizontal) at right edge of target area
@@ -1879,6 +2142,10 @@ export class Animations {
 		creature.healthHide();
 		creature.creatureSprite.setAngle(0, 0);
 
+		// Remember the resting scale so `rise()` can restore it exactly.
+		(creature as any)._meltRestingScaleX = startScaleX;
+		(creature as any)._meltRestingScaleY = startScaleY;
+
 		// Squash and fade the sprite as it melts into the puddle
 		this.game.gameEngine
 			.tween(sprite.scale)
@@ -1901,8 +2168,12 @@ export class Animations {
 	rise(creature: Creature, opts: AnimationOptions) {
 		const speed = !opts.overrideSpeed ? 650 : opts.overrideSpeed;
 		const sprite = creature.sprite;
-		const startScaleX = sprite.scaleX;
-		const startScaleY = sprite.scaleY;
+		// `melt()` leaves the sprite squashed; restore the resting scale saved
+		// by `melt()` rather than reverse-engineering its factors.
+		const startScaleX = (creature as any)._meltRestingScaleX ?? sprite.scaleX / 1.1;
+		const startScaleY = (creature as any)._meltRestingScaleY ?? sprite.scaleY / 0.2;
+		delete (creature as any)._meltRestingScaleX;
+		delete (creature as any)._meltRestingScaleY;
 
 		creature.healthHide();
 		creature.creatureSprite.setAngle(0, 0);
@@ -2143,6 +2414,22 @@ export class Animations {
 		creature.creatureSprite.setAlpha(0, speed).then(() => {
 			opts.callback?.();
 		});
+	}
+
+	initAbolishedCardboardEffect(creature: Creature, spriteRef?: SpriteHandle) {
+		this._abolishedCrownFire.init(creature, spriteRef);
+	}
+
+	tickAbolishedCardboardEffect(creature: Creature) {
+		this._abolishedCrownFire.tick(creature);
+	}
+
+	boostAbolishedGreaterPyre(creature: Creature, durationMs?: number) {
+		this._abolishedCrownFire.boostGreaterPyre(creature, durationMs);
+	}
+
+	disposeAbolishedCardboardEffect(creature: Creature) {
+		this._abolishedCrownFire.dispose(creature);
 	}
 
 	initInfernalCardboardEffect(creature: Creature, spriteRef?: SpriteHandle) {
@@ -2563,6 +2850,71 @@ export class Animations {
 			const start = 0.4 + Math.random() * 0.4;
 			puff.setScale(start, start);
 			// The first puff is the flash at the center, the others fly outwards
+			const angle = (i / puffs) * Math.PI * 2 + Math.random() * 0.6;
+			const reach = i === 0 ? 0 : 25 + Math.random() * 35;
+			const end = i === 0 ? 3 : 1.4 + Math.random() * 0.8;
+			const duration = 380 + Math.random() * 180;
+			engine
+				.tween(puff)
+				.to(
+					{ x: x + Math.cos(angle) * reach, y: y + Math.sin(angle) * reach * 0.7, alpha: 0 },
+					duration,
+					Easing.Quadratic.Out,
+					true,
+				);
+			engine
+				.tween(puff.scale)
+				.to({ x: end, y: end }, duration, Easing.Quadratic.Out, true)
+				.onComplete.addOnce(() => {
+					puff.destroy();
+					alive--;
+					if (alive === 0) {
+						surface.destroy();
+					}
+				});
+		}
+	}
+
+	/**
+	 * Fiery Touch impact explosion: a quick purple explosion bursts at
+	 * the projectile impact location, matching the fiery-touch projectile color.
+	 */
+	fieryTouchImpactExplosion(x: number, y: number) {
+		const game = this.game;
+		const engine = game.gameEngine;
+		if (!engine) {
+			return;
+		}
+
+		let surface: CanvasSurface;
+		try {
+			surface = createGameCanvasSurface(game, 48, 48);
+			const ctx = surface.ctx;
+			const grad = ctx.createRadialGradient(24, 24, 0, 24, 24, 24);
+			grad.addColorStop(0, 'rgba(230, 200, 255, 1)');
+			grad.addColorStop(0.3, 'rgba(200, 120, 255, 0.95)');
+			grad.addColorStop(0.65, 'rgba(160, 60, 220, 0.6)');
+			grad.addColorStop(1, 'rgba(100, 20, 180, 0)');
+			ctx.fillStyle = grad;
+			ctx.beginPath();
+			ctx.arc(24, 24, 24, 0, Math.PI * 2);
+			ctx.fill();
+			surface.commit();
+		} catch {
+			return;
+		}
+
+		const depth = getDepthAtBand(0, 'EFFECT_OVER_UNITS');
+		const puffs = 9;
+		let alive = puffs;
+
+		for (let i = 0; i < puffs; i++) {
+			const puff = engine.add.sprite(x, y, surface.key, undefined, game.grid.creatureGroup);
+			puff.setOrigin(0.5, 0.5);
+			puff.setDepth?.(depth);
+			puff.alpha = 0.95;
+			const start = 0.4 + Math.random() * 0.4;
+			puff.setScale(start, start);
 			const angle = (i / puffs) * Math.PI * 2 + Math.random() * 0.6;
 			const reach = i === 0 ? 0 : 25 + Math.random() * 35;
 			const end = i === 0 ? 3 : 1.4 + Math.random() * 0.8;

@@ -181,6 +181,8 @@ export interface HeadlessConfig {
 	turnTimePool: number;
 	/** Player indices that should be controlled by humans (no bot auto-play). */
 	players: number[];
+	/** Fixed-color pre-match slots, including seats that should stay closed. */
+	playerSlots?: string[];
 }
 
 export const DEFAULT_HEADLESS_CONFIG: HeadlessConfig = {
@@ -292,6 +294,7 @@ export async function createHeadlessGame(
 		unitDrops: config.unitDrops,
 		timePool: config.timePool,
 		turnTimePool: config.turnTimePool,
+		playerSlots: config.playerSlots,
 	};
 	game.plasma_amount = config.plasma_amount;
 	game.creaLimitNbr = config.creaLimitNbr;

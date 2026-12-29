@@ -14,6 +14,10 @@ export type DestroyAnimationType = 'shrinkDown' | 'none';
 
 export type TrapOptions = Partial<Trap>;
 
+/** Tag set on idle scale tweens by `Animations._yoyoScale`. */
+const isIdleScaleTween = (tween: TweenHandle) =>
+	(tween as TweenHandle & { _idleScaleTween?: boolean })._idleScaleTween === true;
+
 export class Trap {
 	id: number;
 	x: number;
@@ -34,6 +38,14 @@ export class Trap {
 	ownerCreature: Creature | undefined = undefined; // Needed for fullTurnLifetime
 	destroyOnActivate = false;
 	typeOver = false;
+	/**
+	 * Temporarily overrides the bonfire-spring owner-over-units rule in
+	 * `HexGrid.orderCreatureZ()`: while set, a lingering Bonfire trap under
+	 * its owner stays in the ground layer. The Greater Pyre flare sets this
+	 * so the trap Abolished is standing on does not draw over the towering
+	 * firewalls around him; cleared when the flare settles.
+	 */
+	suppressOwnerOverUnits = false;
 	destroyAnimation: DestroyAnimationType = 'none';
 	/** Ability that laid this trap, shown when its hexagon is hovered (#2206). */
 	sourceAbility: Partial<Ability> | undefined = undefined;
@@ -127,9 +139,19 @@ export class Trap {
 
 		// NOTE: Destroy any existing traps here, attributing the destruction to
 		// the owner of the new (this) trap so onDestroyFn callbacks know the killer.
+		// A same-type `shrinkDown` trap being replaced vanishes instantly: its
+		// 500ms shrink would otherwise play underneath the fresh trap's sprites
+		// (e.g. a repeat Greater Pyre cast re-flaring hexes whose previous
+		// firewall still lingers), reading as flames collapsing while the new
+		// flare towers.
 		getPointFacade()
 			.getTrapsAt(this)
-			.forEach((trap) => trap.destroy(this.ownerCreature));
+			.forEach((trap) =>
+				trap.destroy(
+					this.ownerCreature,
+					trap.destroyAnimation === 'shrinkDown' && trap.type === this.type,
+				),
+			);
 		game.traps.push(this);
 
 		for (let i = this.effects.length - 1; i >= 0; i--) {
@@ -192,7 +214,7 @@ export class Trap {
 		}
 	}
 
-	destroy(destroyer?: Creature) {
+	destroy(destroyer?: Creature, instant = false) {
 		const game = this.game;
 		const tweenDuration = 500;
 
@@ -201,7 +223,7 @@ export class Trap {
 		this._idleTweens = [];
 
 		const destroySprite = (sprite: SpriteHandle, animation: string) => {
-			if (animation === 'shrinkDown') {
+			if (animation === 'shrinkDown' && !instant) {
 				// Flame animation may have already set anchor to bottom; only compensate once.
 				if (sprite.originY !== 1) {
 					sprite.originY = 1;
@@ -242,6 +264,35 @@ export class Trap {
 	pauseIdleAnimation() {
 		this._idleTweens.forEach((tween) => tween.stop());
 		this._idleTweens = [];
+	}
+
+	/**
+	 * Stop only the idle SCALE tweens (tagged by `Animations._yoyoScale`),
+	 * leaving alpha/rotation/drift tweens running. Used while an effect
+	 * overrides sprite scales (e.g. the Greater Pyre flare): a scale tween
+	 * that initialised mid-effect would capture the inflated scale as its
+	 * start value and then yoyo back down over the effect's writes.
+	 */
+	pauseIdleScaleAnimation() {
+		this._idleTweens.forEach((tween) => {
+			if (isIdleScaleTween(tween)) {
+				tween.stop();
+			}
+		});
+	}
+
+	/**
+	 * Restart the idle scale tweens paused by `pauseIdleScaleAnimation`, so
+	 * they recapture the settled base scales as their start points.
+	 */
+	resumeIdleScaleAnimation() {
+		this._idleTweens.forEach((tween) => {
+			if (!isIdleScaleTween(tween)) {
+				return;
+			}
+			tween.stop();
+			tween.start();
+		});
 	}
 
 	resumeIdleAnimation() {

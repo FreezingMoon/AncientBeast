@@ -4,6 +4,7 @@
 - [Getting Started](#getting-started)
 - [Basic Concepts](#basic-concepts)
 - [Game Flow](#game-flow)
+- [Companion Help](#companion-help)
 - [Advanced Tactics](#advanced-tactics)
 
 ## Getting Started
@@ -61,6 +62,25 @@
 - Different attacks may have different areas of effect
 - Consider careful positioning for maximum effectiveness
 
+## Companion Help
+
+Ancient Beast has two built-in companions that can help you learn the game and more. Click the large companion portrait to switch to the other one. While using Gargo, Menu stays in the website's upper-left corner. Settings sits to the left of Gargo's chat box; in Settings, Gargo occupies that same position to return to chat.
+
+### Gargo
+- Available before a match by clicking Gargo on the pre-match screen, and in-game by flipping to him.
+- Friendly basic help with no LLM or API key needed: match setup, the Creature Browser (all 50 units across the seven sin realms), the tutorial, sandbox ideas (describe a scenario and he'll draft a preview), community links and project history.
+
+### Dark Priest
+- The advanced companion for training matches: creature/resource/ability tables, queue and threat help, and move recommendations.
+- Selecting Dark Priest shows his LLM settings straight up. Choose a provider and model (OpenAI, Anthropic, Google, OpenRouter or Custom), paste your own API key into the focused text area below the settings and press Send to validate and save it. Keys are BYOK (bring your own key) and stay only in your browser's local storage.
+- Once a key is saved you can chat with Dark Priest using your own provider/model. The full game remains playable without any key.
+
+### Opening and closing the companion in a match
+- Press **C**, or middle/right-click the round marker in the queue.
+- Press **O** to observe: toggle the Recco view (this turn's legal moves and threats); press **O** again to close it.
+- Left-clicking the round marker opens the tutorial during rounds 1–3 and the companion from round 4 onward.
+- Press **ESC** (or the view's close button) to close.
+
 ## Advanced Tactics
 
 ### Squad Building
@@ -92,12 +112,15 @@
 - Click/tap valid hex to move
 - Click/tap ability then target to use
 - Right-click/long press to view detailed info
+- Round marker: left-click opens tutorial (rounds 1–3) or companion view (round 4+); middle/right-click opens companion view
 
 ### Keyboard Controls
 - Arrow keys: Navigate
 - Space: Confirm selection
 - ESC: Cancel action
 - QWER: Select abilities
+- C: Companion view
+- O: Observe (Recco view)
 
 ## Game Modes
 

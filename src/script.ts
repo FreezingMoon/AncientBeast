@@ -1,4 +1,4 @@
-import { locationPaths } from '../assets/index';
+import { locationPaths, screenPaths } from '../assets/index';
 
 // Import jQuery related stuff
 import $j from 'jquery';
@@ -8,10 +8,20 @@ import Game from './game';
 import { PreMatchAudioPlayer } from './sound/pre-match-audio';
 import { Fullscreen } from './ui/fullscreen';
 import { buttonSlide } from './ui/button';
-import { getRandomDemoSettings, installDemoMode } from './ui/demo-mode';
+import {
+	getRandomDemoSettings,
+	installDemoMode,
+	isDemoRunning,
+	stopRunningDemo,
+} from './ui/demo-mode';
 import { normalizeLobbyCode } from './multiplayer/types';
 import { applyPortraitScale, refreshScale } from './display/scale';
 import { installTouchSlideHover } from './input/touch-slide-hover';
+import {
+	bindPreMatchCompanionEntry,
+	getCompanionView,
+	showSwamplerBalloonError,
+} from './ui/companion-view';
 
 import { installAvatarStyles } from './style/avatar-styles';
 import { printSourceHello } from './utility/source-hello';
@@ -31,29 +41,46 @@ import { bootstrapCrazyGames } from '../platforms/crazygames/crazygames';
 import { startInstantMultiplayerLobby } from '../platforms/crazygames/instant-multiplayer';
 import { applyPlatformMute } from './sound/soundsys';
 import { setPlayerDisplayName } from './multiplayer/identity';
+import {
+	createPlayerSlotLayout,
+	DEFAULT_PLAYER_SLOTS,
+	getPlayerSlotStartPrompt,
+	isPlayerSlotType,
+	resolvePlayerSlots,
+	restoreActivePlayerSlots,
+	restoreLegacyPlayerSlots,
+	type PlayerSlotType,
+} from './ui/player-slots';
+import { installPreMatchScreenSwitcher } from './ui/pre-match-screen';
+import { getUrl } from './assets';
 
 const PRE_MATCH_SETTINGS_STORAGE_KEY = 'ab:pre-match-settings';
 
 type PreMatchSettings = {
 	gameMode: number;
 	players: number[];
+	playerSlots: PlayerSlotType[];
 	plasmaPoints: number;
-	unitDrops: number;
+	idleDemo: number;
 	activeUnits: number;
 	abilityUpgrades: number;
 	turnTime: number;
 	timePool: number;
+	drops: number;
+	mode: number;
 };
 
 const PRE_MATCH_SETTING_NAMES = [
 	'gameMode',
 	'players',
 	'plasmaPoints',
-	'unitDrops',
+	'idleDemo',
 	'activeUnits',
 	'abilityUpgrades',
 	'turnTime',
 	'timePool',
+	'drops',
+	'mode',
 ] as const;
 
 function clampPreMatchInt(value: unknown, allowed: number[], fallback: number): number {
@@ -65,8 +92,24 @@ function loadPreMatchSettings(): Partial<PreMatchSettings> | null {
 	try {
 		const raw = localStorage.getItem(PRE_MATCH_SETTINGS_STORAGE_KEY);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as Partial<PreMatchSettings>;
-		return parsed && typeof parsed === 'object' ? parsed : null;
+		const parsed = JSON.parse(raw) as Partial<PreMatchSettings> & { demoMode?: number };
+		if (!parsed || typeof parsed !== 'object') {
+			return null;
+		}
+		const hasPlayerSlotEraSettings = parsed.drops !== undefined || parsed.mode !== undefined;
+		// The first slot UI stored active Bot and Local seats together, so those
+		// controller types cannot be distinguished from the old shape alone.
+		if (
+			hasPlayerSlotEraSettings &&
+			!Array.isArray(parsed.playerSlots) &&
+			Array.isArray(parsed.players)
+		) {
+			parsed.playerSlots = restoreActivePlayerSlots(parsed.gameMode, parsed.players);
+		}
+		parsed.idleDemo ??= 1;
+		parsed.mode = 1;
+		delete parsed.demoMode;
+		return parsed;
 	} catch {
 		return null;
 	}
@@ -88,98 +131,193 @@ function setCheckedRadio(name: string, value: number): void {
 	}
 }
 
-function getPreMatchSettingsFromForm(): PreMatchSettings {
-	const gameMode = clampPreMatchInt($j('input[name="gameMode"]:checked').val(), [2, 4], 2);
-	let players = $j('input[name="players"]:checked')
-		.map((_, element) => parseInt($j(element).val() as string, 10))
-		.get()
-		.filter((p: number) => [0, 1, 2, 3].includes(p));
-	if (!players.length) {
-		players = [0];
+function setSelectValue(name: string, value: number): void {
+	const select = $j(`select[name="${name}"]`);
+	if (select.length) {
+		select.val(String(value));
 	}
+}
+
+function getPlayerSlotValues(): PlayerSlotType[] {
+	return DEFAULT_PLAYER_SLOTS.map((fallback, index) => {
+		const select = document.querySelector<HTMLSelectElement>(
+			`.playerSlot[data-slot="${index}"] .playerSlot__select`,
+		);
+		return select && isPlayerSlotType(select.value) ? select.value : fallback;
+	});
+}
+
+function setPlayerSlotValues(values: readonly unknown[]): void {
+	resolvePlayerSlots(values).slots.forEach((value, index) => {
+		const select = document.querySelector<HTMLSelectElement>(
+			`.playerSlot[data-slot="${index}"] .playerSlot__select`,
+		);
+		if (select) {
+			select.value = value;
+			updatePreMatchSelectText(select);
+		}
+	});
+}
+
+function getPlayerSlotMatchConfig() {
+	return resolvePlayerSlots(getPlayerSlotValues());
+}
+
+function syncPlayerSlotFormDrivers() {
+	const config = getPlayerSlotMatchConfig();
+	setPlayerSlotValues(config.slots);
+
+	$j('input[name="players"]').each((_, element) => {
+		const playerId = parseInt($j(element).val() as string, 10);
+		$j(element).prop('checked', config.players.includes(playerId));
+	});
+	setCheckedRadio('gameMode', config.gameMode > 2 ? 4 : 2);
+
+	return config;
+}
+
+function getSelectNumber(name: string, allowed: number[], fallback: number): number {
+	return clampPreMatchInt($j(`select[name="${name}"]`).val(), allowed, fallback);
+}
+
+function getPreMatchSettingsFromForm(): PreMatchSettings {
+	const { gameMode, players, slots } = getPlayerSlotMatchConfig();
 	return {
 		gameMode,
 		players,
-		plasmaPoints: clampPreMatchInt(
-			$j('input[name="plasmaPoints"]:checked').val(),
-			[20, 30, 40, 50, 60, 70, 80, 90, 100],
-			30,
-		),
-		unitDrops: clampPreMatchInt($j('input[name="unitDrops"]:checked').val(), [0, 1], 1),
-		activeUnits: clampPreMatchInt(
-			$j('input[name="activeUnits"]:checked').val(),
-			[1, 2, 3, 4, 5, 6, 7],
-			3,
-		),
-		abilityUpgrades: clampPreMatchInt(
-			$j('input[name="abilityUpgrades"]:checked').val(),
-			[-1, 5, 4, 3, 2, 1, 0],
-			3,
-		),
-		turnTime: clampPreMatchInt(
-			$j('input[name="turnTime"]:checked').val(),
-			[20, 40, 60, 80, 99, -1],
-			-1,
-		),
-		timePool: clampPreMatchInt(
-			$j('input[name="timePool"]:checked').val(),
-			[15, 20, 25, 30, -1],
-			-1,
-		),
+		playerSlots: slots,
+		plasmaPoints: getSelectNumber('plasmaPoints', [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 30),
+		idleDemo: getSelectNumber('idleDemo', [0, 1], 1),
+		activeUnits: getSelectNumber('activeUnits', [1, 2, 3, 4, 5, 6, 7], 3),
+		abilityUpgrades: getSelectNumber('abilityUpgrades', [-1, 5, 4, 3, 2, 1, 0], 3),
+		turnTime: getSelectNumber('turnTime', [20, 40, 60, 80, 99, -1], -1),
+		timePool: getSelectNumber('timePool', [15, 20, 25, 30, -1], -1),
+		drops: getSelectNumber('drops', [0, 1], 1),
+		mode: getSelectNumber('mode', [1], 1),
 	};
 }
 
 function applyPreMatchSettings(settings: Partial<PreMatchSettings> | null): void {
 	if (!settings) return;
 
-	if (settings.gameMode !== undefined) {
+	if (Array.isArray(settings.playerSlots)) {
+		setPlayerSlotValues(settings.playerSlots);
+	} else if (Array.isArray(settings.players)) {
+		setPlayerSlotValues(restoreLegacyPlayerSlots(settings.gameMode, settings.players));
+	} else if (settings.gameMode !== undefined) {
 		setCheckedRadio('gameMode', clampPreMatchInt(settings.gameMode, [2, 4], 2));
 	}
 
-	if (Array.isArray(settings.players)) {
-		const valid = settings.players.filter((p): p is number => [0, 1, 2, 3].includes(p as number));
-		$j('input[name="players"]').each((_, element) => {
-			const val = parseInt($j(element).val() as string, 10);
-			$j(element).prop('checked', valid.includes(val));
-		});
-		// Ensure at least P1 remains checked if nothing valid restored.
-		if (!$j('input[name="players"]:checked').length) {
-			$j('#player1').prop('checked', true);
-		}
-	}
-
 	if (settings.plasmaPoints !== undefined) {
-		setCheckedRadio(
+		setSelectValue(
 			'plasmaPoints',
-			clampPreMatchInt(settings.plasmaPoints, [20, 30, 40, 50, 60, 70, 80, 90, 100], 30),
+			clampPreMatchInt(settings.plasmaPoints, [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 30),
 		);
 	}
-	if (settings.unitDrops !== undefined) {
-		setCheckedRadio('unitDrops', clampPreMatchInt(settings.unitDrops, [0, 1], 1));
+	if (settings.idleDemo !== undefined) {
+		setSelectValue('idleDemo', clampPreMatchInt(settings.idleDemo, [0, 1], 1));
 	}
 	if (settings.activeUnits !== undefined) {
-		setCheckedRadio(
-			'activeUnits',
-			clampPreMatchInt(settings.activeUnits, [1, 2, 3, 4, 5, 6, 7], 3),
-		);
+		setSelectValue('activeUnits', clampPreMatchInt(settings.activeUnits, [1, 2, 3, 4, 5, 6, 7], 3));
 	}
 	if (settings.abilityUpgrades !== undefined) {
-		setCheckedRadio(
+		setSelectValue(
 			'abilityUpgrades',
 			clampPreMatchInt(settings.abilityUpgrades, [-1, 5, 4, 3, 2, 1, 0], 3),
 		);
 	}
 	if (settings.turnTime !== undefined) {
-		setCheckedRadio('turnTime', clampPreMatchInt(settings.turnTime, [20, 40, 60, 80, 99, -1], -1));
+		setSelectValue('turnTime', clampPreMatchInt(settings.turnTime, [20, 40, 60, 80, 99, -1], -1));
 	}
 	if (settings.timePool !== undefined) {
-		setCheckedRadio('timePool', clampPreMatchInt(settings.timePool, [15, 20, 25, 30, -1], -1));
+		setSelectValue('timePool', clampPreMatchInt(settings.timePool, [15, 20, 25, 30, -1], -1));
+	}
+	if (settings.drops !== undefined) {
+		setSelectValue('drops', clampPreMatchInt(settings.drops, [0, 1], 1));
+	}
+	if (settings.mode !== undefined) {
+		setSelectValue('mode', clampPreMatchInt(settings.mode, [1], 1));
 	}
 }
 
 function bindPreMatchSettingsPersistence(): void {
 	PRE_MATCH_SETTING_NAMES.forEach((name) => {
-		$j(`input[name="${name}"]`).on('change input click', savePreMatchSettings);
+		$j(`input[name="${name}"], select[name="${name}"]`).on(
+			'change input click',
+			savePreMatchSettings,
+		);
+	});
+}
+
+const PLAYER_SLOT_ICON_KINDS = {
+	local: 'heart',
+	remote: 'circle',
+	bot: 'robot',
+	llm: 'skull',
+	scan: 'square',
+	closed: 'cross',
+} as const;
+
+const PLAYER_SLOT_ICONS = [
+	{ heart: '❤️', circle: '🔴', square: '🟥' },
+	{ heart: '💙', circle: '🔵', square: '🟦' },
+	{ heart: '💚', circle: '🟢', square: '🟩' },
+	{ heart: '🧡', circle: '🟠', square: '🟧' },
+] as const;
+
+function updatePlayerSlotIcon(select: HTMLSelectElement, card: HTMLElement): void {
+	const slotIndex = Number(card.dataset.slot);
+	const icons = PLAYER_SLOT_ICONS[slotIndex];
+	const icon = card.querySelector<HTMLElement>('.playerSlot__icon');
+
+	if (!icons || !isPlayerSlotType(select.value) || !icon) {
+		throw new Error(`[Pre-match] Invalid icon configuration for ${select.name}.`);
+	}
+
+	const iconKind = PLAYER_SLOT_ICON_KINDS[select.value];
+	icon.classList.toggle(
+		'playerSlot__icon--player-color',
+		iconKind === 'robot' || iconKind === 'skull' || iconKind === 'cross',
+	);
+	icon.textContent =
+		iconKind === 'robot'
+			? '🤖'
+			: iconKind === 'skull'
+			? '💀'
+			: iconKind === 'cross'
+			? '✖️'
+			: icons[iconKind];
+}
+
+function updatePreMatchSelectText(select: HTMLSelectElement): void {
+	const card = select.closest<HTMLElement>('.gameOption--compact, .playerSlot');
+	if (!card) {
+		throw new Error('[Pre-match] Select is missing its settings card.');
+	}
+
+	const selectedOption = select.selectedOptions[0];
+	card.dataset.selectedLabel = selectedOption?.dataset.label ?? selectedOption?.text.trim() ?? '';
+	if (card.classList.contains('playerSlot')) {
+		updatePlayerSlotIcon(select, card);
+	}
+}
+
+function initializePlayerSlotSelects(): void {
+	const template = document.querySelector<HTMLTemplateElement>('#playerSlotOptions');
+	if (!template) {
+		throw new Error('[Pre-match] Shared player slot options are missing.');
+	}
+
+	document.querySelectorAll<HTMLSelectElement>('.playerSlot__select').forEach((select) => {
+		select.replaceChildren(template.content.cloneNode(true));
+
+		const defaultValue = select.dataset.defaultValue;
+		select.value = defaultValue ?? '';
+		if (!defaultValue || !select.selectedOptions.length) {
+			throw new Error(`[Pre-match] Invalid default for ${select.name}.`);
+		}
+
+		updatePreMatchSelectText(select);
 	});
 }
 
@@ -240,6 +378,8 @@ unitData.forEach((creature) => {
 });
 
 $j(() => {
+	initializePlayerSlotSelects();
+
 	// Was an inline `oncontextmenu="return false;"` attribute on <body> — Devvit's CSP
 	// (script-src-attr) blocks inline event handler attributes entirely, so this has to be
 	// wired up from the bundled script instead.
@@ -357,6 +497,7 @@ $j(() => {
 					...getGameConfig(),
 					gameMode: 2,
 					players: [0],
+					playerSlots: createPlayerSlotLayout(2, [0]),
 				};
 				void G.loadGame(botConfig).catch((error) => {
 					console.error('[Game] Could not start the bot match', error);
@@ -571,19 +712,40 @@ $j(() => {
 		].includes(input.type);
 	};
 
-	const togglePlayer = (index: number) => {
-		const $player = $j(`#player${index}`);
-		if ($player.length === 0) {
+	const cyclePlayerSlot = (index: number) => {
+		const select = document.querySelector<HTMLSelectElement>(
+			`.playerSlot[data-slot="${index}"] .playerSlot__select`,
+		);
+		if (!select) {
 			return;
 		}
 
-		$player.prop('checked', !$player.prop('checked')).trigger('change');
+		const enabledOptions = Array.from(select.options).filter((option) => !option.disabled);
+		const selectedIndex = enabledOptions.findIndex((option) => option.value === select.value);
+		const nextOption = enabledOptions[(selectedIndex + 1) % enabledOptions.length];
+		if (!nextOption) {
+			return;
+		}
+
+		select.value = nextOption.value;
+		$j(select).trigger('change');
+	};
+
+	const toggleFourPlayerBots = () => {
+		const selects = Array.from(document.querySelectorAll<HTMLSelectElement>('.playerSlot__select'));
+		const allBots = selects.every((select) => select.value === 'bot');
+		const values = allBots ? ['local', 'bot', 'closed', 'closed'] : ['bot', 'bot', 'bot', 'bot'];
+
+		selects.forEach((select, index) => {
+			select.value = values[index] ?? select.value;
+			$j(select).trigger('change');
+		});
 	};
 
 	const startScreenHotkeys = {
 		Space: {
-			keyDownTest() {
-				return true;
+			keyDownTest(event) {
+				return !(event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey);
 			},
 			keyDownAction(event) {
 				if (DEBUG && event.shiftKey) {
@@ -660,7 +822,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(1);
+				cyclePlayerSlot(0);
 			},
 		},
 		Digit2: {
@@ -668,7 +830,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(2);
+				cyclePlayerSlot(1);
 			},
 		},
 		Digit3: {
@@ -676,7 +838,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(3);
+				cyclePlayerSlot(2);
 			},
 		},
 		Digit4: {
@@ -684,7 +846,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(4);
+				cyclePlayerSlot(3);
 			},
 		},
 		Numpad1: {
@@ -692,7 +854,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(1);
+				cyclePlayerSlot(0);
 			},
 		},
 		Numpad2: {
@@ -700,7 +862,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(2);
+				cyclePlayerSlot(1);
 			},
 		},
 		Numpad3: {
@@ -708,7 +870,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(3);
+				cyclePlayerSlot(2);
 			},
 		},
 		Numpad4: {
@@ -716,7 +878,7 @@ $j(() => {
 				return !isTyping(event);
 			},
 			keyDownAction() {
-				togglePlayer(4);
+				cyclePlayerSlot(3);
 			},
 		},
 		Backquote: {
@@ -724,12 +886,7 @@ $j(() => {
 				return !isTyping(event) && !$j('#p4').prop('disabled');
 			},
 			keyDownAction() {
-				const currentMode = $j('input[name="gameMode"]:checked').val();
-				if (currentMode === '2') {
-					$j('#p4').trigger('click');
-				} else {
-					$j('#p2').trigger('click');
-				}
+				toggleFourPlayerBots();
 			},
 		},
 	};
@@ -760,25 +917,25 @@ $j(() => {
 	}
 
 	function updateStartPrompt() {
-		const gameMode = parseInt($j('input[name="gameMode"]:checked').val() as string, 10) || 2;
-		const player1Checked = $j('#player1').is(':checked');
-		const player2Checked = $j('#player2').is(':checked');
-		const player3Checked = $j('#player3').is(':checked');
-		const player4Checked = $j('#player4').is(':checked');
-		const demoMode =
-			gameMode === 2
-				? !player1Checked && !player2Checked
-				: gameMode === 4 &&
-				  !player1Checked &&
-				  !player2Checked &&
-				  !player3Checked &&
-				  !player4Checked;
+		const config = getPlayerSlotMatchConfig();
+		const prompt = config.isValid
+			? getPlayerSlotStartPrompt(config)
+			: { prefix: 'PRESS', button: 'START', suffix: 'BUTTON' };
+		$j('#startButton, #start > button')
+			.prop('disabled', !config.isValid)
+			.toggleClass('disabled', !config.isValid);
+		setStartPrompt(prompt.prefix, prompt.button, prompt.suffix);
+	}
 
-		setStartPrompt(
-			demoMode ? 'VIEW' : 'PRESS',
-			demoMode ? 'DEMO' : 'START',
-			demoMode ? 'MODE' : 'BUTTON',
-		);
+	let refreshIdleDemo = () => undefined;
+
+	function syncIdleDemoControls() {
+		const inLobby = Boolean(G.lobby);
+		$j('select[name="idleDemo"]').prop('disabled', inLobby);
+		refreshIdleDemo();
+		if (!inLobby) {
+			updateStartPrompt();
+		}
 	}
 
 	function setStartPrompt(prefix: string, button: string, suffix: string): void {
@@ -800,11 +957,15 @@ $j(() => {
 
 		const $options = $j('.game-options');
 		const $prompt = $j('#start-btn');
-		const bottomToTopRows = [
-			['#turnTime', '#timePool'],
-			['#activeUnits', '#abilityUpgrades'],
-			['#plasmaPoints', '#unitDrops'],
-			['#gameMode', '#playerList'],
+		const hideOrder = [
+			'#turnTime',
+			'#timePool',
+			'#abilityUpgrades',
+			'#activeUnits',
+			'#idleDemo',
+			'#plasmaPoints',
+			'#drops',
+			'#mode',
 		];
 
 		const getContentHeight = () => {
@@ -813,16 +974,14 @@ $j(() => {
 			return optionsHeight + promptHeight + 8;
 		};
 
-		for (const rowSelectors of bottomToTopRows) {
+		for (const selector of hideOrder) {
 			if (getContentHeight() <= window.innerHeight) {
 				break;
 			}
 
-			for (const selector of rowSelectors) {
-				const $card = $j(selector).closest('.gameOption');
-				if ($card.length) {
-					$card.prop('hidden', true);
-				}
+			const $card = $j(selector).closest('.gameOption');
+			if ($card.length) {
+				$card.prop('hidden', true);
 			}
 		}
 
@@ -830,11 +989,37 @@ $j(() => {
 		$j('body').toggleClass('prematch-prompt-only', remainingCards === 0);
 	}
 
+	function syncSlotsToForm(): void {
+		syncPlayerSlotFormDrivers();
+		updateStartPrompt();
+		savePreMatchSettings();
+	}
+
 	$j('input[name="gameMode"]').on('change input click', updateStartPrompt);
+	$j('select[name="idleDemo"]').on('change input click', syncIdleDemoControls);
 	$j('input[name="players"]').on('change input click', updateStartPrompt);
+	$j('.playerSlot__select').on('change', syncSlotsToForm);
+	$j('.gameOption__select, .playerSlot__select').on('change input', function () {
+		updatePreMatchSelectText(this as HTMLSelectElement);
+	});
+
+	// Clicking anywhere on a compact settings square (or player slot) opens its dropdown.
+	$j('.gameOption--compact, .playerSlot').on('click', (e) => {
+		const sel = $j(e.currentTarget).find('select')[0];
+		if (!sel || e.target === sel) return;
+		try {
+			(sel as HTMLSelectElement).showPicker?.();
+		} catch {
+			sel.focus();
+		}
+	});
 
 	applyPreMatchSettings(loadPreMatchSettings());
-	updateStartPrompt();
+	$j('.gameOption__select, .playerSlot__select').each(function () {
+		updatePreMatchSelectText(this as HTMLSelectElement);
+	});
+	syncSlotsToForm();
+	syncIdleDemoControls();
 	bindPreMatchSettingsPersistence();
 	applyCompactPreMatchLayout();
 	window.addEventListener('resize', applyCompactPreMatchLayout);
@@ -849,6 +1034,60 @@ $j(() => {
 	// Create new Object to play audio in pre-match screen
 	const beastAudio = new PreMatchAudioPlayer();
 
+	// Reuse the existing pre-match Swampler (#contribute in index.ejs) as the
+	// companion entry point — same element, same size/position/styles, no duplicate.
+	bindPreMatchCompanionEntry();
+
+	// Typed Swampler sandbox requests build a real local match: start a bot
+	// match (1v1, or the scenario's stated format like 2vs2) from the current
+	// pre-match form, sized/boosted for the scenario, and let the companion
+	// materialize everything once it loads.
+	getCompanionView({ persona: 'swampler', mode: 'pre-match' }).setSandboxStarter(
+		async (scenario) => {
+			const base = getGameConfig();
+			const materializeCost = (unit: { size: number; level: number }) => unit.size + unit.level;
+			const seatCount = scenario.gameMode ?? 2;
+			const plasmaNeeded =
+				(scenario.caster ? materializeCost(scenario.caster) : 0) +
+				(scenario.starterCreature ? materializeCost(scenario.starterCreature) * seatCount : 0) +
+				(scenario.starterRandom || (!scenario.starterCreature && scenario.starterCount)
+					? ((scenario.starterLevel ?? 3) + 3) * (scenario.starterCount ?? 1) * seatCount
+					: 0) +
+				scenario.targets.reduce((sum, target) => sum + materializeCost(target), 0);
+			G.multiplayer = false;
+			// A demo match may already be running (its idle fuse beats a slow
+			// reader to it): end it first, loadGame cannot replace a live match.
+			if (isDemoRunning()) {
+				await stopRunningDemo();
+			} else if (G.gameState === 'playing' || G.gameState === 'ended') {
+				G.resetGame();
+				G.UI?.closeScoreboard();
+				G.soundsys?.stopAllSFX();
+				G.soundsys?.stopMusic();
+			}
+			await G.loadGame({
+				...base,
+				gameMode: seatCount,
+				players: [0],
+				playerSlots: createPlayerSlotLayout(seatCount, [0]),
+				unitDrops: scenario.drops ? 1 : 0,
+				plasma_amount: Math.max(base.plasma_amount || 0, plasmaNeeded + 20),
+				creaLimitNbr: Math.max(
+					base.creaLimitNbr || 0,
+					scenario.targetCount + 1,
+					(scenario.starterCount ?? (scenario.starterCreature || scenario.starterRandom ? 1 : 0)) +
+						1,
+					2,
+				),
+				abilityUpgrades:
+					scenario.upgradeAll || scenario.upgradedAbilities.length ? 0 : base.abilityUpgrades,
+				turnTimePool: scenario.powers.timersOff ? -1 : base.turnTimePool,
+				timePool: scenario.powers.timersOff ? -1 : base.timePool,
+			});
+			return G;
+		},
+	);
+
 	let previousLobbyPlayers = new Map<string, import('./multiplayer').LobbyPlayer>();
 	let lobbyNoticeTimer: number | undefined;
 
@@ -857,7 +1096,10 @@ $j(() => {
 		if (lobbyNoticeTimer !== undefined) {
 			window.clearTimeout(lobbyNoticeTimer);
 		}
+		// Visually the notice appears in Swampler's speech balloon;
+		// #lobbyError stays as the screen-reader live region (visually hidden).
 		$lobbyError.text(message).removeClass('hide');
+		showSwamplerBalloonError(message, duration);
 		lobbyNoticeTimer = window.setTimeout(() => {
 			$lobbyError.addClass('hide').text('');
 			lobbyNoticeTimer = undefined;
@@ -877,7 +1119,6 @@ $j(() => {
 			applyPreMatchSettings({
 				gameMode: lobby.config.gameMode,
 				plasmaPoints: lobby.config.plasma_amount,
-				unitDrops: lobby.config.unitDrops,
 				activeUnits: lobby.config.creaLimitNbr,
 				abilityUpgrades: lobby.config.abilityUpgrades,
 				turnTime: lobby.config.turnTimePool,
@@ -946,18 +1187,12 @@ $j(() => {
 			setStartPrompt('PRESS', 'START', 'BUTTON');
 		}
 
-		$j('input[name="players"]').prop('disabled', hasLobby);
-		[
-			'gameMode',
-			'plasmaPoints',
-			'unitDrops',
-			'activeUnits',
-			'abilityUpgrades',
-			'turnTime',
-			'timePool',
-		].forEach((name) => {
-			$j(`input[name="${name}"]`).prop('disabled', hasLobby && !isHost);
-		});
+		$j('input[name="players"], .playerSlot__select').prop('disabled', hasLobby);
+		$j(
+			'input[name="gameMode"], select[name="plasmaPoints"], select[name="activeUnits"], ' +
+				'select[name="abilityUpgrades"], select[name="turnTime"], select[name="timePool"]',
+		).prop('disabled', hasLobby && !isHost);
+		syncIdleDemoControls();
 
 		if (rememberPlayerIds) {
 			previousLobbyPlayers = new Map(
@@ -996,7 +1231,6 @@ $j(() => {
 			applyPreMatchSettings({
 				gameMode: lobby.config.gameMode,
 				plasmaPoints: lobby.config.plasma_amount,
-				unitDrops: lobby.config.unitDrops,
 				activeUnits: lobby.config.creaLimitNbr,
 				abilityUpgrades: lobby.config.abilityUpgrades,
 				turnTime: lobby.config.turnTimePool,
@@ -1054,9 +1288,8 @@ $j(() => {
 	};
 
 	$j(
-		'input[name="gameMode"], input[name="plasmaPoints"], input[name="unitDrops"], ' +
-			'input[name="activeUnits"], input[name="abilityUpgrades"], input[name="turnTime"], ' +
-			'input[name="timePool"]',
+		'input[name="gameMode"], select[name="plasmaPoints"], select[name="activeUnits"], ' +
+			'select[name="abilityUpgrades"], select[name="turnTime"], select[name="timePool"]',
 	).on('change', () => {
 		if (!G.lobby?.isHost() || !G.lobbyState || G.lobbyState.status !== 'waiting') {
 			return;
@@ -1077,9 +1310,20 @@ $j(() => {
 		G.lobby.updateLobbyConfig(config);
 	});
 
-	$j('#gameTitle').on('click', () => {
-		beastAudio.playBeast();
-	});
+	const matchMakingScreen = document.querySelector<HTMLElement>('#matchMaking');
+	if (matchMakingScreen) {
+		installPreMatchScreenSwitcher({
+			background: matchMakingScreen,
+			logos: Array.from(document.querySelectorAll<HTMLElement>('#gameTitle, #devvitTitle')),
+			screens: screenPaths,
+			additionalTargets: Array.from(document.querySelectorAll<HTMLElement>('#buildBadge')),
+			keyboardShortcutActive: () => G.gameState === 'initialized',
+			onLogoRightClick: () => beastAudio.playBeast(),
+			resolveUrl: (screen) => getUrl(`interface/screens/${screen}`),
+		});
+	} else {
+		console.error('[PreMatchScreen] Missing #matchMaking background');
+	}
 
 	const startGame = () => {
 		if (G.lobby) {
@@ -1105,6 +1349,10 @@ $j(() => {
 				gameMode: startPlayerCount === 2 ? 2 : 4,
 			};
 			G.startMultiplayerMatch(config);
+			return;
+		}
+
+		if (!getPlayerSlotMatchConfig().isValid) {
 			return;
 		}
 
@@ -1180,7 +1428,8 @@ $j(() => {
 	});
 
 	// Self playing demo when the menu sits idle (#2976): every seat is a bot.
-	installDemoMode(G, {
+	const idleDemo = installDemoMode(G, {
+		enabled: () => clampPreMatchInt($j('select[name="idleDemo"]').val(), [0, 1], 1) === 1,
 		startDemo: () => {
 			G.multiplayer = false;
 			G.gamelog.loadedFromLog = false;
@@ -1189,6 +1438,7 @@ $j(() => {
 			});
 		},
 	});
+	refreshIdleDemo = idleDemo.refresh;
 	$j('#startButton').on('click', (event) => {
 		event.preventDefault();
 		startGame();
@@ -1340,6 +1590,7 @@ $j(() => {
 			const errorMessage = error instanceof Error ? error.message : String(error);
 			const $lobbyError = $j('#lobbyError');
 			$lobbyError.text(errorMessage).removeClass('hide');
+			showSwamplerBalloonError(errorMessage, 10000);
 			window.setTimeout(() => {
 				$lobbyError.addClass('hide').text('');
 				$joinButton.val('Join Match');
@@ -1452,9 +1703,9 @@ async function startDevvitBotPractice(playerId: string) {
 
 	$button.val('Loading...').prop('disabled', true).toggleClass('disabled', true);
 	$j('#devvitQueueButton').prop('disabled', true).toggleClass('disabled', true);
-	$j('#devvitQueueStatus').text('Starting bot practice...');
+	$j('#devvitQueueStatus').text('Starting droid practice...');
 
-	// Bot Practice is a purely local (hotseat) 1v1: the human is player 0 and the
+	// Droid Practice is a purely local (hotseat) 1v1: the human is player 0 and the
 	// engine auto-assigns every other player to the client-side BotController
 	// (see game.ts — `players.includes(id) ? 'human' : 'bot'`). No server lobby or
 	// matchmaking is involved, so there's nothing to poll and nothing to navigate to.
@@ -1464,12 +1715,13 @@ async function startDevvitBotPractice(playerId: string) {
 			...getGameConfig(),
 			gameMode: 2,
 			players: [0],
+			playerSlots: createPlayerSlotLayout(2, [0]),
 		};
 		await G.loadGame(config);
 	} catch (error) {
-		console.error('Bot practice error:', error);
-		$j('#devvitQueueStatus').text('Could not start bot practice, try again!');
-		$button.val('Bot Practice').prop('disabled', false).toggleClass('disabled', false);
+		console.error('Droid practice error:', error);
+		$j('#devvitQueueStatus').text('Could not start droid practice, try again!');
+		$button.val('Droid Practice').prop('disabled', false).toggleClass('disabled', false);
 		$j('#devvitQueueButton').prop('disabled', false).toggleClass('disabled', false);
 	}
 }
@@ -1743,17 +1995,18 @@ function renderGameModeType(isMultiPlayer) {
  */
 export function getGameConfig() {
 	const combatLocation = locationPaths[Math.floor(Math.random() * locationPaths.length)];
+	const playerSlots = getPlayerSlotMatchConfig();
 	const defaultConfig = {
-		gameMode: parseInt($j('input[name="gameMode"]:checked').val() as string, 10),
-		players: $j('input[name="players"]:checked')
-			.map((_, element) => parseInt($j(element).val() as string, 10))
-			.get(),
-		creaLimitNbr: parseInt($j('input[name="activeUnits"]:checked').val() as string, 10), // DP counts as One
-		unitDrops: parseInt($j('input[name="unitDrops"]:checked').val() as string, 10),
-		abilityUpgrades: parseInt($j('input[name="abilityUpgrades"]:checked').val() as string, 10),
-		plasma_amount: parseInt($j('input[name="plasmaPoints"]:checked').val() as string, 10),
-		turnTimePool: parseInt($j('input[name="turnTime"]:checked').val() as string, 10),
-		timePool: parseInt($j('input[name="timePool"]:checked').val() as string, 10) * 60,
+		gameMode: playerSlots.gameMode,
+		players: playerSlots.players,
+		playerSlots: playerSlots.slots,
+		creaLimitNbr: parseInt($j('select[name="activeUnits"]').val() as string, 10), // DP counts as One
+		unitDrops: parseInt($j('select[name="drops"]').val() as string, 10),
+		abilityUpgrades: parseInt($j('select[name="abilityUpgrades"]').val() as string, 10),
+		plasma_amount: parseInt($j('select[name="plasmaPoints"]').val() as string, 10),
+		turnTimePool: parseInt($j('select[name="turnTime"]').val() as string, 10),
+		timePool: parseInt($j('select[name="timePool"]').val() as string, 10) * 60,
+		modeType: parseInt($j('select[name="mode"]').val() as string, 10),
 		background_image: combatLocation,
 		combatLocation,
 		fullscreenMode: $j('#fullscreen').hasClass('fullscreenMode'),

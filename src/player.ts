@@ -188,7 +188,7 @@ export class Player {
 	 * @param {string} type - Creature type (ex: "--" for Dark Priest and "G2" for Swampler)
 	 * @param {Point} pos - Position {x,y}
 	 */
-	summon(type: CreatureType, pos: Point) {
+	summon(type: CreatureType, pos: Point): Creature {
 		const game = this.game;
 		const baseCreatureData = game.retrieveCreatureStats(type);
 
@@ -217,6 +217,7 @@ export class Player {
 		game.lastSummonedType = type;
 		// @ts-expect-error 2554
 		game.onCreatureSummon(creature);
+		return creature;
 	}
 
 	/**

@@ -8,13 +8,24 @@ import { createGameCanvasSurface } from '../display/canvas-surface';
 import { getFrameSize } from '../display/texture';
 import { Hex } from '../utility/hex';
 
-import type { SpriteHandle } from '../engine/types';
+import type { GameEngine, GroupHandle, SpriteHandle, TweenHandle } from '../engine/types';
 import type { CanvasSurface } from '../display/canvas-surface';
 
-// Use engine types; local SpriteHandle was wrong for current API
+type CloudEngine = {
+	add?: {
+		sprite?: GameEngine['add']['sprite'];
+		image?: GameEngine['add']['image'];
+		tween?: GameEngine['tween'];
+	};
+	sprite?: GameEngine['add']['sprite'];
+	tween?: GameEngine['tween'];
+	removeTweensFrom?: GameEngine['removeTweensFrom'];
+};
+
+type Point = { x: number; y: number };
 
 type CloudRecord = {
-	hex: { x: number; y: number };
+	hex: Point;
 	sprites: SpriteHandle[];
 	owner: Creature;
 	upgraded: boolean;
@@ -26,17 +37,25 @@ type CloudRecord = {
 	sourceAbility?: Partial<Ability>;
 };
 
-function getEngine(game: Game): {
-	add?: { sprite?: unknown; tween?: unknown; group?: unknown; graphics?: unknown };
-	cameras?: { main?: { shake?: unknown } };
-} {
-	return (game as unknown as { gameEngine?: unknown }).gameEngine as {
-		add?: { sprite?: unknown; tween?: unknown; group?: unknown; graphics?: unknown };
-		cameras?: { main?: { shake?: unknown } };
-	};
+const PUSH_DURATION = 360;
+const DRIFT_X_DEVIATION = 5.5;
+const DRIFT_Y_DEVIATION = 3.8;
+const DRIFT_X_LIMIT = 12;
+const DRIFT_Y_LIMIT = 8;
+
+type ParticleMotion = {
+	anchor: Point;
+	tween: TweenHandle | null;
+	onCancel?: () => void;
+};
+
+const particleMotions = new WeakMap<SpriteHandle, ParticleMotion>();
+
+export function getEngine(game: Game): CloudEngine | undefined {
+	return (game as unknown as { gameEngine?: CloudEngine }).gameEngine;
 }
 
-function getMouthPoint(creature: Creature): { x: number; y: number } {
+function getMouthPoint(creature: Creature): Point {
 	const sprite = (creature as unknown as { sprite?: any }).sprite;
 	const group = (creature as unknown as { grp?: { x: number; y: number } }).grp;
 	const frame = getFrameSize(sprite);
@@ -54,41 +73,220 @@ function getMouthPoint(creature: Creature): { x: number; y: number } {
 	};
 }
 
-function fadeDestroy(
-	sprite: SpriteHandle,
-	engine: { add?: { tween?: unknown } } | unknown,
-	delay = 0,
-): void {
-	const eng = engine as unknown as {
-		add?: {
-			tween?: (obj: unknown) => {
-				to: (
-					props: unknown,
-					duration: number,
-					ease?: unknown,
-					autoStart?: boolean,
-				) => { onComplete: { add: (fn: () => void) => void } };
-			};
-		};
-		tween?: (obj: unknown) => {
-			to: (
-				props: unknown,
-				duration: number,
-				ease?: unknown,
-				autoStart?: boolean,
-				delay?: number,
-			) => {
-				onComplete: { add: (fn: () => void) => void };
-				start?: () => unknown;
-			};
-		};
-	};
-	if (!eng?.add?.tween && !(eng as any)?.tween) {
+function createTween(engine: CloudEngine | undefined, target: object): TweenHandle | undefined {
+	if (typeof engine?.tween === 'function') {
+		return engine.tween(target);
+	}
+	if (typeof engine?.add?.tween === 'function') {
+		return engine.add.tween(target);
+	}
+	return undefined;
+}
+
+function createCloudSprite(
+	engine: CloudEngine | undefined,
+	x: number,
+	y: number,
+	key: string | undefined,
+	group: Parameters<GameEngine['add']['sprite']>[4],
+): SpriteHandle | undefined {
+	if (typeof engine?.add?.sprite === 'function') {
+		return engine.add.sprite(x, y, key, undefined, group);
+	}
+	if (typeof engine?.sprite === 'function') {
+		return engine.sprite(x, y, key, undefined, group);
+	}
+	if (typeof engine?.add?.image === 'function') {
+		return engine.add.image(x, y, key, undefined);
+	}
+	return undefined;
+}
+
+function gaussian(): number {
+	const u = Math.max(Number.EPSILON, Math.random());
+	const v = Math.random();
+	return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function gaussianOffset(deviation: number, limit: number): number {
+	return Math.max(-limit, Math.min(limit, gaussian() * deviation));
+}
+
+function isActive(sprite: SpriteHandle): boolean {
+	return sprite.active !== false && sprite.exists !== false;
+}
+
+function applyParticleProperties(sprite: SpriteHandle, properties: Record<string, number>): void {
+	const target = sprite as unknown as Record<string, number>;
+	for (const [key, value] of Object.entries(properties)) {
+		target[key] = value;
+	}
+}
+
+function stopParticleMotion(sprite: SpriteHandle, engine: CloudEngine | undefined): void {
+	const motion = particleMotions.get(sprite);
+	if (!motion) return;
+
+	particleMotions.delete(sprite);
+	const onCancel = motion.onCancel;
+	motion.onCancel = undefined;
+	if (motion.tween) {
 		try {
-			sprite.kill?.();
+			motion.tween.stop();
 		} catch {
-			// ignore
+			// The sprite may already have been removed by Phaser.
 		}
+		try {
+			engine?.removeTweensFrom?.(sprite);
+		} catch {
+			// The sprite may already have been removed by Phaser.
+		}
+	}
+	onCancel?.();
+}
+
+function startParticleTween(
+	sprite: SpriteHandle,
+	engine: CloudEngine | undefined,
+	properties: Record<string, number>,
+	duration: number,
+	easing: Parameters<TweenHandle['to']>[2],
+	anchor: Point,
+	options: {
+		delay?: number;
+		onComplete?: () => void;
+		onCancel?: () => void;
+		completeWithoutTween?: boolean;
+	} = {},
+): boolean {
+	stopParticleMotion(sprite, engine);
+
+	const motion: ParticleMotion = {
+		anchor,
+		tween: null,
+		onCancel: options.onCancel,
+	};
+	particleMotions.set(sprite, motion);
+
+	let tween: TweenHandle | undefined;
+	try {
+		tween = createTween(engine, sprite)?.to(
+			properties,
+			duration,
+			easing,
+			false,
+			options.delay ?? 0,
+		);
+	} catch {
+		tween = undefined;
+	}
+
+	const settleWithoutTween = () => {
+		if (particleMotions.get(sprite) !== motion) return;
+		particleMotions.delete(sprite);
+		applyParticleProperties(sprite, properties);
+		options.onComplete?.();
+	};
+
+	if (!tween || typeof tween.onComplete?.add !== 'function' || typeof tween.start !== 'function') {
+		if (options.completeWithoutTween !== false) settleWithoutTween();
+		else particleMotions.delete(sprite);
+		return false;
+	}
+
+	motion.tween = tween;
+	tween.onComplete.add(() => {
+		if (particleMotions.get(sprite) !== motion || motion.tween !== tween) return;
+		motion.tween = null;
+		motion.onCancel = undefined;
+		options.onComplete?.();
+	});
+
+	try {
+		tween.start();
+		return true;
+	} catch {
+		motion.tween = null;
+		motion.onCancel = undefined;
+		if (options.completeWithoutTween !== false) settleWithoutTween();
+		else particleMotions.delete(sprite);
+		return false;
+	}
+}
+
+function startGaussianDrift(sprite: SpriteHandle, engine: CloudEngine | undefined): void {
+	if (!isActive(sprite)) return;
+
+	const anchor = particleMotions.get(sprite)?.anchor ?? { x: sprite.x, y: sprite.y };
+	const destination = {
+		x: anchor.x + gaussianOffset(DRIFT_X_DEVIATION, DRIFT_X_LIMIT),
+		y: anchor.y + gaussianOffset(DRIFT_Y_DEVIATION, DRIFT_Y_LIMIT),
+	};
+	startParticleTween(
+		sprite,
+		engine,
+		destination,
+		2200 + Math.random() * 1400,
+		Easing.Sinusoidal.InOut,
+		anchor,
+		{
+			completeWithoutTween: false,
+			onComplete: () => startGaussianDrift(sprite, engine),
+		},
+	);
+}
+
+function moveParticle(
+	sprite: SpriteHandle,
+	engine: CloudEngine | undefined,
+	destination: Point,
+	options: {
+		alpha?: number;
+		duration?: number;
+		delay?: number;
+		easing?: Parameters<TweenHandle['to']>[2];
+		onComplete?: () => void;
+		onCancel?: () => void;
+	},
+): boolean {
+	const properties: Record<string, number> = {
+		x: destination.x,
+		y: destination.y,
+	};
+	if (options.alpha !== undefined) properties.alpha = options.alpha;
+
+	return startParticleTween(
+		sprite,
+		engine,
+		properties,
+		options.duration ?? PUSH_DURATION,
+		options.easing ?? Easing.Sinusoidal.InOut,
+		destination,
+		{
+			delay: options.delay,
+			onComplete: options.onComplete,
+			onCancel: options.onCancel,
+		},
+	);
+}
+
+export function fadeDestroy(sprite: SpriteHandle, engine: CloudEngine | unknown, delay = 0): void {
+	const cloudEngine = engine as CloudEngine | undefined;
+	stopParticleMotion(sprite, cloudEngine);
+
+	let tween: TweenHandle | undefined;
+	try {
+		tween = createTween(cloudEngine, sprite)?.to(
+			{ alpha: 0 },
+			500,
+			Easing.Linear.None,
+			false,
+			delay,
+		);
+	} catch {
+		tween = undefined;
+	}
+	if (!tween || typeof tween.onComplete?.add !== 'function' || typeof tween.start !== 'function') {
 		try {
 			sprite.destroy?.();
 		} catch {
@@ -96,29 +294,32 @@ function fadeDestroy(
 		}
 		return;
 	}
+
 	try {
-		const tweenFactory = (eng as any)?.tween ?? (eng as any)?.add?.tween;
-		const tween = tweenFactory(sprite)?.to?.({ alpha: 0 }, 500, Easing.Linear.None, true, delay);
-		tween?.onComplete?.add?.(() => {
+		tween.onComplete.add(() => {
 			try {
 				sprite.destroy();
 			} catch {
 				// ignore
 			}
 		});
-		if (tween?.start) {
-			try {
-				tween.start();
-			} catch {
-				// ignore
-			}
-		}
+		tween.start();
 	} catch {
 		try {
 			sprite.destroy();
 		} catch {
 			// ignore
 		}
+	}
+}
+
+function destroyParticle(sprite: SpriteHandle, engine: CloudEngine | undefined): void {
+	stopParticleMotion(sprite, engine);
+	particleMotions.delete(sprite);
+	try {
+		sprite.destroy();
+	} catch {
+		// ignore
 	}
 }
 
@@ -129,35 +330,12 @@ function moveCloudThenFade(
 ): void {
 	for (const sprite of cloud.sprites) {
 		const destination = getDestination(sprite);
-		try {
-			const eng = engine as any;
-			const tweenFactory = eng?.tween ?? eng?.add?.tween;
-			if (tweenFactory) {
-				const tween = tweenFactory(sprite)?.to?.(
-					{ ...destination, alpha: 0 },
-					300,
-					Easing.Linear.None,
-				);
-				if (tween?.onComplete?.add) {
-					tween.onComplete.add(() => sprite.destroy());
-					if (tween?.start) {
-						tween.start();
-						continue;
-					}
-				}
-			}
-			(sprite as any).x = destination.x;
-			(sprite as any).y = destination.y;
-			fadeDestroy(sprite, engine);
-		} catch {
-			try {
-				(sprite as any).x = destination.x;
-				(sprite as any).y = destination.y;
-			} catch {
-				// ignore
-			}
-			fadeDestroy(sprite, engine);
-		}
+		moveParticle(sprite, engine, destination, {
+			alpha: 0,
+			duration: 300,
+			easing: Easing.Sinusoidal.InOut,
+			onComplete: () => destroyParticle(sprite, engine),
+		});
 	}
 }
 
@@ -242,25 +420,24 @@ export function pushCloudAway(
 			hexAt?: (x: number, y: number) => Hex | undefined;
 		}
 	)?.grid;
-	const hexObj =
+	const findHex = (x: number, y: number): Hex | undefined =>
 		typeof grid?.hexAt === 'function'
-			? grid.hexAt(candOff.x, candOff.y)
-			: (game as unknown as { hexAt?: (x: number, y: number) => Hex | undefined })?.hexAt?.(
-					candOff.x,
-					candOff.y,
-			  );
+			? grid.hexAt(x, y)
+			: (game as unknown as { hexAt?: (x: number, y: number) => Hex | undefined })?.hexAt?.(x, y);
+	const hexObj = findHex(candOff.x, candOff.y);
+	const currentHexPosition =
+		(hexObj ? findHex(cx, cy)?.displayPos : undefined) ?? offsetCoordsToPx({ x: cx, y: cy });
+	const destinationHexPosition = hexObj?.displayPos ?? offsetCoordsToPx(candOff);
+	const cloudDelta = {
+		x: destinationHexPosition.x - currentHexPosition.x,
+		y: destinationHexPosition.y - currentHexPosition.y,
+	};
 	if (!hexObj) {
 		const cloudIndex = clouds.indexOf(cloud);
 		if (cloudIndex >= 0) clouds.splice(cloudIndex, 1);
-		const currentPosition = offsetCoordsToPx({ x: cx, y: cy });
-		const outsidePosition = offsetCoordsToPx(candOff);
-		const delta = {
-			x: outsidePosition.x - currentPosition.x,
-			y: outsidePosition.y - currentPosition.y,
-		};
 		moveCloudThenFade(cloud, engine, (sprite) => ({
-			x: sprite.x + delta.x,
-			y: sprite.y + delta.y,
+			x: sprite.x + cloudDelta.x,
+			y: sprite.y + cloudDelta.y,
 		}));
 		return true;
 	}
@@ -282,41 +459,28 @@ export function pushCloudAway(
 		bumpedCreature.takeDamage(new Damage(cloud.owner, { poison: cloud.damage }, 1, [], game));
 		const cloudIndex = clouds.indexOf(cloud);
 		if (cloudIndex >= 0) clouds.splice(cloudIndex, 1);
-		const baseX = hexObj?.displayPos?.x ?? 0;
-		const baseY = (hexObj?.displayPos?.y ?? 0) - 30;
-		moveCloudThenFade(cloud, engine, () => ({
-			x: baseX + 45 + (Math.random() - 0.5) * 60,
-			y: baseY + (Math.random() - 0.5) * 40,
+		moveCloudThenFade(cloud, engine, (sprite) => ({
+			x: sprite.x + cloudDelta.x,
+			y: sprite.y + cloudDelta.y,
 		}));
 		return true;
 	}
 
 	cloud.hex = { x: candOff.x, y: candOff.y };
-	const baseX = hexObj?.displayPos?.x ?? 0;
-	const baseY = (hexObj?.displayPos?.y ?? 0) - 30;
-	for (const sp of cloud.sprites) {
-		const dx = baseX + 45 + (Math.random() - 0.5) * 60;
-		const dy = baseY + (Math.random() - 0.5) * 40;
-		try {
-			const engAny = engine as any;
-			const tweenFactory = engAny?.tween ?? engAny?.add?.tween;
-			if (tweenFactory) {
-				const tween = tweenFactory(sp)?.to?.({ x: dx, y: dy }, 300, Easing.Linear.None);
-				if (tween?.start) {
-					tween.start();
-					continue;
-				}
-			}
-			(sp as any).x = dx;
-			(sp as any).y = dy;
-		} catch {
-			try {
-				(sp as any).x = dx;
-				(sp as any).y = dy;
-			} catch {
-				// ignore
-			}
-		}
+	for (const sprite of cloud.sprites) {
+		moveParticle(
+			sprite,
+			engine,
+			{
+				x: sprite.x + cloudDelta.x,
+				y: sprite.y + cloudDelta.y,
+			},
+			{
+				duration: PUSH_DURATION + Math.random() * 80,
+				delay: Math.random() * 35,
+				onComplete: () => startGaussianDrift(sprite, engine),
+			},
+		);
 	}
 	return true;
 }
@@ -352,8 +516,8 @@ export function spawnBadBreathCloud(
 		surface = null;
 	}
 
-	const group = (game as unknown as { grid?: { creatureGroup?: { add?: (obj: unknown) => void } } })
-		?.grid?.creatureGroup;
+	const group = (game as unknown as { grid?: { creatureGroup?: GroupHandle } })?.grid
+		?.creatureGroup;
 	const count = upgraded ? 32 : 20;
 	const gameAny = game as unknown as { badBreathClouds?: CloudRecord[]; turn?: number };
 	if (!gameAny.badBreathClouds) {
@@ -394,13 +558,7 @@ export function spawnBadBreathCloud(
 				if (upgraded || !existing.upgraded) {
 					const idx = clouds.indexOf(existing);
 					if (idx >= 0) clouds.splice(idx, 1);
-					for (const sp of existing.sprites) {
-						try {
-							sp.destroy();
-						} catch {
-							// ignore
-						}
-					}
+					for (const sprite of existing.sprites) destroyParticle(sprite, engine);
 				} else {
 					// keep upgraded existing
 					continue;
@@ -413,110 +571,53 @@ export function spawnBadBreathCloud(
 		const cloudSprites: SpriteHandle[] = [];
 
 		for (let i = 0; i < count; i++) {
-			let sprite: SpriteHandle | null = null;
+			let sprite: SpriteHandle | undefined;
 			try {
-				const engAny = engine as any;
-				const factory = engAny?.add?.sprite ?? engAny?.sprite ?? engAny?.add?.image;
-				if (typeof factory === 'function') {
-					sprite = factory.call(
-						engAny?.add ?? engAny,
-						originX,
-						originY,
-						(surface as any)?.key,
-						undefined,
-						group,
-					) as SpriteHandle;
-				}
+				sprite = createCloudSprite(engine, originX, originY, surface?.key, group);
 			} catch {
-				sprite = null;
+				sprite = undefined;
 			}
 			if (!sprite) continue;
+			const emittedSprite = sprite;
 
 			try {
-				(sprite as any).anchor?.set?.(0.5, 0.5);
-				(sprite as any).setOrigin?.(0.5, 0.5);
+				emittedSprite.anchor?.set?.(0.5, 0.5);
+				emittedSprite.setOrigin?.(0.5, 0.5);
 			} catch {
 				// ignore
 			}
 			const scale = 0.5 + Math.random() * 0.9;
 			try {
-				(sprite as any).scale?.set?.(scale, scale);
-				(sprite as any).setScale?.(scale, scale);
+				emittedSprite.scale?.set?.(scale, scale);
+				emittedSprite.setScale?.(scale, scale);
 			} catch {
 				// ignore
 			}
-			(sprite as any).alpha = 0;
+			emittedSprite.alpha = 0;
 
-			const destX = baseX + 45 + (Math.random() - 0.5) * 60;
-			const destY = baseY + (Math.random() - 0.5) * 40;
-
-			let finishTween = () => undefined;
-			try {
-				const engAny = engine as any;
-				const tweenFactory = engAny?.tween ?? engAny?.add?.tween;
-				if (tweenFactory) {
-					try {
-						const tween = tweenFactory(sprite)?.to?.(
-							{ x: destX, y: destY, alpha: upgraded ? 0.65 : 0.55 },
-							300 + Math.random() * 300,
-							Easing.Linear.None,
-						);
-						if (tween?.onComplete?.add && tween?.start) {
-							pendingAnimations++;
-							let completed = false;
-							finishTween = () => {
-								if (completed) return;
-								completed = true;
-								completeAnimation();
-							};
-							tween.onComplete.add(finishTween);
-							try {
-								tween.start();
-							} catch {
-								// ignore
-							}
-						} else if (tween?.onComplete?.add) {
-							pendingAnimations++;
-							let completed = false;
-							finishTween = () => {
-								if (completed) return;
-								completed = true;
-								completeAnimation();
-							};
-							tween.onComplete.add(finishTween);
-						} else {
-							(sprite as any).x = destX;
-							(sprite as any).y = destY;
-							(sprite as any).alpha = upgraded ? 0.65 : 0.55;
-						}
-					} catch {
-						finishTween();
-						try {
-							(sprite as any).x = destX;
-							(sprite as any).y = destY;
-							(sprite as any).alpha = upgraded ? 0.65 : 0.55;
-						} catch {
-							// ignore
-						}
-					}
-				} else {
+			const destination = {
+				x: baseX + 45 + gaussianOffset(13, 30),
+				y: baseY + gaussianOffset(9, 20),
+			};
+			pendingAnimations++;
+			let completed = false;
+			const finishTween = () => {
+				if (completed) return;
+				completed = true;
+				completeAnimation();
+			};
+			moveParticle(emittedSprite, engine, destination, {
+				alpha: upgraded ? 0.65 : 0.55,
+				duration: 300 + Math.random() * 300,
+				easing: Easing.Sinusoidal.Out,
+				onComplete: () => {
+					startGaussianDrift(emittedSprite, engine);
 					finishTween();
-					(sprite as any).x = destX;
-					(sprite as any).y = destY;
-					(sprite as any).alpha = upgraded ? 0.65 : 0.55;
-				}
-			} catch {
-				finishTween();
-				try {
-					(sprite as any).x = destX;
-					(sprite as any).y = destY;
-					(sprite as any).alpha = upgraded ? 0.65 : 0.55;
-				} catch {
-					// ignore
-				}
-			}
+				},
+				onCancel: finishTween,
+			});
 
-			cloudSprites.push(sprite);
+			cloudSprites.push(emittedSprite);
 		}
 
 		if (cloudSprites.length) {

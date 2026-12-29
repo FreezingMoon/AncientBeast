@@ -2,6 +2,7 @@ export const GOOEY_BODY_EFFECT_BEHAVIOR = 'gumble.gooey-body-effect.v1';
 export const GOOEY_BODY_BRB_TRAP_BEHAVIOR = 'gumble.gooey-body-brb-trap.v1';
 export const SWINE_THUG_MUD_BATH_EFFECT = 'swine-thug.mud-bath-effect.v1';
 export const ABOLISHED_BONFIRE_SPRING_EFFECT = 'abolished.bonfire-spring-effect.v1';
+export const ABOLISHED_GREATER_PYRE_EFFECT = 'abolished.greater-pyre-effect.v1';
 export const IMPALER_POISON_VINE_EFFECT = 'impaler.poison-vine-effect.v1';
 export const IMPALER_POISON_VINE_CLEANUP_EFFECT = 'impaler.poison-vine-cleanup-effect.v1';
 export const NUTCASE_TENTACLE_BUSH_EFFECT = 'nutcase.tentacle-bush-effect.v1';

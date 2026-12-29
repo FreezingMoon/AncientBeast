@@ -25,9 +25,19 @@ jest.mock('../../vfx/disruptor', () => ({
 	spawnDisruptorBeam: jest.fn(),
 }));
 
+jest.mock('../../vfx/godlet-materialization', () => ({
+	spawnGodletMaterialization: jest.fn(),
+}));
+
+jest.mock('../../vfx/lightning/effect', () => ({
+	spawnChainLightning: jest.fn(),
+}));
+
 import { Creature } from '../../creature';
 import loadDarkPriestAbilities from '../../abilities/Dark-Priest';
 import { spawnDisruptorBeam } from '../../vfx/disruptor';
+import { spawnGodletMaterialization } from '../../vfx/godlet-materialization';
+import { spawnChainLightning } from '../../vfx/lightning/effect';
 import type { CreatureDeathAnimationType } from '../../creature';
 
 (globalThis as { Phaser?: unknown }).Phaser = {};
@@ -241,6 +251,7 @@ describe('Dark Priest Plasma Field reactions', () => {
 				abilities: {} as Record<number, unknown[]>,
 				activeCreature: counterTarget,
 				Phaser: { camera: { shake: jest.fn(), SHAKE_HORIZONTAL: 0 } },
+				soundsys: { playSFX: jest.fn() },
 				log: jest.fn(),
 				gameEngine: {
 					add: {
@@ -296,6 +307,269 @@ describe('Dark Priest Plasma Field reactions', () => {
 
 		expect(runHits(2, 2)).toEqual({ plasma: 0, counters: 2 });
 		expect(runHits(1, 2)).toEqual({ plasma: 0, counters: 1 });
+	});
+});
+
+describe('Dark Priest Godlet Printer activation', () => {
+	test('holds the deferred move query until materialization finishes scanning', () => {
+		let finishMaterialization: (() => void) | undefined;
+		jest
+			.mocked(spawnGodletMaterialization)
+			.mockImplementation((_game, _caster, _target, onComplete) => {
+				finishMaterialization = onComplete;
+			});
+		const materialized = { id: 12 };
+		const summon = jest.fn(() => materialized);
+		const queryMove = jest.fn();
+		const caster = {
+			player: { plasma: 7, summon },
+			queryMove,
+		};
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+		};
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+
+		const baseAbility = game.abilities['71hfe86'][3] as {
+			activate: (hex: unknown, args: unknown) => void;
+		};
+		const end = jest.fn();
+		const ability = {
+			...baseAbility,
+			creature: caster,
+			end,
+		};
+		const hex = { x: 4, y: 3 };
+
+		ability.activate.call(ability, hex, { creature: 'A1', cost: 3 });
+
+		expect(caster.player.plasma).toBe(4);
+		expect(end).toHaveBeenCalledWith(false, true);
+		expect(summon).toHaveBeenCalledWith('A1', { x: 4, y: 3 });
+		expect(spawnGodletMaterialization).toHaveBeenCalledWith(
+			game,
+			caster,
+			materialized,
+			expect.any(Function),
+		);
+		expect(queryMove).not.toHaveBeenCalled();
+
+		finishMaterialization?.();
+		expect(queryMove).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('Dark Priest Electro Shocker targeting range', () => {
+	test.each([
+		{ upgraded: false, range: 3 },
+		{ upgraded: true, range: 4 },
+	])('uses $range hexes when upgraded is $upgraded', ({ upgraded, range }) => {
+		const queryCreature = jest.fn();
+		const rangeHexes = [{ x: 3, y: 2 }];
+		const adjacentHexes = jest.fn(() => rangeHexes);
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+			grid: { queryCreature },
+		};
+
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+
+		type AbilityHook = (this: unknown, ...args: unknown[]) => unknown;
+		const baseAbility = game.abilities['71hfe86'][1] as {
+			require: AbilityHook;
+			query: AbilityHook;
+			_getAbilityRangeHexes: AbilityHook;
+		};
+		const ability = {
+			...baseAbility,
+			creature: {
+				id: 1,
+				player: { flipped: false },
+				adjacentHexes,
+			},
+			isUpgraded: () => upgraded,
+			testRequirements: () => true,
+			atLeastOneTarget: () => true,
+			_abilityRangeHexes: [] as typeof rangeHexes,
+		};
+
+		expect(ability.require.call(ability)).toBe(true);
+		expect(ability._abilityRangeHexes).toBe(rangeHexes);
+		ability.query.call(ability);
+
+		expect(adjacentHexes.mock.calls).toEqual([[range], [range]]);
+		expect(queryCreature).toHaveBeenCalledWith(
+			expect.objectContaining({
+				hexes: rangeHexes,
+			}),
+		);
+	});
+
+	test('refreshes a blocked preview after movement and upgrade state changes', () => {
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+			grid: { queryCreature: jest.fn() },
+		};
+
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+
+		type AbilityHook = (this: unknown, ...args: unknown[]) => unknown;
+		const baseAbility = game.abilities['71hfe86'][1] as {
+			require: AbilityHook;
+			_getAbilityRangeHexes: AbilityHook;
+		};
+		let upgraded = false;
+		const caster = {
+			x: 3,
+			y: 2,
+			id: 1,
+			player: { flipped: false },
+			adjacentHexes: jest.fn((distance: number) => [{ x: caster.x, y: caster.y, distance }]),
+		};
+		const ability = {
+			...baseAbility,
+			creature: caster,
+			isUpgraded: () => upgraded,
+			testRequirements: () => false,
+			atLeastOneTarget: jest.fn(),
+			_abilityRangeHexes: [{ x: -1, y: -1, distance: 3 }],
+		};
+
+		expect(ability.require.call(ability)).toBe(false);
+		expect(ability._abilityRangeHexes).toEqual([{ x: 3, y: 2, distance: 3 }]);
+
+		caster.x = 7;
+		caster.y = 5;
+		upgraded = true;
+		expect(ability.require.call(ability)).toBe(false);
+		expect(ability._abilityRangeHexes).toEqual([{ x: 7, y: 5, distance: 4 }]);
+		expect(caster.adjacentHexes.mock.calls).toEqual([[3], [4]]);
+		expect(ability.atLeastOneTarget).not.toHaveBeenCalled();
+	});
+
+	test('uses a 3-hex regular range and keeps Disruptor Beam at 3 when upgraded', () => {
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+		};
+
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+
+		const abilities = game.abilities['71hfe86'] as {
+			range: { regular: number; upgraded: number };
+		}[];
+
+		expect(abilities[1].range).toEqual({ regular: 3, upgraded: 4 });
+		expect(abilities[2].range).toEqual({ regular: 3, upgraded: 3 });
+	});
+});
+
+describe('Dark Priest Electro Shocker activation', () => {
+	test('holds movement and backward facing until the lightning finishes', () => {
+		let finishLightning: (() => void) | undefined;
+		jest.mocked(spawnChainLightning).mockImplementation((_engine, _chain, options) => {
+			finishLightning = options.onEnd;
+			return { destroy: jest.fn() };
+		});
+
+		const game = {
+			abilities: {} as Record<number, unknown[]>,
+			activeCreature: undefined as
+				| { dead: boolean; queryMove: ReturnType<typeof jest.fn> }
+				| undefined,
+			animationQueue: [],
+			_deferredQueryMovePending: 0,
+			freezedInput: false,
+			multiplayer: false,
+			UI: { active: true },
+			gameEngine: {},
+			Phaser: { textures: {} },
+			grid: {
+				creatureGroup: {},
+				refreshHoverState: jest.fn(),
+			},
+		};
+		const sprite = {
+			key: 'darkpriest',
+			x: 0,
+			y: 0,
+			width: 112,
+			height: 200,
+			scale: { x: 1 },
+		};
+		const facePlayerDefault = jest.fn(() => {
+			sprite.scale.x = 1;
+		});
+		const queryMove = jest.fn(() => {
+			if (game._deferredQueryMovePending > 0) {
+				game._deferredQueryMovePending--;
+			}
+			if (game._deferredQueryMovePending === 0 && game.animationQueue.length === 0) {
+				game.freezedInput = false;
+			}
+		});
+		const caster = {
+			id: 4,
+			x: 5,
+			y: 4,
+			size: 1,
+			dead: false,
+			player: { color: 'blue', flipped: false },
+			sprite,
+			grp: { x: 500, y: 400 },
+			creatureSprite: {
+				setDir: jest.fn((direction: number) => {
+					sprite.scale.x = direction;
+				}),
+			},
+			facePlayerDefault,
+			queryMove,
+		};
+		game.activeCreature = caster;
+		const target = {
+			x: 4,
+			y: 4,
+			size: 2,
+			sprite: { x: 0, y: 0, height: 180 },
+			grp: { x: 420, y: 400 },
+			takeDamage: jest.fn(),
+		};
+
+		globalThis.G = game as never;
+		loadDarkPriestAbilities(game as never);
+		const baseAbility = game.abilities['71hfe86'][1] as {
+			activate: (target: unknown) => void;
+		};
+		const end = jest.fn((_disableLogMsg?: boolean, deferredEnding?: boolean) => {
+			if (deferredEnding) {
+				game.freezedInput = true;
+				game._deferredQueryMovePending++;
+			}
+		});
+		const ability = {
+			...baseAbility,
+			creature: caster,
+			end,
+		};
+
+		ability.activate(target);
+
+		expect(end).toHaveBeenCalledWith(false, true);
+		expect(game.freezedInput).toBe(true);
+		expect(game._deferredQueryMovePending).toBe(1);
+		expect(sprite.scale.x).toBe(-1);
+		expect(queryMove).not.toHaveBeenCalled();
+		expect(facePlayerDefault).not.toHaveBeenCalled();
+
+		finishLightning?.();
+
+		expect(facePlayerDefault).toHaveBeenCalledTimes(1);
+		expect(queryMove).toHaveBeenCalledTimes(1);
+		expect(game._deferredQueryMovePending).toBe(0);
+		expect(game.freezedInput).toBe(false);
 	});
 });
 

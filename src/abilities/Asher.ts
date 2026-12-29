@@ -8,6 +8,8 @@ import { Easing } from '../utility/easing';
 import { shakeBoard } from '../display/camera';
 import type { QueueEvent } from '../event_queue';
 import { spawnProjectileVertigoTrail } from '../vertigo';
+import { shatterSprite } from '../vfx/shatter-sprite';
+import { HEX_WIDTH_PX } from '../utility/const';
 import { SnapshotCompatibilityError, type QueueEventSnapshot } from '../engine/GameSnapshot';
 import {
 	ASHER_CRASHING_GLOBE_BURN_EFFECT,
@@ -710,7 +712,6 @@ export default function (G) {
 								.to(
 									{
 										y: fallEnd.y,
-										alpha: 0,
 										rotation: fallEndRotation,
 									},
 									fallDuration,
@@ -718,6 +719,7 @@ export default function (G) {
 								)
 								.start();
 							fallTween.onComplete.add(function () {
+								shatterSprite(G, projSprite, { scatterRadius: HEX_WIDTH_PX / 2 });
 								projSprite.destroy();
 								finish();
 							});

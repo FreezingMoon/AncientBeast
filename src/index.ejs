@@ -46,11 +46,11 @@
 	</head>
 	<body id="AncientBeast">
 		<div id="portrait-logo" style="display:none; position:fixed; top:0; left:0; right:0; height:35px; z-index:20; pointer-events:none; align-items:center; justify-content:center;">
-			<img src="<%= require('assets/interface/AncientBeast.png') %>" height="28" loading="lazy" style="opacity:0.9;">
+			<img src="<%= require('assets/interface/branding/AncientBeast.png') %>" height="28" loading="lazy" style="opacity:0.9;">
 		</div>
 		<div id="matchMaking">
 			<div id="loader" class="hide">
-				<img src="<%= require('assets/interface/AB.gif') %>" width="32" height="32" loading="lazy">Loading
+				<img src="<%= require('assets/interface/loading/AB.gif') %>" width="32" height="32" loading="lazy">Loading
 				<div id="barLoader">
 					<span class="progress"></span>
 				</div>
@@ -66,8 +66,11 @@
 					</a>
 				</div>
 				<div id="contribute">
-					<a href="https://discord.gg/x78rKen" target="_blank" title="Join us on Discord" rel="noopener">
+					<a title="Talk to Gargo" aria-label="Open Gargo companion">
 						<div></div>
+						<span class="swampler-balloon" aria-hidden="true" style="visibility: hidden"
+							><span class="swampler-balloon-text"></span></span
+						>
 					</a>
 				</div>
 				<%= require('./templates/pre-match.html').default %>
@@ -99,6 +102,7 @@
 					.join('\n');
 			%>
 			<%= require('./templates/scoreboard.html').default %>
+			<%= require('./templates/recco.html').default %>
 			<%= require('./templates/hotkeys.html').default %>
 			<%= require('./templates/dashboard.html').default.replace(/__CARD_MARGIN__/g, cardMargin) %>
 			<%= require('./templates/musicplayer.html').default.replace('__MUSIC_GENRES__', musicGenresMarkup).replace('__MUSIC_PLAYLIST__', musicPlaylistMarkup) %>

@@ -11,7 +11,7 @@ import { DEBUG } from '../debug';
 import { getPointFacade } from './pointfacade';
 import * as Const from './const';
 import { Effect } from '../effect';
-import { Player } from '../player';
+import { Player, PlayerID, getPlayerColor } from '../player';
 import {
 	isPointerWithinBoard,
 	onPointerOut,
@@ -21,6 +21,10 @@ import {
 } from '../input/input';
 import { setHandCursor } from '../display/cursor';
 import { BOARD_DEPTH_SCALE_Y, sortLayerByDepth } from '../display/layer';
+
+function playerColorKey(team: number): string {
+	return getPlayerColor(team as PlayerID);
+}
 
 export enum Direction {
 	None = -1,
@@ -432,6 +436,16 @@ export class Hex {
 				}
 				grid.cancelDeferredActiveHexDashedClear();
 				const previousMouseHex = grid.lastMouseHex;
+
+				if (rejectIfTurnFrozen(game)) {
+					// Still record the pointer position so refreshHoverState() can
+					// re-evaluate the hover once freezedInput is cleared after an
+					// ability animation, but do not strip the query's reachable
+					// overlay visuals (e.g. hex_path) while the turn is frozen.
+					grid.lastMouseHex = this;
+					return;
+				}
+
 				if (previousMouseHex && previousMouseHex !== this) {
 					const previousCreature =
 						previousMouseHex.creature instanceof Creature ? previousMouseHex.creature : undefined;
@@ -451,8 +465,6 @@ export class Hex {
 				// `lastMouseHex` is backed by the input module, so this is the one
 				// place hover position is recorded.
 				grid.lastMouseHex = this;
-
-				if (rejectIfTurnFrozen(game)) return;
 
 				if (!game.UI || game.UI.dashopen || shouldUseDirectTouchInput()) return;
 
@@ -505,6 +517,7 @@ export class Hex {
 					} else {
 						grid.clearTransientHexHoverVisual(this);
 					}
+					grid.notifyHoverOutsideArea();
 					this.onHoverOffFn(this);
 					return;
 				}
@@ -520,6 +533,7 @@ export class Hex {
 				} else {
 					grid.clearTransientHexHoverVisual(this);
 				}
+				grid.notifyHoverOutsideArea();
 				this.onHoverOffFn(this);
 			});
 
@@ -853,7 +867,7 @@ export class Hex {
 	cleanDisplayVisualState(classes = '') {
 		classes =
 			classes ||
-			'adj hover creature player0 player1 player2 player3 dashed shrunken moveRange deadzone';
+			'adj hover creature player0 player1 player2 player3 dashed shrunken moveRange deadzone abilityRange';
 		const a = classes.split(' ');
 
 		for (let i = 0, len = a.length; i < len; i++) {
@@ -1011,6 +1025,7 @@ export class Hex {
 		const hasSwamplerHome = typeof this._swamplerHomeOwner === 'number';
 		const isHoveringCrashingGlobeTarget = Boolean(this.overlayClasses.match(/\bhover\b/));
 		const isDeadzone = Boolean(this.displayClasses.match(/\bdeadzone\b/));
+		const isAbilityRange = Boolean(this.displayClasses.match(/\babilityRange\b/));
 		this.display.setTint?.(0xffffff);
 		if (typeof (this.display as any).setTintMode === 'function') {
 			(this.display as any).setTintMode(0);
@@ -1057,19 +1072,19 @@ export class Hex {
 				(this.display as any).setTintMode(1); // FILL
 			}
 			this.grid.displayHexesGroup.bringToTop(this.display);
+		} else if (isAbilityRange) {
+			loadTextureIfChanged(this.display, 'ability_range');
+			this.display.setOrigin(0.5, 0.5);
+			this.grid.displayHexesGroup.bringToTop(this.display);
 		} else if (hasDashedOutline && this.creature instanceof Creature) {
-			loadTextureIfChanged(this.display, `hex_dashed_p${this.creature.team}`);
+			loadTextureIfChanged(this.display, 'hex_dashed_' + playerColorKey(this.creature.team));
 			// Ensure dashed hexagons are visible
 			this.display.alpha = 1;
 			// Bring dashed hexes with creatures to the top of the display group for better visibility
 			this.grid.displayHexesGroup.bringToTop(this.display);
 		} else if (this.displayClasses.match(/0|1|2|3/)) {
-			const player = this.displayClasses.match(/0|1|2|3/);
-			loadTextureIfChanged(this.display, `hex_p${player}`);
-			this.grid.displayHexesGroup.bringToTop(this.display);
-		} else if (this.displayClasses.match(/\babilityRange\b/)) {
-			loadTextureIfChanged(this.display, 'ability_range');
-			this.display.setOrigin(0.5, 0.5);
+			const player = Number(this.displayClasses.match(/0|1|2|3/)?.[0]);
+			loadTextureIfChanged(this.display, 'hex_' + playerColorKey(player));
 			this.grid.displayHexesGroup.bringToTop(this.display);
 		} else if (this.displayClasses.match(/\badj\b/)) {
 			loadTextureIfChanged(this.display, 'hex_path');
@@ -1205,10 +1220,10 @@ export class Hex {
 			this.overlay.visible = isHoveringCrashingGlobeTarget;
 		} else if (this.overlayClasses.match(/0|1|2|3/)) {
 			this.overlay.visible = true;
-			const player = this.overlayClasses.match(/0|1|2|3/);
+			const player = Number(this.overlayClasses.match(/0|1|2|3/)?.[0]);
 
 			if (this.overlayClasses.match(/\bhover\b/) && this.overlayClasses.match(/\bactive\b/)) {
-				loadTextureIfChanged(this.overlay, `hex_p${player}`);
+				loadTextureIfChanged(this.overlay, 'hex_' + playerColorKey(player));
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else if (
 				this.overlayClasses.match(/\btargetCursor\b/) &&
@@ -1226,7 +1241,7 @@ export class Hex {
 				this.overlayClasses.match(/\bhover\b/) &&
 				this.overlayClasses.match(/\bselected\b/)
 			) {
-				loadTextureIfChanged(this.overlay, `hex_p${player}`);
+				loadTextureIfChanged(this.overlay, 'hex_' + playerColorKey(player));
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else if (this.overlayClasses.match(/\btargetOverflow\b/)) {
 				// Unaffected base hex of a partially targeted multi-hex unit:
@@ -1234,7 +1249,7 @@ export class Hex {
 				// without replacing it with `hex_path` when hovered.
 				if (this.overlayClasses.match(/\bhover\b/)) {
 					targetAlpha = true;
-					loadTextureIfChanged(this.overlay, `hex_hover_p${player}`);
+					loadTextureIfChanged(this.overlay, 'hex_hover_' + playerColorKey(player));
 					this.grid.overlayHexesGroup.bringToTop(this.overlay);
 				} else {
 					targetAlpha = false;
@@ -1252,16 +1267,16 @@ export class Hex {
 			) {
 				loadTextureIfChanged(this.display, 'hex_path');
 				this.display.alpha = 1;
-				loadTextureIfChanged(this.overlay, `hex_hover_p${player}`);
+				loadTextureIfChanged(this.overlay, 'hex_hover_' + playerColorKey(player));
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else if (this.overlayClasses.match(/hover/)) {
 				loadTextureIfChanged(this.display, 'hex_path');
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else if (this.overlayClasses.match(/dashed/)) {
-				loadTextureIfChanged(this.overlay, `hex_dashed_p${player}`);
+				loadTextureIfChanged(this.overlay, 'hex_dashed_' + playerColorKey(player));
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			} else {
-				loadTextureIfChanged(this.overlay, `hex_p${player}`);
+				loadTextureIfChanged(this.overlay, 'hex_' + playerColorKey(player));
 				// Colored overlays for creatures/selected should be on top
 				this.grid.overlayHexesGroup.bringToTop(this.overlay);
 			}
@@ -1280,7 +1295,8 @@ export class Hex {
 		if (!isGlowControlled) {
 			const computedOverlayAlpha = targetAlpha ? 1 : 0;
 			const overlayKey = this.overlay.key;
-			const isPlayerOverlayKey = typeof overlayKey === 'string' && /^hex_p[0-3]$/.test(overlayKey);
+			const isPlayerOverlayKey =
+				typeof overlayKey === 'string' && /^hex_(red|blue|orange|green)$/.test(overlayKey);
 			const isCreatureOverlay =
 				Boolean(this.overlayClasses.match(/\bcreature\b/)) || isPlayerOverlayKey;
 			this.overlay.alpha = hasCrashingGlobeTarget
@@ -1377,6 +1393,7 @@ export class Hex {
 	private syncDashedOverSprite() {
 		const show =
 			Boolean(this.displayClasses.match(/dashed/)) &&
+			!Boolean(this.displayClasses.match(/\babilityRange\b/)) &&
 			this.creature instanceof Creature &&
 			!this.forcedHidden &&
 			!Boolean(this.displayClasses.match(/\bdeadzone\b/)) &&
@@ -1394,7 +1411,7 @@ export class Hex {
 			return;
 		}
 
-		const texture = `hex_dashed_p${this.creature.team}`;
+		const texture = 'hex_dashed_' + playerColorKey(this.creature.team);
 		if (!this.dashedOverSprite || this.dashedOverSprite.active === false) {
 			this.dashedOverSprite = this.game.gameEngine.add.sprite(
 				this.display.x,

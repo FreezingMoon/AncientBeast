@@ -34,6 +34,7 @@ function readOption(name: string): string[] {
 
 const assetFiles = readOption('assetFiles');
 const assetDirs = readOption('assetDirs');
+const screenDirs = readOption('screenDirs');
 
 /** Recursively list the files under `dir` as repo-relative, slash-separated paths. */
 function walk(dir: string): string[] {
@@ -64,7 +65,15 @@ const onDemandDirs = readOption('urlDirs');
 describe('Phaser preload manifest', () => {
 	test('declares at least the board chrome and the shared unit sprites', () => {
 		// Without these the board cannot be drawn at all.
-		for (const key of ['hex', 'hex_p0', 'hex_p1', 'hex_p2', 'hex_p3', 'frame', 'ability_range']) {
+		for (const key of [
+			'hex',
+			'hex_red',
+			'hex_blue',
+			'hex_orange',
+			'hex_green',
+			'frame',
+			'ability_range',
+		]) {
 			expect(preloadedKeys.has(key)).toBe(true);
 		}
 		expect(assetDirs).toContain('assets/units/sprites');
@@ -94,18 +103,14 @@ describe('Phaser preload manifest', () => {
 	test('the per-player texture families the game builds at runtime are preloaded', () => {
 		// These keys are assembled in code rather than written out, so they are
 		// invisible to a literal scan and easy to forget:
-		//   hex_p${player.id}, hex_hover_p${id}, hex_dashed_p${id}   (creature.ts)
-		//   'p' + team + '_health' | '_plasma' | '_frozen'           (creature.ts)
+		//   hex_${color}, hex_hover_${color}, hex_dashed_${color}  (creature.ts)
+		// The ui indicator pills (${color}_health | ${color}_plasma |
+		// ${color}_frozen) are preloaded from PNG files in assets/interface/indicators/.
+		const playerColor = (i: number): string => ['red', 'blue', 'orange', 'green'][i];
 		const expected: string[] = [];
 		for (let i = 0; i < 4; i++) {
-			expected.push(
-				`hex_p${i}`,
-				`hex_hover_p${i}`,
-				`hex_dashed_p${i}`,
-				`p${i}_health`,
-				`p${i}_plasma`,
-				`p${i}_frozen`,
-			);
+			const color = playerColor(i);
+			expected.push(`hex_${color}`, `hex_hover_${color}`, `hex_dashed_${color}`);
 		}
 		const missing = expected.filter((key) => !preloadedKeys.has(key));
 		expect(missing).toEqual([]);
@@ -154,6 +159,14 @@ describe('literal Phaser texture keys in source', () => {
 });
 
 describe('on-demand texture sources', () => {
+	test('the pre-match screen directory includes the Reaper default', () => {
+		const screens = screenDirs.flatMap(walk).map(textureKeyOf);
+
+		expect(screens).toContain('Reaper');
+		expect(screens.length).toBeGreaterThan(1);
+		expect(onDemandDirs).toContain('assets/interface');
+	});
+
 	test('cardboards are published so a lazy load can resolve them', () => {
 		expect(onDemandDirs).toContain('assets/units/cardboards');
 	});

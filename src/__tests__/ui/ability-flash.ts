@@ -1,6 +1,7 @@
 import $j from 'jquery';
 import { describe, expect, test } from '@jest/globals';
 import { UI } from '../../ui/interface';
+import type { Ability } from '../../ability';
 
 const ABILITY_MSG = {
 	noTarget: 'No targets available.',
@@ -133,5 +134,34 @@ describe('ability icon refusal flash', () => {
 		flashAbilityBtn(ui, 3);
 
 		expect(flashClass(ui, 3)).toBe(false);
+	});
+});
+
+describe('ability range refresh', () => {
+	test('replaces stale cached hexes from the ability range provider', () => {
+		const oldHex = {
+			displayClasses: 'abilityRange',
+			display: { scale: {} },
+			cleanDisplayVisualState: jest.fn(),
+		};
+		const newHex = { x: 4, y: 3 };
+		const removeTweensFrom = jest.fn();
+		const ability = {
+			_abilityRangeHexes: [oldHex],
+			_getAbilityRangeHexes: jest.fn(() => [newHex]),
+		};
+		const ui = {
+			game: { gameEngine: { removeTweensFrom } },
+		};
+
+		const range = UI.prototype.refreshAbilityRangeHexes.call(
+			ui as unknown as UI,
+			ability as unknown as Ability,
+		);
+
+		expect(range).toEqual([newHex]);
+		expect(ability._abilityRangeHexes).toEqual([newHex]);
+		expect(removeTweensFrom).toHaveBeenCalledWith(oldHex.display.scale);
+		expect(oldHex.cleanDisplayVisualState).toHaveBeenCalledWith('abilityRange');
 	});
 });

@@ -141,6 +141,23 @@ describe('Creature', () => {
 			jest.useRealTimers();
 		});
 
+		test('installs the active tile highlight before the turn-start cue', () => {
+			const game = getQueryGameMock();
+			// @ts-ignore
+			const creature = new Creature(getCreatureObjMock(), game);
+			(game as MockGame).activeCreature = creature;
+			const queryMove = jest.spyOn(creature, 'queryMove');
+
+			creature.activate();
+
+			expect(game.grid.updateDisplay).toHaveBeenCalledTimes(1);
+			expect(game.grid.showActiveUnitRings).toHaveBeenCalledWith(creature);
+			expect(game.grid.updateDisplay.mock.invocationCallOrder[0]).toBeLessThan(
+				game.grid.showActiveUnitRings.mock.invocationCallOrder[0],
+			);
+			expect(queryMove).not.toHaveBeenCalled();
+		});
+
 		/**
 		 * `getGameMock()` builds a 100x100 board of `jest.fn()`-bearing hexes, which
 		 * is most of this file's heap. Nothing here looks at the board, so these
@@ -415,8 +432,12 @@ describe('Creature', () => {
 			creature.queryMove();
 
 			expect(grid.queryHexes).toHaveBeenCalled();
-			const args = grid.queryHexes.mock.calls[0][0] as { fillHexOnHover: boolean };
+			const args = grid.queryHexes.mock.calls[0][0] as {
+				fillHexOnHover: boolean;
+				fadeInMovementRange: boolean;
+			};
 			expect(args.fillHexOnHover).toBe(false);
+			expect(args.fadeInMovementRange).toBe(true);
 		});
 
 		test('movement hover redraw resets the query before tracing the new path', () => {
@@ -784,6 +805,24 @@ describe('Creature', () => {
 
 		const HEIGHT = 2;
 
+		// One shared Creature for the whole describe: `_drawXrayBmd` only reads
+		// the prototype off its sprite and never mutates the creature, while
+		// constructing a fresh one per test drags a fresh 100x100 mock grid
+		// (and its timers) into this already heap-hungry suite.
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		let sharedCreatureSpriteProto: any = null;
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		let sharedCreature: any = null;
+		const xrayProtoAndCreature = () => {
+			if (!sharedCreatureSpriteProto) {
+				const game = getGameMock();
+				// @ts-ignore
+				sharedCreature = new Creature(getCreatureObjMock(), game);
+				sharedCreatureSpriteProto = Object.getPrototypeOf(sharedCreature.creatureSprite);
+			}
+			return { proto: sharedCreatureSpriteProto, creature: sharedCreature };
+		};
+
 		const drawXray = (
 			obstructor: ReturnType<typeof makeSpriteLike>,
 			obstructorGrp: { x: number; y: number },
@@ -792,28 +831,37 @@ describe('Creature', () => {
 			original: Rgba,
 			refRgba: Rgba,
 			width: number,
+			height: number = HEIGHT,
+			refFadeOnly = false,
 		) => {
-			const game = getGameMock();
-			// @ts-ignore
-			const creature = new Creature(getCreatureObjMock(), game);
-			// @ts-ignore
-			const sprite: any = (creature as any).creatureSprite;
-			// @ts-ignore
-			const proto: any = Object.getPrototypeOf(sprite);
-			const refCreature = { sprite: ref, grp: refGrp, name: 'ref' };
+			const { proto, creature } = xrayProtoAndCreature();
+			const refCreature = {
+				sprite: ref,
+				grp: refGrp,
+				name: 'ref',
+				...(refFadeOnly ? { xrayFadeOnly: true } : {}),
+			};
 			const self = {
 				_sprite: obstructor,
 				_group: obstructorGrp,
 				_xrayOriginalAlpha: original,
 				_xrayRefAlpha: {
 					size: 1,
-					entries: [{ rgba: refRgba, width: ref.texture.width, height: HEIGHT, xrayDepth: 0 }],
+					entries: [
+						{
+							rgba: refRgba,
+							width: ref.texture.width,
+							height,
+							xrayDepth: 0,
+							alphaScale: (ref as unknown as { alpha?: number }).alpha as number,
+						},
+					],
 				},
 				_xrayMaskAlpha: null,
 				_xrayAlpha: 1,
 				_creature: creature,
 			};
-			const bmd = makeBmd(width, HEIGHT);
+			const bmd = makeBmd(width, height);
 			proto._drawXrayBmd.call(self, [refCreature], bmd);
 			return bmd.read();
 		};
@@ -885,6 +933,76 @@ describe('Creature', () => {
 				}
 			}
 			expect(bmd[0]).toBe(200);
+		});
+
+		test('a trap sprite under the scaled grid layer fades the obstructor at its screen position without tinting it', () => {
+			// Bonfire trap refs reach the xray as `{ sprite, grp: creatureGroup }`
+			// stand-ins, but the sprite itself lives in `trapGroup` under the
+			// 0.75-squashed `gridGroup` and carries its own fractional scale.
+			// Resolving its placement in the stand-in group's local space (the
+			// old math) shifted the flame rows down the obstructing unit, and
+			// blending the snapshot colours painted flames onto him. Trap refs
+			// are fade-only: the real trap sprite renders behind the obstructor,
+			// so fading his pixels where it sits reveals it in place.
+			const WIDTH = 8;
+			const REF_WIDTH = 4;
+			const TRAP_HEIGHT = 64;
+			const original = makeCardboard(WIDTH, TRAP_HEIGHT, (x) => (x === 0 ? 200 : CARD_BOARD_GREY));
+			const refRgba = makeCardboard(REF_WIDTH, TRAP_HEIGHT, (x) => 40 * (x + 1));
+			const obstructorGrp = { x: 100, y: 200 };
+			const obstructor = makeSpriteLike(4, TRAP_HEIGHT, 1, WIDTH);
+			// Stand-in group, as built by HexGrid.xray for a hovered trap hex.
+			const refGrp = { x: 0, y: 0 };
+			const ref = makeSpriteLike(104, 280, 1, REF_WIDTH);
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			const refAny = ref as any;
+			refAny.alpha = 0.5;
+			refAny.scale = { x: 1, y: 0.5 };
+			refAny.parent = {
+				scale: { x: 1, y: 0.75 },
+				parent: { scale: { x: 1, y: 1 }, parent: null },
+				toGlobal: (point: { x: number; y: number }) => ({ x: point.x, y: point.y * 0.75 }),
+			};
+
+			const bmd = drawXray(
+				obstructor,
+				obstructorGrp,
+				ref,
+				refGrp,
+				original,
+				refRgba,
+				WIDTH,
+				TRAP_HEIGHT,
+				true,
+			);
+
+			// World anchor of the trap is (104, 210) against the obstructor's
+			// (104, 264): at an effective Y scale of 0.5 * 0.75 the trap covers
+			// only the top of the 64px-tall cardboard (rows ~0-9, columns 2-5).
+			// There his alpha drops only in proportion to the trap sprite's own
+			// alpha (0.5 here: coverage 128/255 toward the 0.5 floor → 191,
+			// not the creature xray's 51) with his colours untouched — no flame
+			// tint anywhere — and every lower row, feet included, stays verbatim.
+			// Count mismatches instead of expecting per pixel: this suite runs
+			// close to the heap limit, and 512 matcher calls are not free.
+			const FADED_ALPHA = 191;
+			let mismatches = 0;
+			for (let y = 0; y < TRAP_HEIGHT; y++) {
+				for (let b = 0; b < WIDTH; b++) {
+					const i = (y * WIDTH + b) * 4;
+					const inTrapArea = y < 10 && b >= 2 && b < 2 + REF_WIDTH;
+					const expectedAlpha = inTrapArea ? FADED_ALPHA : original[i + 3];
+					if (
+						bmd[i] !== original[i] ||
+						bmd[i + 1] !== original[i + 1] ||
+						bmd[i + 2] !== original[i + 2] ||
+						bmd[i + 3] !== expectedAlpha
+					) {
+						mismatches++;
+					}
+				}
+			}
+			expect(mismatches).toBe(0);
 		});
 	});
 
@@ -959,6 +1077,7 @@ type MockGrid = {
 	forEachHex: jest.Mock;
 	xray: jest.Mock;
 	updateDisplay: jest.Mock;
+	showActiveUnitRings: jest.Mock;
 	getFlyingRange: jest.Mock;
 	orderCreatureZ: jest.Mock;
 	hexes: ReturnType<typeof getHexesMock>;
@@ -1084,6 +1203,7 @@ const getGameMock = () => {
 			forEachHex: jest.fn(),
 			xray: jest.fn(),
 			updateDisplay: jest.fn(),
+			showActiveUnitRings: jest.fn(),
 			getFlyingRange: jest.fn(() => []),
 			orderCreatureZ: jest.fn(),
 			fadeOutTempCreature: jest.fn(),

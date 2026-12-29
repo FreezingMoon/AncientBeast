@@ -89,7 +89,7 @@ export const abolished: Unit = {
 			title: 'Greater Pyre',
 			desc: 'Meditates for a short period while causing burns to all adjacent units.',
 			info: '20 burn damage nearby, hurts allies.',
-			upgrade: '+10 burn bonus damage.',
+			upgrade: 'Firewalls in empty spots.',
 			damages: {
 				burn: 20,
 			},
