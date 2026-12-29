@@ -69,7 +69,7 @@ jobs:
               return sum(1 for bal in balances.values() if bal > 0)
 
           mintme_holders = count_holders(MINTME_RPC, MINTME_CA, start_block=0, step=500000)
-          polygon_holders = count_holders(POLYGON_RPC, POLYGON_CA, start_block=98500000, step=50000)
+          polygon_holders = count_holders(POLYGON_RPC, POLYGON_CA, start_block=98500000, step=10000)
           total_holders = mintme_holders + polygon_holders
 
           print(f"MintMe CA: {mintme_holders} | Polygon CA: {polygon_holders} | Total: {total_holders}")
