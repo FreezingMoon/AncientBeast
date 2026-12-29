@@ -81,7 +81,7 @@ jobs:
         uses: schneegans/dynamic-badges-action@v1.9.0
         with:
           auth: ${{ secrets.GIST_SECRET }}
-          gistID: ${{ vars.GIST_ID }}
+          gistID: 8a7fa256afd85c128781f21988b9f778
           filename: XatteR.json
           label: XatteR holders
           message: ${{ env.TOTAL_HOLDERS }}
