@@ -4426,8 +4426,7 @@ class CreatureSprite {
 		if (changedDigitStart === undefined) {
 			textObj.setCrop?.();
 			animationObj.setCrop?.();
-			animationObj.alpha = 0;
-			animationObj.scale.setTo(1, 1);
+			this._setHealthCountVisual(1, 1, 0);
 			return;
 		}
 

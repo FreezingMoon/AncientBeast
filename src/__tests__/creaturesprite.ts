@@ -606,6 +606,20 @@ describe('CreatureSprite cardboard', () => {
 		expect(sprite._healthIndicatorText.crop).toBeNull();
 	});
 
+	test('resetting the health count restores the animation text scale', () => {
+		// @ts-expect-error partial Creature options
+		const creature = new Creature(getCreatureObjMock(), game);
+		const sprite = creature.creatureSprite as any;
+		const animationText = sprite._healthIndicatorAnimationText;
+		animationText.setScale(2, 0.5);
+
+		creature.creatureSprite.setHealth(98, 'plasma');
+
+		expect(animationText.scaleX).toBe(1);
+		expect(animationText.scaleY).toBe(1);
+		expect(animationText.alpha).toBe(0);
+	});
+
 	test('uses the full texture when every plasma digit changes', () => {
 		// @ts-expect-error partial Creature options
 		const creature = new Creature(getCreatureObjMock(), game);
