@@ -9,10 +9,10 @@ jobs:
   update-badge:
     runs-on: ubuntu-latest
     steps:
-      - name: Count on-chain XatteR holders across MintMe & Polygon CAs
+      - name: Count unique on-chain XatteR holders
         run: |
           python3 - << 'EOF'
-          import json, os, urllib.request
+          import json, os, time, urllib.error, urllib.request
           from collections import defaultdict
 
           MINTME_RPC = "https://node1.mintme.com"
@@ -20,6 +20,9 @@ jobs:
 
           MINTME_CA = "0xB580f1dbA1c17882Fca8f6DDadA8428c9cB177fC"
           POLYGON_CA = "0x2a6ebfa388a7c10846551bebe66e4794c2100326"
+
+          MINTME_DEPLOYMENT_TX = "0xdc0e34bed2b12da0dfe199c674744ab64f6d41d86172d69a5bfa0ba4c77dd30b"
+          POLYGON_DEPLOYMENT_TX = "0x91a6af63948b7aab45547714f8bf6eb884126487408c77f16deb65a42183b53d"
 
           TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
           ZERO_ADDR = "0x0000000000000000000000000000000000000000"
@@ -31,27 +34,55 @@ jobs:
                   data=payload,
                   headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}
               )
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  data = json.loads(resp.read().decode())
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as resp:
+                          data = json.loads(resp.read().decode())
+                      break
+                  except urllib.error.URLError:
+                      if attempt == 2:
+                          raise
+                      time.sleep(2 ** attempt)
               if "error" in data:
-                  raise RuntimeError(data["error"])
-              return data.get("result")
+                  raise RuntimeError(f"{method} failed: {data['error']}")
+              if "result" not in data:
+                  raise RuntimeError(f"{method} returned no result")
+              return data["result"]
 
-          def count_holders(rpc_url, contract_addr, start_block=0, step=None):
+          def get_logs(rpc_url, contract_addr, start_block, end_block):
+              try:
+                  return rpc_call(rpc_url, "eth_getLogs", [{
+                      "fromBlock": hex(start_block),
+                      "toBlock": hex(end_block),
+                      "address": contract_addr,
+                      "topics": [TRANSFER_TOPIC]
+                  }]) or []
+              except RuntimeError as error:
+                  message = str(error).lower()
+                  if "block range exceeds" not in message or start_block == end_block:
+                      raise
+                  midpoint = (start_block + end_block) // 2
+                  return (
+                      get_logs(rpc_url, contract_addr, start_block, midpoint)
+                      + get_logs(rpc_url, contract_addr, midpoint + 1, end_block)
+                  )
+
+          def get_deployment_block(rpc_url, contract_addr, deployment_tx):
+              receipt = rpc_call(rpc_url, "eth_getTransactionReceipt", [deployment_tx])
+              if not receipt or not receipt.get("blockNumber"):
+                  raise RuntimeError(f"Could not read deployment block for {contract_addr}")
+              if receipt.get("contractAddress", "").lower() != contract_addr.lower():
+                  raise RuntimeError(f"Deployment transaction created a different contract: {contract_addr}")
+              return int(receipt["blockNumber"], 16)
+
+          def get_holder_addresses(rpc_url, contract_addr, start_block, step):
               latest_block = int(rpc_call(rpc_url, "eth_blockNumber", []), 16)
-              if step is None:
-                  step = latest_block - start_block + 1
 
               balances = defaultdict(int)
               cur = start_block
               while cur <= latest_block:
                   end = min(cur + step - 1, latest_block)
-                  logs = rpc_call(rpc_url, "eth_getLogs", [{
-                      "fromBlock": hex(cur),
-                      "toBlock": hex(end),
-                      "address": contract_addr,
-                      "topics": [TRANSFER_TOPIC]
-                  }]) or []
+                  logs = get_logs(rpc_url, contract_addr, cur, end)
                   for log in logs:
                       topics = log.get("topics", [])
                       if len(topics) < 3:
@@ -66,13 +97,27 @@ jobs:
                           balances[receiver] += amount
                   cur = end + 1
 
-              return sum(1 for bal in balances.values() if bal > 0)
+              return {address for address, balance in balances.items() if balance > 0}
 
-          mintme_holders = count_holders(MINTME_RPC, MINTME_CA, start_block=0, step=500000)
-          polygon_holders = count_holders(POLYGON_RPC, POLYGON_CA, start_block=98500000, step=10000)
-          total_holders = mintme_holders + polygon_holders
+          mintme_start_block = get_deployment_block(
+              MINTME_RPC, MINTME_CA, MINTME_DEPLOYMENT_TX
+          )
+          polygon_start_block = get_deployment_block(
+              POLYGON_RPC, POLYGON_CA, POLYGON_DEPLOYMENT_TX
+          )
+          mintme_holders = get_holder_addresses(
+              MINTME_RPC, MINTME_CA, mintme_start_block, step=500000
+          )
+          polygon_holders = get_holder_addresses(
+              POLYGON_RPC, POLYGON_CA, polygon_start_block, step=1000
+          )
+          total_holders = len(mintme_holders | polygon_holders)
 
-          print(f"MintMe CA: {mintme_holders} | Polygon CA: {polygon_holders} | Total: {total_holders}")
+          print(
+              f"MintMe CA: {len(mintme_holders)} | "
+              f"Polygon CA: {len(polygon_holders)} | "
+              f"Unique: {total_holders}"
+          )
           with open(os.environ["GITHUB_ENV"], "a") as f:
               f.write(f"TOTAL_HOLDERS={total_holders}\n")
           EOF
@@ -83,6 +128,6 @@ jobs:
           auth: ${{ secrets.GIST_SECRET }}
           gistID: 8a7fa256afd85c128781f21988b9f778
           filename: XatteR.json
-          label: XatteR holders
+          label: XatteR on-chain holders
           message: ${{ env.TOTAL_HOLDERS }}
           color: 8A2BE2
