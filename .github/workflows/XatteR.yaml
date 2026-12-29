@@ -1,0 +1,88 @@
+name: Update XatteR Holders Badge
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  update-badge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count on-chain XatteR holders across MintMe & Polygon CAs
+        run: |
+          python3 - << 'EOF'
+          import json, os, urllib.request
+          from collections import defaultdict
+
+          MINTME_RPC = "https://node1.mintme.com"
+          POLYGON_RPC = "https://publicnode.com"
+
+          MINTME_CA = "0xB580f1dbA1c17882Fca8f6DDadA8428c9cB177fC"
+          POLYGON_CA = "0x2a6ebfa388a7c10846551bebe66e4794c2100326"
+
+          TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+          ZERO_ADDR = "0x0000000000000000000000000000000000000000"
+
+          def rpc_call(rpc_url, method, params):
+              payload = json.dumps({"jsonrpc": "2.0", "method": method, "params": params, "id": 1}).encode()
+              req = urllib.request.Request(
+                  rpc_url,
+                  data=payload,
+                  headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  data = json.loads(resp.read().decode())
+              if "error" in data:
+                  raise RuntimeError(data["error"])
+              return data.get("result")
+
+          def count_holders(rpc_url, contract_addr, start_block=0, step=None):
+              latest_block = int(rpc_call(rpc_url, "eth_blockNumber", []), 16)
+              if step is None:
+                  step = latest_block - start_block + 1
+
+              balances = defaultdict(int)
+              cur = start_block
+              while cur <= latest_block:
+                  end = min(cur + step - 1, latest_block)
+                  logs = rpc_call(rpc_url, "eth_getLogs", [{
+                      "fromBlock": hex(cur),
+                      "toBlock": hex(end),
+                      "address": contract_addr,
+                      "topics": [TRANSFER_TOPIC]
+                  }]) or []
+                  for log in logs:
+                      topics = log.get("topics", [])
+                      if len(topics) < 3:
+                          continue
+                      sender = "0x" + topics[1][-40:].lower()
+                      receiver = "0x" + topics[2][-40:].lower()
+                      raw_val = log.get("data", "0x")
+                      amount = int(raw_val, 16) if raw_val != "0x" else 0
+                      if sender != ZERO_ADDR:
+                          balances[sender] -= amount
+                      if receiver != ZERO_ADDR:
+                          balances[receiver] += amount
+                  cur = end + 1
+
+              return sum(1 for bal in balances.values() if bal > 0)
+
+          mintme_holders = count_holders(MINTME_RPC, MINTME_CA, start_block=0, step=500000)
+          polygon_holders = count_holders(POLYGON_RPC, POLYGON_CA, start_block=98500000, step=50000)
+          total_holders = mintme_holders + polygon_holders
+
+          print(f"MintMe CA: {mintme_holders} | Polygon CA: {polygon_holders} | Total: {total_holders}")
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"TOTAL_HOLDERS={total_holders}\n")
+          EOF
+
+      - name: Update Gist Badge JSON
+        uses: schneegans/dynamic-badges-action@v1.9.0
+        with:
+          auth: ${{ secrets.GIST_SECRET }}
+          gistID: ${{ vars.GIST_ID }}
+          filename: XatteR.json
+          label: XatteR holders
+          message: ${{ env.TOTAL_HOLDERS }}
+          color: 8A2BE2

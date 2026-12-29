@@ -1,6 +1,6 @@
 [![Play Ancient Beast](https://img.shields.io/badge/play-Ancient%20Beast-red.svg)](https://AncientBeast.com)
-[![Setup Gitpod](https://img.shields.io/badge/setup-Gitpod-blue)](https://gitpod.io/#https://github.com/FreezingMoon/AncientBeast)
-[![Code Triagers Badge](https://www.codetriage.com/freezingmoon/ancientbeast/badges/users.svg)](https://codetriage.com/freezingmoon/ancientbeast)
+[![XatteR holders](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/DreadKnight/8a7fa256afd85c128781f21988b9f778/raw/XatteR.json&style=flat)](https://mintme.com/token/XatteR/invite)
+[![Code Triagers Badge](https://codetriage.com/freezingmoon/ancientbeast/badges/users.svg)](https://codetriage.com/freezingmoon/ancientbeast)
 [![OpenCollective Badge](https://opencollective.com/ancientbeast/tiers/badge.svg)](https://opencollective.com/AncientBeast)
 [![Discord](https://img.shields.io/discord/154868963132571649?logo=discord&label=Discord&color=5865F2)](https://discord.gg/CtqBsnF85z)
 ![Telegram](https://telegram-badge.vercel.app/api/telegram-badge?channelId=@AncientBeast)
