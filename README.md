@@ -3,9 +3,10 @@
 [![Code Triagers Badge](https://www.codetriage.com/freezingmoon/ancientbeast/badges/users.svg)](https://codetriage.com/freezingmoon/ancientbeast)
 [![OpenCollective Badge](https://opencollective.com/ancientbeast/tiers/badge.svg)](https://opencollective.com/AncientBeast)
 [![Discord](https://img.shields.io/discord/154868963132571649?logo=discord&label=Discord&color=5865F2)](https://discord.gg/CtqBsnF85z)
+![Telegram](https://telegram-badge.vercel.app/api/telegram-badge?channelId=@AncientBeast)
 
 
-![1vs1 Dark Forest](https://raw.github.com/FreezingMoon/AncientBeast-Website/master/multimedia/screenshots/v0.3%20Dark%20Forest.jpg)
+![Fight!](https://raw.githubusercontent.com/FreezingMoon/AncientBeast/refs/heads/master/assets/interface/screens/ancient-beast-battle-seven-take-01.jpg)
 **"We all die. The goal isn't to live forever. The goal is to create something that will."** _Chuck Palahniuk_
 
 ### 🎓 Intro
