@@ -16,7 +16,7 @@ jobs:
           from collections import defaultdict
 
           MINTME_RPC = "https://node1.mintme.com"
-          POLYGON_RPC = "https://publicnode.com"
+          POLYGON_RPC = "https://polygon-bor-rpc.publicnode.com"
 
           MINTME_CA = "0xB580f1dbA1c17882Fca8f6DDadA8428c9cB177fC"
           POLYGON_CA = "0x2a6ebfa388a7c10846551bebe66e4794c2100326"
