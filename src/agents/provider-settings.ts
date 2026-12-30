@@ -43,6 +43,12 @@ export const DEFAULT_PROVIDERS: Record<
 		defaultModel: 'llama-3.3-70b-versatile',
 		baseUrl: 'https://api.groq.com/openai/v1',
 	},
+	otari: {
+		name: 'Otari',
+		models: [],
+		defaultModel: '',
+		baseUrl: 'https://api.otari.ai/api/v1',
+	},
 	custom: {
 		name: 'Custom',
 		models: [],
@@ -257,6 +263,8 @@ export async function testProviderApiKey(settings: ProviderSettings): Promise<Ap
 						settings,
 						settings.provider === 'groq'
 							? 'https://api.groq.com/openai/v1'
+							: settings.provider === 'otari'
+							? 'https://api.otari.ai/api/v1'
 							: 'https://api.openai.com/v1',
 					)}/models`,
 					{
@@ -370,6 +378,8 @@ export async function callProviderChat(
 					? 'https://openrouter.ai/api/v1'
 					: settings.provider === 'groq'
 					? 'https://api.groq.com/openai/v1'
+					: settings.provider === 'otari'
+					? 'https://api.otari.ai/api/v1'
 					: 'https://api.openai.com/v1';
 			response = await fetch(`${providerBaseUrl(settings, fallback)}/chat/completions`, {
 				method: 'POST',

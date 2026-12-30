@@ -16,7 +16,7 @@ export type Capability =
 
 export type ModeCapabilities = Partial<Record<CompanionMode, Capability[]>>;
 
-export type LLMProvider = 'openai' | 'anthropic' | 'google' | 'openrouter' | 'groq' | 'custom';
+export type LLMProvider = 'openai' | 'anthropic' | 'google' | 'openrouter' | 'groq' | 'otari' | 'custom';
 
 export interface ProviderSettings {
 	provider: LLMProvider;
