@@ -18,12 +18,12 @@ type OpenCollectiveBannerConfig = {
 	/**
 	 * Hide the widget entirely. Used in embedding contexts that block
 	 * third-party requests via CSP — the contributor feed, avatars AND the
-	 * "Become a Sponsor" link are all blocked there, so the widget is hidden
+	 * sponsorship link are all blocked there, so the widget is hidden
 	 * rather than shown. See isThirdPartyContentBlocked().
 	 */
 	hidden?: boolean;
 	/**
-	 * Render the "Become a Sponsor" call-to-action alongside the contributor
+	 * Render the sponsor call-to-action alongside the contributor
 	 * marquee. Defaults to true. Pass false to show only the contributors (the
 	 * pill then spans the full widget width), or a predicate evaluated at render
 	 * time (and re-evaluated on window resize while a view is open) for a
@@ -40,7 +40,7 @@ const OPEN_COLLECTIVE_WIDGET_ENABLED = true;
  * via Content-Security-Policy. Reddit's Devvit webview is the primary one, but
  * many online arcades that forbid advertising/third-party content do the same.
  * In those cases the OpenCollective widget is hidden entirely (the contributor
- * feed, avatars AND the "Become a Sponsor" link are all blocked there), so no
+ * feed, avatars AND the sponsorship link are all blocked there), so no
  * blocked requests (and therefore no console errors) occur.
  *
  * Detection:
@@ -72,6 +72,7 @@ const OPEN_COLLECTIVE_CACHE_TIME_KEY = 'ab-opencollective-members-ts-v1';
 const OPEN_COLLECTIVE_REFRESH_TTL_MS = 12 * 60 * 60 * 1000;
 const OPEN_COLLECTIVE_MIN_TOTAL_AMOUNT_TO_DISPLAY = 15;
 const OPEN_COLLECTIVE_FEED_URL = 'https://opencollective.com/ancientbeast/members/all.json';
+const OPEN_COLLECTIVE_CTA_LABEL = 'Sponsor Project';
 
 export class OpenCollectiveBanner {
 	static readonly MEMBER_SIZE_PX = 68;
@@ -126,6 +127,24 @@ export class OpenCollectiveBanner {
 		return typeof this.showCta === 'function' ? this.showCta() : this.showCta;
 	}
 
+	private alignCtaToPixelGrid = () => {
+		const cta = this.$banner.find('.opencollective_cta')[0] as HTMLElement | undefined;
+		if (!cta) {
+			return;
+		}
+
+		cta.style.removeProperty('translate');
+		const rect = cta.getBoundingClientRect();
+		if (rect.width === 0 || rect.height === 0) {
+			return;
+		}
+
+		const pixelRatio = window.devicePixelRatio || 1;
+		const offsetX = Math.round(rect.left * pixelRatio) / pixelRatio - rect.left;
+		const offsetY = Math.round(rect.top * pixelRatio) / pixelRatio - rect.top;
+		cta.style.setProperty('translate', `${offsetX}px ${offsetY}px`);
+	};
+
 	/** Re-render contributors if the responsive showCta value flipped while open. */
 	private handleCtaResize = () => {
 		const show = this.resolveShowCta();
@@ -142,6 +161,8 @@ export class OpenCollectiveBanner {
 	private handleResize = () => {
 		this.handleCtaResize();
 		this.updateCtaVisibility();
+		this.alignCtaToPixelGrid();
+		window.requestAnimationFrame(this.alignCtaToPixelGrid);
 	};
 
 	/**
@@ -194,7 +215,7 @@ export class OpenCollectiveBanner {
 		}
 
 		// Restricted embedding contexts block all third-party content (contributor
-		// feed, avatars, and even the "Become a Sponsor" link which can't open),
+		// feed, avatars, and even the sponsorship link which can't open),
 		// so hide the widget entirely rather than rendering a non-functional CTA.
 		if (this.hidden) {
 			this.$banner.hide();
@@ -559,11 +580,12 @@ export class OpenCollectiveBanner {
 					'noopener,noreferrer',
 				);
 			})
-			.text('Become a Sponsor');
+			.text(OPEN_COLLECTIVE_CTA_LABEL);
 
 		$ctaWrapper.append($cta);
 		$inner.append($ctaWrapper);
 		this.$banner.empty().append($inner).attr('data-oc-view', 'cta-only');
+		this.alignCtaToPixelGrid();
 	}
 
 	renderContributors() {
@@ -667,7 +689,7 @@ export class OpenCollectiveBanner {
 					'noopener,noreferrer',
 				);
 			})
-			.text('Become a Sponsor');
+			.text(OPEN_COLLECTIVE_CTA_LABEL);
 
 		$pill.append($track);
 		$inner.append($pill);
@@ -680,6 +702,7 @@ export class OpenCollectiveBanner {
 		this.$members = $track.children('.opencollective_member');
 		this.applyMarqueeOffset();
 		this.updateCtaVisibility();
+		this.alignCtaToPixelGrid();
 
 		if (this.isViewOpen()) {
 			this.refreshMarqueeMetrics();

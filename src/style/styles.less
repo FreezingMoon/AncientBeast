@@ -1288,7 +1288,7 @@ body.time-panic .close-button-fuse-holder::after {
 .opencollective_banner_slot--dash {
 	width: 860px;
 	max-width: calc(100% - 10px);
-	margin: 0 5px 10px;
+	margin: 0 auto 10px;
 }
 
 .opencollective_banner_slot--fullscreen {
@@ -1416,13 +1416,16 @@ body.time-panic .close-button-fuse-holder::after {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 100%;
-	height: 100%;
+	width: auto;
+	height: min(74px, 100%);
+	max-width: 100%;
+	aspect-ratio: 190 / 74;
 	border-radius: 999px;
 	background-color: transparent;
 	background-image: url('assets/interface/buttons/small_button.png');
 	background-repeat: no-repeat;
-	background-size: 100% 100%;
+	background-position: center;
+	background-size: contain;
 	border: 0;
 	color: #fff;
 	text-decoration: none;

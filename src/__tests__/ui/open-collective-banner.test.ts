@@ -63,4 +63,40 @@ describe('OpenCollectiveBanner', () => {
 
 		expect(members.map((member) => member.name)).toEqual(['At threshold']);
 	});
+
+	test('uses the project sponsorship CTA copy', () => {
+		document.body.innerHTML = '<div id="opencollective-test-banner"></div>';
+		const banner = new OpenCollectiveBanner({
+			bannerSelector: '#opencollective-test-banner',
+			onCloseView: () => undefined,
+			isViewOpen: () => false,
+		});
+
+		banner.renderCtaOnly();
+
+		expect(document.querySelector('.opencollective_cta')?.textContent).toBe('Sponsor Project');
+	});
+
+	test('aligns the CTA to the device pixel grid', () => {
+		document.body.innerHTML = '<div id="opencollective-test-banner"></div>';
+		const rect = jest
+			.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+			.mockReturnValue(new DOMRect(10.25, 20.75, 190, 74));
+
+		try {
+			const banner = new OpenCollectiveBanner({
+				bannerSelector: '#opencollective-test-banner',
+				onCloseView: () => undefined,
+				isViewOpen: () => false,
+			});
+
+			banner.renderCtaOnly();
+
+			expect((document.querySelector('.opencollective_cta') as HTMLElement).style.translate).toBe(
+				'-0.25px 0.25px',
+			);
+		} finally {
+			rect.mockRestore();
+		}
+	});
 });
