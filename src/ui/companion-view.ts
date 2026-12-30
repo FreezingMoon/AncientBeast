@@ -234,26 +234,28 @@ export class CompanionView {
 										)}" alt="" aria-hidden="true" width="56" height="56">
 										<span class="quick-action-label companion-menu-label">Menu</span>
 									</button>
+								</span>
+								<div id="companion-quick-actions" class="companion-quick-actions"></div>
+								<textarea class="companion-chat-input" placeholder="Ask Gargo..." aria-label="Chat input"></textarea>
+								<button class="companion-send-button" aria-label="Send"><span class="companion-send-arrow">➤</span></button>
+								<div class="companion-context-anchor">
+									<button
+										class="quick-action-btn companion-context-shortcut"
+										type="button"
+										aria-label="Open AI settings"
+									>
+										<img class="quick-action-img companion-context-shortcut-icon" src="${getUrl(
+											'icons/settings',
+										)}" alt="" aria-hidden="true" width="56" height="56">
+										<span class="quick-action-label companion-context-shortcut-label">Settings</span>
+									</button>
 									<div
 										id="companion-settings-status"
 										class="settings-status dark-priest-balloon"
 										role="status"
 										aria-live="polite"
 									></div>
-								</span>
-								<div id="companion-quick-actions" class="companion-quick-actions"></div>
-								<textarea class="companion-chat-input" placeholder="Ask Gargo..." aria-label="Chat input"></textarea>
-								<button class="companion-send-button" aria-label="Send"><span class="companion-send-arrow">➤</span></button>
-								<button
-									class="quick-action-btn companion-context-shortcut"
-									type="button"
-									aria-label="Open AI settings"
-								>
-									<img class="quick-action-img companion-context-shortcut-icon" src="${getUrl(
-										'icons/settings',
-									)}" alt="" aria-hidden="true" width="56" height="56">
-									<span class="quick-action-label companion-context-shortcut-label">Settings</span>
-								</button>
+								</div>
 							</div>
 						</div>
 					</section>
@@ -491,7 +493,7 @@ export class CompanionView {
 		if (this.persona !== 'swampler' || !this.isSettingsActive()) return;
 		const $status = this.$overlay?.find('#companion-settings-status');
 		if (!$status?.length) return;
-		// Status messages speak above the menu control without shifting the
+		// Status messages speak above the Gargo shortcut without shifting the
 		// settings layout around.
 		$status
 			.text(message)
