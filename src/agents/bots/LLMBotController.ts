@@ -56,6 +56,12 @@ export class LLMBotController {
 			case 'openrouter':
 				this.provider = new OpenRouterProvider(provider);
 				break;
+			case 'atlascloud':
+				this.provider = new OpenAIProvider({
+					...provider,
+					baseUrl: provider.baseUrl || 'https://api.atlascloud.ai/v1',
+				});
+				break;
 			case 'custom':
 				this.provider = new CustomProvider(provider);
 				break;

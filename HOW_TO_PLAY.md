@@ -72,7 +72,7 @@ Ancient Beast has two built-in companions that can help you learn the game and m
 
 ### Dark Priest
 - The advanced companion for training matches: creature/resource/ability tables, queue and threat help, and move recommendations.
-- Selecting Dark Priest shows his LLM settings straight up. Choose a provider and model (OpenAI, Anthropic, Google, OpenRouter or Custom), paste your own API key into the focused text area below the settings and press Send to validate and save it. Keys are BYOK (bring your own key) and stay only in your browser's local storage.
+- Selecting Dark Priest shows his LLM settings straight up. Choose a provider and model (OpenAI, Anthropic, Google, OpenRouter, Atlas Cloud or Custom), paste your own API key into the focused text area below the settings and press Send to validate and save it. Keys are BYOK (bring your own key) and stay only in your browser's local storage.
 - Once a key is saved you can chat with Dark Priest using your own provider/model. The full game remains playable without any key.
 
 ### Opening and closing the companion in a match

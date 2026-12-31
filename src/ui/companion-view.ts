@@ -1301,6 +1301,7 @@ export class CompanionView {
 					<button type="button" class="dark-priest-settings-btn" data-free-key="openrouter" title="Get a free API key">OpenRouter</button>
 					<button type="button" class="dark-priest-settings-btn" data-free-key="google" title="Get a free API key">Google AI Studio</button>
 					<button type="button" class="dark-priest-settings-btn" data-free-key="groq" title="Get a free API key">Groq</button>
+					<button type="button" class="dark-priest-settings-btn" data-free-key="atlascloud" title="Get an API key">Atlas Cloud</button>
 				</div>
 			</div>
 		`;
@@ -1311,7 +1312,11 @@ export class CompanionView {
 		this.updateBaseUrlRowVisibility();
 		this.$overlay
 			?.find('#companion-fetch-models')
-			.toggle(['openai', 'anthropic', 'groq', 'openrouter', 'custom'].includes(currentProvider));
+			.toggle(
+				['openai', 'anthropic', 'groq', 'openrouter', 'atlascloud', 'custom'].includes(
+					currentProvider,
+				),
+			);
 		this.applySettingsConfigState();
 
 		// Auto-fetch available models for providers that expose /models,
@@ -1319,7 +1324,9 @@ export class CompanionView {
 		const storedKey = this.providerSettings?.apiKey;
 		if (
 			storedKey &&
-			['openai', 'anthropic', 'groq', 'openrouter', 'custom'].includes(currentProvider) &&
+			['openai', 'anthropic', 'groq', 'openrouter', 'atlascloud', 'custom'].includes(
+				currentProvider,
+			) &&
 			(currentProvider !== 'custom' || this.providerSettings?.baseUrl)
 		) {
 			window.setTimeout(() => {
@@ -1350,9 +1357,14 @@ export class CompanionView {
 			const $datalist = this.$overlay?.find('#companion-model-list');
 			$datalist?.empty();
 			models.forEach((m) => $datalist?.append(`<option value="${m}"></option>`));
-			const supportsFetch = ['openai', 'anthropic', 'groq', 'openrouter', 'custom'].includes(
-				provider,
-			);
+			const supportsFetch = [
+				'openai',
+				'anthropic',
+				'groq',
+				'openrouter',
+				'atlascloud',
+				'custom',
+			].includes(provider);
 			this.$overlay?.find('#companion-fetch-models').toggle(supportsFetch);
 			this.updateBaseUrlRowVisibility();
 		});
@@ -1370,6 +1382,8 @@ export class CompanionView {
 					? 'https://api.groq.com/openai/v1'
 					: provider === 'openrouter'
 					? 'https://openrouter.ai/api/v1'
+					: provider === 'atlascloud'
+					? 'https://api.atlascloud.ai/v1'
 					: provider === 'custom'
 					? (this.$overlay?.find('#companion-base-url').val() as string)?.trim() ||
 					  this.providerSettings?.baseUrl ||
@@ -1468,6 +1482,8 @@ export class CompanionView {
 			openrouter: 'https://openrouter.ai/keys',
 			google: 'https://aistudio.google.com/apikey',
 			groq: 'https://console.groq.com/keys',
+			atlascloud:
+				'https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=AncientBeast',
 		};
 		this.$overlay?.find('[data-free-key]').on('click', (e) => {
 			e.stopPropagation();
