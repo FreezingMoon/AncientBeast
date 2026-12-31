@@ -49,6 +49,18 @@ export const DEFAULT_PROVIDERS: Record<
 		defaultModel: '',
 		baseUrl: 'https://api.otari.ai/api/v1',
 	},
+	atlascloud: {
+		name: 'Atlas Cloud',
+		models: [
+			'deepseek-ai/deepseek-v4.1-flash',
+			'deepseek-ai/deepseek-v4-pro',
+			'moonshotai/kimi-k3',
+			'zai-org/glm-5.2',
+			'qwen/qwen3.8-max',
+		],
+		defaultModel: 'deepseek-ai/deepseek-v4.1-flash',
+		baseUrl: 'https://api.atlascloud.ai/v1',
+	},
 	custom: {
 		name: 'Custom',
 		models: [],
@@ -265,6 +277,8 @@ export async function testProviderApiKey(settings: ProviderSettings): Promise<Ap
 							? 'https://api.groq.com/openai/v1'
 							: settings.provider === 'otari'
 							? 'https://api.otari.ai/api/v1'
+							: settings.provider === 'atlascloud'
+							? 'https://api.atlascloud.ai/v1'
 							: 'https://api.openai.com/v1',
 					)}/models`,
 					{
@@ -380,6 +394,8 @@ export async function callProviderChat(
 					? 'https://api.groq.com/openai/v1'
 					: settings.provider === 'otari'
 					? 'https://api.otari.ai/api/v1'
+					: settings.provider === 'atlascloud'
+					? 'https://api.atlascloud.ai/v1'
 					: 'https://api.openai.com/v1';
 			response = await fetch(`${providerBaseUrl(settings, fallback)}/chat/completions`, {
 				method: 'POST',
