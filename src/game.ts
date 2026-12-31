@@ -1160,6 +1160,14 @@ export default class Game {
 	// Catch the browser coming back into focus so we can render the game board.
 	onFocus() {
 		this.preventSetup = false;
+		// Wake the Phaser game loop in case the browser paused it while the tab
+		// was hidden, so the pre-match (and in-game) scene keeps rendering.
+		if (this.Phaser?.loop) {
+			try { this.Phaser.loop.wake(); } catch (e) {}
+		}
+		if (this.phaserScene?.scene?.isPaused?.()) {
+			try { this.phaserScene.scene.resume(); } catch (e) {}
+		}
 		// If loaded, call maybeSetup with a tiny delay to prevent rendering issues.
 		if (this.gameState == 'loaded') {
 			setTimeout(() => {

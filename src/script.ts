@@ -631,8 +631,18 @@ $j(() => {
 		setDisplayName: setPlayerDisplayName,
 	});
 
-	window.addEventListener('blur', G.onBlur.bind(G), false);
+	window.addEventListener('blur', () => {
+		G.onBlur();
+		// Release stuck modifier-key showcases (e.g. Ctrl preview) when the tab
+		// loses focus via browser hotkeys like Ctrl+Tab.
+		window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ControlLeft' }));
+		window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ControlRight' }));
+	}, false);
 	window.addEventListener('focus', G.onFocus.bind(G), false);
+	document.addEventListener('visibilitychange', () => {
+		if (!document.hidden) G.onFocus();
+		else G.onBlur();
+	}, false);
 
 	// Function to disable scroll and arrow keys
 	function disableScrollAndArrowKeys(element: HTMLElement) {
