@@ -985,10 +985,31 @@ $j(() => {
 		updatePreMatchSelectText(this as HTMLSelectElement);
 	});
 
-  // Clicking anywhere on a compact settings square (or player slot) opens its dropdown.
+  // Left click on a compact settings square (or player slot) cycles its
+  // selected value between usable options, like the mouse wheel.
+  // Right click opens the native dropdown picker.
   $j('.gameOption--compact, .playerSlot').on('click', (e) => {
-    const sel = $j(e.currentTarget).find('select')[0];
+    if (e.button !== 0) return;
+    const card = e.currentTarget as HTMLElement;
+    const sel = card.querySelector<HTMLSelectElement>('select');
     if (!sel || e.target === sel) return;
+    e.preventDefault();
+    const len = sel.options.length;
+    let newIndex = sel.selectedIndex;
+    for (let step = 0; step < len; step++) {
+      newIndex = (newIndex + 1) % len;
+      if (!sel.options[newIndex].disabled) break;
+    }
+    if (newIndex === sel.selectedIndex || sel.options[newIndex].disabled) return;
+    sel.selectedIndex = newIndex;
+    $j(sel).trigger('change');
+  });
+
+  $j('.gameOption--compact, .playerSlot').on('contextmenu', (e) => {
+    const card = e.currentTarget as HTMLElement;
+    const sel = card.querySelector<HTMLSelectElement>('select');
+    if (!sel || e.target === sel) return;
+    e.preventDefault();
     try {
       (sel as HTMLSelectElement).showPicker?.();
     } catch {
