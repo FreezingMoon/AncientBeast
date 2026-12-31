@@ -105,26 +105,30 @@ export class Loot {
 
 		creature.lootCollection.push(this);
 
-		creature.updateAlteration();
-
-		if (alterations.health) {
-			creature.heal(alterations.health, false, false);
+		if (game.unitDrops !== 2) {
+			creature.updateAlteration();
 		}
 
-		if (alterations.energy) {
-			creature.recharge(alterations.energy, false);
-		}
+		if (game.unitDrops !== 2) {
+			if (alterations.health) {
+				creature.heal(alterations.health, false, false);
+			}
 
-		if (alterations.endurance) {
-			creature.restoreEndurance(alterations.endurance, false);
-		}
+			if (alterations.energy) {
+				creature.recharge(alterations.energy, false);
+			}
 
-		if (alterations.movement) {
-			creature.restoreMovement(alterations.movement, false);
-		}
+			if (alterations.endurance) {
+				creature.restoreEndurance(alterations.endurance, false);
+			}
 
-		if (alterations.plasma) {
-			creature.player.plasma += alterations.plasma;
+			if (alterations.movement) {
+				creature.restoreMovement(alterations.movement, false);
+			}
+
+			if (alterations.plasma) {
+				creature.player.plasma += alterations.plasma;
+			}
 		}
 
 		// NOTE: Log all the gained alterations.

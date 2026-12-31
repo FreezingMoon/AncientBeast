@@ -198,6 +198,9 @@ export class HoverPanel {
 	}
 
 	_createLootContent(loot: Loot) {
+		if ((this.game as unknown as { unitDrops?: number }).unitDrops === 2) {
+			return '';
+		}
 		return Object.entries(loot.alterations)
 			.filter(([, value]) => typeof value === 'number' && value !== 0)
 			.map(([stat, value]: [string, number]) => {

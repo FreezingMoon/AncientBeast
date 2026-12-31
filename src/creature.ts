@@ -2520,7 +2520,7 @@ export class Creature {
 		}
 
 		// Leave loot behind.
-		if (game.unitDrops == 1 && this.loot) {
+		if (game.unitDrops >= 1 && this.loot) {
 			const offsetX = this.player.flipped ? this.x - this.size + 1 : this.x;
 			const { name, ...alterations } = this.loot;
 			new Loot(name, alterations, offsetX, this.y, game);

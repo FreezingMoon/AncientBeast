@@ -193,7 +193,7 @@ function getPreMatchSettingsFromForm(): PreMatchSettings {
 		abilityUpgrades: getSelectNumber('abilityUpgrades', [-1, 5, 4, 3, 2, 1, 0], 3),
 		turnTime: getSelectNumber('turnTime', [20, 40, 60, 80, 99, -1], -1),
 		timePool: getSelectNumber('timePool', [15, 20, 25, 30, -1], -1),
-		drops: getSelectNumber('loot', [0, 1], 1),
+		drops: getSelectNumber('loot', [0, 1, 2], 1),
 		mode: getSelectNumber('mode', [1], 1),
 	};
 }
@@ -234,7 +234,7 @@ function applyPreMatchSettings(settings: Partial<PreMatchSettings> | null): void
 		setSelectValue('timePool', clampPreMatchInt(settings.timePool, [15, 20, 25, 30, -1], -1));
 	}
 	if (settings.drops !== undefined) {
-		setSelectValue('loot', clampPreMatchInt(settings.drops, [0, 1], 1));
+		setSelectValue('loot', clampPreMatchInt(settings.drops, [0, 1, 2], 1));
 	}
 	if (settings.mode !== undefined) {
 		setSelectValue('mode', clampPreMatchInt(settings.mode, [1], 1));
