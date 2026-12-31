@@ -985,16 +985,41 @@ $j(() => {
 		updatePreMatchSelectText(this as HTMLSelectElement);
 	});
 
-	// Clicking anywhere on a compact settings square (or player slot) opens its dropdown.
-	$j('.gameOption--compact, .playerSlot').on('click', (e) => {
-		const sel = $j(e.currentTarget).find('select')[0];
-		if (!sel || e.target === sel) return;
-		try {
-			(sel as HTMLSelectElement).showPicker?.();
-		} catch {
-			sel.focus();
-		}
-	});
+  // Clicking anywhere on a compact settings square (or player slot) opens its dropdown.
+  $j('.gameOption--compact, .playerSlot').on('click', (e) => {
+    const sel = $j(e.currentTarget).find('select')[0];
+    if (!sel || e.target === sel) return;
+    try {
+      (sel as HTMLSelectElement).showPicker?.();
+    } catch {
+      sel.focus();
+    }
+  });
+
+  // Mouse wheel over a compact settings square or player slot changes its
+  // selected value, matching the click-to-open affordance above.
+  document.querySelectorAll<HTMLElement>('.gameOption--compact, .playerSlot').forEach((card) => {
+    card.addEventListener(
+      'wheel',
+      (e: WheelEvent) => {
+        const sel = card.querySelector<HTMLSelectElement>('select');
+        if (!sel) return;
+        e.preventDefault();
+        const dir = e.deltaY > 0 ? 1 : -1;
+        let newIndex = sel.selectedIndex;
+        for (let i = 0; i < sel.options.length; i++) {
+          newIndex = Math.max(0, Math.min(sel.options.length - 1, newIndex + dir));
+          if (!sel.options[newIndex].disabled) break;
+          if (newIndex === 0 || newIndex === sel.options.length - 1) break;
+        }
+        if (newIndex === sel.selectedIndex || sel.options[newIndex].disabled) return;
+        sel.selectedIndex = newIndex;
+        $j(sel).trigger('change');
+      },
+      { passive: false },
+    );
+  });
+
 
 	applyPreMatchSettings(loadPreMatchSettings());
 	$j('.gameOption__select, .playerSlot__select').each(function () {
