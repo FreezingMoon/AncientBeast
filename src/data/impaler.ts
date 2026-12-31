@@ -30,7 +30,7 @@ export const impaler: Unit = {
 		sonic: 6,
 		mental: 10,
 	},
-	drop: {
+	loot: {
 		name: 'fish',
 		initiative: 5,
 		frost: 5,

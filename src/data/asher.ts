@@ -30,7 +30,7 @@ export const asher: Unit = {
 		sonic: 1,
 		mental: 1,
 	},
-	drop: {
+	loot: {
 		name: 'plasma ball',
 		energy: 6,
 		initiative: 10,

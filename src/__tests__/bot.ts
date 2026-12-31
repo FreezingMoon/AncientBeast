@@ -122,7 +122,7 @@ const makeGame = (activeCreature: ReturnType<typeof makeCreature>, otherCreature
 	({
 		activeCreature,
 		creatures: [activeCreature, ...otherCreatures],
-		drops: [],
+		loot: [],
 		grid: {
 			lastQueryOpt: undefined,
 			hexes: [[makeHex({ x: 0, y: 0 })]],

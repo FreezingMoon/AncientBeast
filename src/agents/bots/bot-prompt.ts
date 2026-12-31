@@ -66,7 +66,7 @@ Given the current game state, choose ONE legal action for the active creature.
 Output MUST match the action schema exactly. Do not add extra fields.
 
 STRATEGY TIPS:
-- Low HP/Energy -> Retreat toward safety/drops.
+- Low HP/Energy -> Retreat toward safety/loot.
 - High HP/Energy -> Seek favorable engagements.
 - Kill low-HP enemies. Damage high-HP enemies.
 - Protect your Dark Priest (type "--"). Target enemy Dark Priest.

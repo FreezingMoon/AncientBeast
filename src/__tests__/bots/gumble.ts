@@ -103,7 +103,7 @@ const makeController = ({
 	},
 	isRetreating: (_c: Creature) => false,
 	closestDistanceToEnemy: (_pos: { x: number; y: number }) => 4,
-	closestDistanceToDrop: (_pos: { x: number; y: number }) => 10,
+	closestDistanceToLoot: (_pos: { x: number; y: number }) => 10,
 	getPreferredX: () => 5,
 });
 

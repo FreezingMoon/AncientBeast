@@ -240,7 +240,7 @@ describe('Game reset lifecycle', () => {
 			turnThrottle: true,
 			turn: 7,
 			traps: [],
-			drops: [],
+			loot: [],
 			gamelog: { reset: jest.fn() },
 			botController: {},
 			...overrides,
@@ -262,7 +262,7 @@ describe('Game reset lifecycle', () => {
 		const dropDestroy = jest.fn();
 		const game = makeMockGame({
 			traps: [{ destroy: trapDestroy }, { destroy: trapDestroy }],
-			drops: [{ destroy: dropDestroy }],
+			loot: [{ destroy: dropDestroy }],
 		});
 
 		Game.prototype.resetGame.call(game);
@@ -270,7 +270,7 @@ describe('Game reset lifecycle', () => {
 		expect(trapDestroy).toHaveBeenCalledTimes(2);
 		expect(dropDestroy).toHaveBeenCalledTimes(1);
 		expect(game.traps).toEqual([]);
-		expect(game.drops).toEqual([]);
+		expect(game.loot).toEqual([]);
 	});
 
 	test('resetGame silences a still-ringing game over sound', () => {

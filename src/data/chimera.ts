@@ -30,7 +30,7 @@ export const chimera: Unit = {
 		sonic: 15,
 		mental: 12,
 	},
-	drop: {
+	loot: {
 		name: 'bat wing',
 		initiative: 5,
 		movement: 2,

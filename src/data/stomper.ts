@@ -30,7 +30,7 @@ export const stomper: Unit = {
 		sonic: 5,
 		mental: 0,
 	},
-	drop: {
+	loot: {
 		name: 'bread',
 		health: 5,
 		endurance: 5,

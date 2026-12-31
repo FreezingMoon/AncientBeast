@@ -52,6 +52,7 @@ import {
 	type PlayerSlotType,
 } from './ui/player-slots';
 import { installPreMatchScreenSwitcher } from './ui/pre-match-screen';
+import { createPreMatchHotkeys, isPreMatchEditingTarget } from './ui/pre-match-hotkeys';
 import { getUrl } from './assets';
 
 const PRE_MATCH_SETTINGS_STORAGE_KEY = 'ab:pre-match-settings';
@@ -79,7 +80,7 @@ const PRE_MATCH_SETTING_NAMES = [
 	'abilityUpgrades',
 	'turnTime',
 	'timePool',
-	'drops',
+	'loot',
 	'mode',
 ] as const;
 
@@ -192,7 +193,7 @@ function getPreMatchSettingsFromForm(): PreMatchSettings {
 		abilityUpgrades: getSelectNumber('abilityUpgrades', [-1, 5, 4, 3, 2, 1, 0], 3),
 		turnTime: getSelectNumber('turnTime', [20, 40, 60, 80, 99, -1], -1),
 		timePool: getSelectNumber('timePool', [15, 20, 25, 30, -1], -1),
-		drops: getSelectNumber('drops', [0, 1], 1),
+		drops: getSelectNumber('loot', [0, 1], 1),
 		mode: getSelectNumber('mode', [1], 1),
 	};
 }
@@ -233,7 +234,7 @@ function applyPreMatchSettings(settings: Partial<PreMatchSettings> | null): void
 		setSelectValue('timePool', clampPreMatchInt(settings.timePool, [15, 20, 25, 30, -1], -1));
 	}
 	if (settings.drops !== undefined) {
-		setSelectValue('drops', clampPreMatchInt(settings.drops, [0, 1], 1));
+		setSelectValue('loot', clampPreMatchInt(settings.drops, [0, 1], 1));
 	}
 	if (settings.mode !== undefined) {
 		setSelectValue('mode', clampPreMatchInt(settings.mode, [1], 1));
@@ -681,42 +682,13 @@ $j(() => {
 		$j('#fullscreen').addClass('disabled');
 	}
 
-	const isTyping = (event) => {
-		const target = event.target as HTMLElement;
-		if (!target) {
-			return false;
-		}
-
-		if (target.tagName === 'TEXTAREA' || target.isContentEditable) {
-			return true;
-		}
-
-		if (target.tagName !== 'INPUT') {
-			return false;
-		}
-
-		const input = target as HTMLInputElement;
-		return [
-			'text',
-			'search',
-			'url',
-			'tel',
-			'email',
-			'password',
-			'number',
-			'date',
-			'month',
-			'week',
-			'time',
-			'datetime-local',
-		].includes(input.type);
-	};
+	const isTyping = (event: KeyboardEvent) => isPreMatchEditingTarget(event.target);
 
 	const cyclePlayerSlot = (index: number) => {
 		const select = document.querySelector<HTMLSelectElement>(
 			`.playerSlot[data-slot="${index}"] .playerSlot__select`,
 		);
-		if (!select) {
+		if (!select || select.matches(':disabled')) {
 			return;
 		}
 
@@ -891,11 +863,21 @@ $j(() => {
 		},
 	};
 
+	const preMatchHotkeys = createPreMatchHotkeys();
+
 	// Binding Hotkeys
 	if (!DEBUG_DISABLE_HOTKEYS) {
 		const handleStartScreenKeydown = (event) => {
 			// Only process start-screen hotkeys when the prematch UI is active
 			if (G.gameState !== 'initialized') {
+				return;
+			}
+
+			if (preMatchHotkeys.handleKeydown(event)) {
+				return;
+			}
+
+			if (isTyping(event) || document.body.classList.contains('companion-overlay-open')) {
 				return;
 			}
 
@@ -964,7 +946,7 @@ $j(() => {
 			'#activeUnits',
 			'#idleDemo',
 			'#plasmaPoints',
-			'#drops',
+			'#loot',
 			'#mode',
 		];
 
@@ -1070,7 +1052,7 @@ $j(() => {
 				gameMode: seatCount,
 				players: [0],
 				playerSlots: createPlayerSlotLayout(seatCount, [0]),
-				unitDrops: scenario.drops ? 1 : 0,
+				unitDrops: scenario.loot ? 1 : 0,
 				plasma_amount: Math.max(base.plasma_amount || 0, plasmaNeeded + 20),
 				creaLimitNbr: Math.max(
 					base.creaLimitNbr || 0,
@@ -1317,7 +1299,10 @@ $j(() => {
 			logos: Array.from(document.querySelectorAll<HTMLElement>('#gameTitle, #devvitTitle')),
 			screens: screenPaths,
 			additionalTargets: Array.from(document.querySelectorAll<HTMLElement>('#buildBadge')),
-			keyboardShortcutActive: () => G.gameState === 'initialized',
+			keyboardShortcutActive: () =>
+				G.gameState === 'initialized' &&
+				!preMatchHotkeys.isOpen() &&
+				!document.body.classList.contains('companion-overlay-open'),
 			onLogoRightClick: () => beastAudio.playBeast(),
 			resolveUrl: (screen) => getUrl(`interface/screens/${screen}`),
 		});
@@ -2001,7 +1986,7 @@ export function getGameConfig() {
 		players: playerSlots.players,
 		playerSlots: playerSlots.slots,
 		creaLimitNbr: parseInt($j('select[name="activeUnits"]').val() as string, 10), // DP counts as One
-		unitDrops: parseInt($j('select[name="drops"]').val() as string, 10),
+		unitDrops: parseInt($j('select[name="loot"]').val() as string, 10),
 		abilityUpgrades: parseInt($j('select[name="abilityUpgrades"]').val() as string, 10),
 		plasma_amount: parseInt($j('select[name="plasmaPoints"]').val() as string, 10),
 		turnTimePool: parseInt($j('select[name="turnTime"]').val() as string, 10),

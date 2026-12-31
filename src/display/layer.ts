@@ -50,7 +50,7 @@ export const DEPTH_BAND = {
 	EFFECT_UNDER_UNITS: 20,
 	UNITS: 40,
 	EFFECT_OVER_UNITS: 80,
-	DROPS: 85,
+	LOOT: 85,
 	TRAP_VOLUMETRIC: 90,
 } as const;
 
@@ -75,7 +75,7 @@ export type LayerName =
 	| 'hexesGroup'
 	| 'displayHexesGroup'
 	| 'overlayHexesGroup'
-	| 'dropGroup'
+	| 'lootGroup'
 	| 'infernalSmokeGroup'
 	| 'creatureGroup'
 	| 'healthIndicatorUiGroup'
@@ -114,7 +114,7 @@ export const LAYER_SPEC: ReadonlyArray<{
 	{ name: 'displayHexesGroup', groupName: 'displayHexesGroup', parent: 'gridGroup' },
 	{ name: 'overlayHexesGroup', groupName: 'overlayHexesGroup', parent: 'gridGroup' },
 	// Sibling order within `display`, back to front.
-	{ name: 'dropGroup', groupName: 'dropGrp', parent: 'display' },
+	{ name: 'lootGroup', groupName: 'lootGrp', parent: 'display' },
 	{ name: 'infernalSmokeGroup', groupName: 'infernalSmokeGrp', parent: 'display' },
 	{ name: 'creatureGroup', groupName: 'creaturesGrp', parent: 'display' },
 	{ name: 'healthIndicatorUiGroup', groupName: 'healthIndicatorUiGrp', parent: 'display' },

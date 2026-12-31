@@ -69,7 +69,7 @@ function createHexStandIn() {
 		isSpinning: false,
 		creature: undefined,
 		trap: undefined,
-		drop: undefined,
+		loot: undefined,
 		coordText: undefined,
 		game: {
 			gameEngine: {

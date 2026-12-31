@@ -30,7 +30,7 @@ export const cycloper: Unit = {
 		sonic: 8,
 		mental: 8,
 	},
-	drop: {
+	loot: {
 		name: 'fried chicken',
 		health: 15,
 		regrowth: 5,

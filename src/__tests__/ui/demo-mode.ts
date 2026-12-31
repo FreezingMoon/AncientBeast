@@ -163,4 +163,28 @@ describe('demo mode fuse', () => {
 		expect(desktopButton.nextElementSibling?.classList.contains('demo-fuse--progress')).toBe(true);
 		expect(desktopButton.classList.contains('demo-fuse-source')).toBe(true);
 	});
+
+	test('waits until the pre-match hotkeys view is closed before starting a demo', () => {
+		const setup = findElement<HTMLElement>('#gameSetupContainer');
+		const button = findElement<HTMLElement>('#startButton');
+		giveLayout(setup, document.body, 600, 400);
+		giveLayout(button, setup, 190, 74);
+		const modal = document.createElement('div');
+		modal.id = 'prematch-hotkeys';
+		setup.append(modal);
+		const startDemo = jest.fn();
+		installDemoMode({ multiplayer: false, lobby: null } as unknown as Game, {
+			startDemo,
+			idleMs: 10,
+			fuseMs: 20,
+		});
+
+		jest.advanceTimersByTime(40);
+		expect(startDemo).not.toHaveBeenCalled();
+		expect(document.querySelector('.demo-fuse')).toBeNull();
+
+		modal.classList.add('hide');
+		jest.advanceTimersByTime(30);
+		expect(startDemo).toHaveBeenCalledTimes(1);
+	});
 });

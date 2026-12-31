@@ -20,8 +20,8 @@ describe('class PointFacade', () => {
 		 *     getTraps: () => this.traps,
 		 *     getTrapPassablePoints:(trap) => [trap],
 		 *     getTrapBlockedPoints:(trap) => [],
-		 *     getDrops: () => this.grid.forEachHex(hex => hex.drop).filter(d => d),
-		 *     getDropPassablePoints: (drop) => [drop],
+		 *     getLoot: () => this.grid.forEachHex(hex => hex.loot).filter(d => d),
+		 *     getLootPassablePoints: (drop) => [drop],
 		 *     getDropBlockedPoitns: (drop) => [],
 		 * });
 		 */
@@ -73,9 +73,9 @@ describe('class PointFacade', () => {
 			getTrapPassablePoints: (trap) => [trap],
 			getTrapBlockedPoints: (trap) => [],
 			// @ts-ignore
-			getDrops: () => dropMocks, // NOTE: Locate actual in-game data
-			getDropPassablePoints: (drop) => [drop],
-			getDropBlockedPoints: (drop) => [],
+			getLoot: () => dropMocks, // NOTE: Locate actual in-game data
+			getLootPassablePoints: (drop) => [drop],
+			getLootBlockedPoints: (drop) => [],
 		});
 
 		/**
@@ -95,21 +95,21 @@ describe('class PointFacade', () => {
 		expect(pointFacade.getTrapsAt(13, 20)).toEqual([trapMocks[0]]);
 		expect(pointFacade.getTrapsAt(1, 1)).toEqual([trapMocks[1]]);
 
-		expect(pointFacade.getDropsAt(1, 1)).toEqual([]);
-		expect(pointFacade.getDropsAt(2, 10)).toEqual([dropMocks[0]]);
-		expect(pointFacade.getDropsAt(0, 0)).toEqual([dropMocks[1]]);
+		expect(pointFacade.getLootAt(1, 1)).toEqual([]);
+		expect(pointFacade.getLootAt(2, 10)).toEqual([dropMocks[0]]);
+		expect(pointFacade.getLootAt(0, 0)).toEqual([dropMocks[1]]);
 
 		expect(blockedSet.has(10, 10)).toBe(true);
 		expect(pointFacade.getCreaturesAt(10, 10)).toEqual([creatureMocks[2]]);
 		expect(pointFacade.getTrapsAt(10, 10)).toEqual([trapMocks[2]]);
-		expect(pointFacade.getDropsAt(10, 10)).toEqual([dropMocks[2]]);
+		expect(pointFacade.getLootAt(10, 10)).toEqual([dropMocks[2]]);
 
 		// NOTE: The methods can be called with anything having {x:number, y:number}.
 		// However, it's awkward using game data. This is why we're using a facade in the first place!
 		expect(blockedSet.has(10, 10)).toBe(true);
 		expect(pointFacade.getCreaturesAt(trapMocks[2])).toEqual([creatureMocks[2]]);
 		expect(pointFacade.getTrapsAt(creatureMocks[2].hexagons[0])).toEqual([trapMocks[2]]);
-		expect(pointFacade.getDropsAt({ x: 10, y: 10 })).toEqual([dropMocks[2]]);
+		expect(pointFacade.getLootAt({ x: 10, y: 10 })).toEqual([dropMocks[2]]);
 
 		// NOTE: In typical config, traps and drops are not blocking (i.e., they can be walked on).
 		expect(blockedSet.has(1, 1)).toBe(false);
@@ -133,11 +133,11 @@ describe('class PointFacade', () => {
 	let getTrapBlockedPoints = (t) => [];
 
 	let drops = [];
-	let getDrops = () => [];
+	let getLoot = () => [];
 	const getNothingFromDrop = (drop) => [];
 	const getDropPoints = (drop) => [{ x: drop.x, y: drop.y }];
-	let getDropPassablePoints = (d) => [];
-	let getDropBlockedPoints = (d) => [];
+	let getLootPassablePoints = (d) => [];
+	let getLootBlockedPoints = (d) => [];
 
 	let completeConfig;
 	let incompleteConfig = {};
@@ -165,9 +165,9 @@ describe('class PointFacade', () => {
 			{ x: 1001, y: 1002 },
 			{ x: -1001, y: -1002 },
 		];
-		getDrops = () => drops;
-		getDropPassablePoints = (drop) => [{ x: drop.x, y: drop.y }];
-		getDropBlockedPoints = (drop) => [];
+		getLoot = () => drops;
+		getLootPassablePoints = (drop) => [{ x: drop.x, y: drop.y }];
+		getLootBlockedPoints = (drop) => [];
 
 		completeConfig = {
 			getCreatures,
@@ -176,9 +176,9 @@ describe('class PointFacade', () => {
 			getTraps,
 			getTrapPassablePoints,
 			getTrapBlockedPoints,
-			getDrops,
-			getDropPassablePoints,
-			getDropBlockedPoints,
+			getLoot,
+			getLootPassablePoints,
+			getLootBlockedPoints,
 		};
 
 		incompleteConfig = {
@@ -187,9 +187,9 @@ describe('class PointFacade', () => {
 			getTraps,
 			getTrapPassablePoints,
 			getTrapBlockedPoints,
-			getDrops,
-			getDropPassablePoints,
-			getDropBlockedPoints,
+			getLoot,
+			getLootPassablePoints,
+			getLootBlockedPoints,
 		};
 
 		pointFacade = new PointFacade(completeConfig);
@@ -364,46 +364,44 @@ describe('class PointFacade', () => {
 			});
 		});
 
-		describe('pointFacade.getDropsAt({x, y})', () => {
-			describe('if config.getDropBlockedPoints returns {x, y}', () => {
+		describe('pointFacade.getLootAt({x, y})', () => {
+			describe('if config.getLootBlockedPoints returns {x, y}', () => {
 				test('return [Drop] if {x, y} has Drop', () => {
-					expect(pointFacade.getDropsAt({ x: 1001, y: 1002 })).toEqual([drops[0]]);
-					expect(pointFacade.getDropsAt({ x: -1001, y: -1002 })).toEqual([drops[1]]);
+					expect(pointFacade.getLootAt({ x: 1001, y: 1002 })).toEqual([drops[0]]);
+					expect(pointFacade.getLootAt({ x: -1001, y: -1002 })).toEqual([drops[1]]);
 				});
 				test('return [] if {x, y} has no Drop', () => {
-					expect(pointFacade.getDropsAt({ x: 0, y: 2 })).toEqual([]);
-					expect(pointFacade.getDropsAt({ x: 4, y: 2 })).toEqual([]);
-					expect(pointFacade.getDropsAt({ x: 1000, y: 1002 })).toEqual([]);
-					expect(pointFacade.getDropsAt({ x: 1004, y: 1002 })).toEqual([]);
+					expect(pointFacade.getLootAt({ x: 0, y: 2 })).toEqual([]);
+					expect(pointFacade.getLootAt({ x: 4, y: 2 })).toEqual([]);
+					expect(pointFacade.getLootAt({ x: 1000, y: 1002 })).toEqual([]);
+					expect(pointFacade.getLootAt({ x: 1004, y: 1002 })).toEqual([]);
 				});
 				test('return [Drops] if {x, y} has multiple Drops', () => {
 					drops[1].x = 1001;
 					drops[1].y = 1002;
-					expect(pointFacade.getDropsAt({ x: 1000, y: 1002 })).toEqual([]);
-					expect(pointFacade.getDropsAt({ x: 1001, y: 1002 })).toEqual(drops);
-					expect(pointFacade.getDropsAt({ x: -1001, y: -1002 })).toEqual([]);
+					expect(pointFacade.getLootAt({ x: 1000, y: 1002 })).toEqual([]);
+					expect(pointFacade.getLootAt({ x: 1001, y: 1002 })).toEqual(drops);
+					expect(pointFacade.getLootAt({ x: -1001, y: -1002 })).toEqual([]);
 				});
 			});
-			describe('if config.getDropPassablePoints returns {x, y}', () => {
+			describe('if config.getLootPassablePoints returns {x, y}', () => {
 				test('return [Drop] if {x, y} has Drop', () => {
-					completeConfig.getDropBlockedPoints = getNothingFromDrop;
-					completeConfig.getDropPassablePoints = getDropPoints;
+					completeConfig.getLootBlockedPoints = getNothingFromDrop;
+					completeConfig.getLootPassablePoints = getDropPoints;
 					const pointFacadeDropsArePassable = new PointFacade(completeConfig);
-					expect(pointFacadeDropsArePassable.getDropsAt({ x: 1001, y: 1002 })).toEqual([drops[0]]);
-					expect(pointFacadeDropsArePassable.getDropsAt({ x: -1001, y: -1002 })).toEqual([
-						drops[1],
-					]);
+					expect(pointFacadeDropsArePassable.getLootAt({ x: 1001, y: 1002 })).toEqual([drops[0]]);
+					expect(pointFacadeDropsArePassable.getLootAt({ x: -1001, y: -1002 })).toEqual([drops[1]]);
 				});
 				test('return [] if {x, y} has no Drop', () => {
-					completeConfig.getDropBlockedPoints = getNothingFromDrop;
-					completeConfig.getDropPassablePoints = getDropPoints;
+					completeConfig.getLootBlockedPoints = getNothingFromDrop;
+					completeConfig.getLootPassablePoints = getDropPoints;
 					const pointFacadeDropsArePassable = new PointFacade(completeConfig);
-					expect(pointFacadeDropsArePassable.getDropsAt({ x: 1000, y: 1002 })).toEqual([]);
-					expect(pointFacadeDropsArePassable.getDropsAt({ x: 1004, y: 1002 })).toEqual([]);
+					expect(pointFacadeDropsArePassable.getLootAt({ x: 1000, y: 1002 })).toEqual([]);
+					expect(pointFacadeDropsArePassable.getLootAt({ x: 1004, y: 1002 })).toEqual([]);
 
-					expect(pointFacadeDropsArePassable.getDropsAt({ x: -1002, y: -1002 })).toEqual([]);
-					expect(pointFacadeDropsArePassable.getDropsAt({ x: 1001, y: -1002 })).toEqual([]);
-					expect(pointFacadeDropsArePassable.getDropsAt({ x: 1002, y: -1002 })).toEqual([]);
+					expect(pointFacadeDropsArePassable.getLootAt({ x: -1002, y: -1002 })).toEqual([]);
+					expect(pointFacadeDropsArePassable.getLootAt({ x: 1001, y: -1002 })).toEqual([]);
+					expect(pointFacadeDropsArePassable.getLootAt({ x: 1002, y: -1002 })).toEqual([]);
 				});
 			});
 		});

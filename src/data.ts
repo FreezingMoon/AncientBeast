@@ -22,7 +22,7 @@ export type UnitData = readonly {
 	masteries: CreatureMasteries;
 	animation: { walk_speed: number };
 	type?: string;
-	drop?: { name: string } & Partial<CreatureVitals & CreatureMasteries & { plasma: number }>;
+	loot?: { name: string } & Partial<CreatureVitals & CreatureMasteries & { plasma: number }>;
 	movementType?: Movement;
 	display?: UnitDisplayInfo;
 	set?: 'α' | 'β' | 'Ω' | '';

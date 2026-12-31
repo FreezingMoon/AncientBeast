@@ -5,26 +5,23 @@ import Game from './game';
 import { Point, getPointFacade } from './utility/pointfacade';
 
 /**
- * Drops are a type of creature "buff" collected from a game board hex rather than
+ * Loot is a type of creature "buff" collected from a game board hex rather than
  * being applied by an ability.
  *
  * For "pool" resources such as health and energy, the buff restores those resources
  * as well as increasing their maximum values.
  *
- * Each creature has a unique Drop that is added to their location hex when they
- * die.
+ * A creature's loot is added to its location hex when it dies.
  *
- * Another creature entering the same hex as the Drop can pick it up, altering its
+ * Another creature entering the same hex as the loot can pick it up, altering its
  * stats (alterations) and/or restoring health/energy.
  *
  * Other rules:
- * - Multiple Drops can stack on a single creature, either the same Drop multiple
- *   times or different Drops from multiple creatures.
- * - Drops currently do NOT expire.
- * - Drops currently cannot be removed by other abilities.
- * - Drops are essentially permanent although this may change in the future.
+ * - Multiple loot bonuses can stack on a creature, including repeated pickups.
+ * - Loot currently does NOT expire and cannot be removed by other abilities.
+ * - Loot bonuses are essentially permanent although this may change in the future.
  */
-export type DropDefinition = {
+export type LootDefinition = {
 	name: string;
 	energy?: number;
 	movement?: number;
@@ -47,20 +44,20 @@ export type DropDefinition = {
 	plasma?: number;
 };
 
-export type DropAlterations = Omit<DropDefinition, 'name'>;
+export type LootAlterations = Omit<LootDefinition, 'name'>;
 
-export class Drop {
+export class Loot {
 	id: number;
 	name: string;
 	game: Game;
 	pos: Point;
-	alterations: DropAlterations;
+	alterations: LootAlterations;
 	pickedUp: boolean;
 
 	display: SpriteHandle;
 
-	constructor(name: string, alterations: DropAlterations, x: number, y: number, game: Game) {
-		this.id = game.dropId++;
+	constructor(name: string, alterations: LootAlterations, x: number, y: number, game: Game) {
+		this.id = game.lootId++;
 		this.name = name;
 		this.game = game;
 		this.pos = {
@@ -70,16 +67,16 @@ export class Drop {
 		this.alterations = alterations;
 
 		getPointFacade()
-			.getDropsAt(this)
-			.forEach((drop) => drop.destroy());
-		this.game.drops.push(this);
+			.getLootAt(this)
+			.forEach((loot) => loot.destroy());
+		this.game.loot.push(this);
 
 		this.display = game.gameEngine.add.sprite(
 			this.hex.displayPos.x + 45,
 			this.hex.displayPos.y + 15,
 			this.name,
 			undefined,
-			game.grid.dropGroup,
+			game.grid.lootGroup,
 		);
 		this.display.alpha = 0;
 		this.display.setOrigin(0.5, 0.5);
@@ -106,7 +103,7 @@ export class Drop {
 		game.log('%CreatureName' + creature.id + '% picks up ' + this.name + ':');
 		creature.hint(this.name, 'msg_effects');
 
-		creature.dropCollection.push(this);
+		creature.lootCollection.push(this);
 
 		creature.updateAlteration();
 
@@ -150,8 +147,8 @@ export class Drop {
 	}
 
 	pickupAnimAndDestroy() {
-		const { dropGroup, creatureGroup } = this.game.grid;
-		dropGroup.remove(this.display, false);
+		const { lootGroup, creatureGroup } = this.game.grid;
+		lootGroup.remove(this.display, false);
 		creatureGroup.add(this.display);
 
 		const tween = this.game.gameEngine
@@ -167,7 +164,7 @@ export class Drop {
 
 	destroy() {
 		this.display?.destroy();
-		this.game.drops = this.game.drops.filter((drop) => drop !== this);
+		this.game.loot = this.game.loot.filter((loot) => loot !== this);
 	}
 
 	get x() {

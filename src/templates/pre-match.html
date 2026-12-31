@@ -96,7 +96,7 @@
 									</div>
 									<div class="gameOption gameOption--compact" id="abilityUpgrades" data-selected-label="3x">
 										<span class="gameOption__icon" aria-hidden="true">🎖️</span>
-										<h2 title="Ability Upgrades">Upgs</h2>
+										<h2 title="Ability Upgrades">Stars</h2>
 										<select class="gameOption__select" id="abilityUpgradesSelect" name="abilityUpgrades" aria-label="Ability Upgrades">
 											<option value="0">Enabled</option>
 											<option value="1">1x</option>
@@ -150,17 +150,17 @@
 											<option value="1">[1]</option>
 										</select>
 									</div>
-									<div class="gameOption gameOption--compact" id="drops" data-selected-label="Enabled">
+									<div class="gameOption gameOption--compact" id="loot" data-selected-label="Enabled">
 										<span class="gameOption__icon" aria-hidden="true">🍒</span>
-										<h2 title="Drops">Drops</h2>
-										<select class="gameOption__select" id="dropsSelect" name="drops" aria-label="Drops">
+										<h2 title="Loot">Loot</h2>
+										<select class="gameOption__select" id="lootSelect" name="loot" aria-label="Loot">
 											<option value="1" selected>Enabled</option>
 											<option value="0">Disabled</option>
 										</select>
 									</div>
 									<div class="gameOption gameOption--compact" id="timePool" data-selected-label="∞">
 										<span class="gameOption__icon" aria-hidden="true">⏱️</span>
-										<h2 title="Time Pools (minutes)">Time</h2>
+										<h2 title="Time Pools (minutes)">Clock</h2>
 										<select class="gameOption__select" id="timePoolSelect" name="timePool" aria-label="Time Pools (minutes)">
 											<option value="-1" selected>∞</option>
 											<option value="30">30m</option>
@@ -201,6 +201,44 @@
 							</div>
 							<div id="start"><button type="submit"></button><span>Start</span></div>
 						</form>
+					</div>
+					<div id="prematch-hotkeys" class="framed-modal__wrapper hide" role="dialog" aria-modal="true" aria-labelledby="prematch-hotkeys-title" aria-hidden="true">
+						<div class="framed-modal framed-modal--hotkeys">
+							<div class="framed-modal__return">
+								<button type="button" class="close-button" aria-label="Close hotkeys"></button>
+							</div>
+							<div class="hotkeys-inner">
+								<h2 id="prematch-hotkeys-title">Pre-match Hotkeys</h2>
+								<div class="hotkeys-columns">
+									<div class="hotkeys-column">
+										<h3>Settings</h3>
+										<ul class="hotkeys-list">
+											<li><span class="shortcut">M</span> Mode</li>
+											<li><span class="shortcut">P</span> Plasma</li>
+											<li><span class="shortcut">S</span> Stars</li>
+											<li><span class="shortcut">T</span> Turn</li>
+											<li><span class="shortcut">D</span> Demo</li>
+											<li><span class="shortcut">U</span> Units</li>
+											<li><span class="shortcut">L</span> Loot</li>
+											<li><span class="shortcut">C</span> Clock</li>
+										</ul>
+									</div>
+									<div class="hotkeys-column">
+										<h3>Menu</h3>
+										<ul class="hotkeys-list">
+											<li><span class="shortcut">1–4</span> Cycle Player Slots</li>
+											<li><span class="shortcut">Enter / Space</span> Start Match</li>
+											<li><span class="shortcut">G</span> Gargo Companion</li>
+											<li><span class="shortcut">Ctrl+Space</span> Switch Background</li>
+											<li><span class="shortcut">Shift+F / F11</span> Fullscreen</li>
+											<li><span class="shortcut">`</span> Toggle Droid Slots</li>
+											<li><span class="shortcut">? or /</span> Toggle Hotkeys</li>
+											<li><span class="shortcut">Esc</span> Close Hotkeys</li>
+										</ul>
+									</div>
+								</div>
+							</div>
+						</div>
 					</div>
 				</div>
 				<div id="fullscreen" class="button">

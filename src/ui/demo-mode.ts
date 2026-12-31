@@ -221,6 +221,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 		// Reading/typing in the Swampler companion counts as being at the menu:
 		// never light the demo fuse while it is open.
 		$j('.companion-overlay').filter(':visible').length === 0 &&
+		$j('#prematch-hotkeys:not(.hide)').length === 0 &&
 		$j('#gameSetupContainer').is(':visible');
 
 	const clearFuseTimer = () => {
@@ -369,7 +370,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 					return;
 				}
 				// The companion is part of the menu screen: talking to it (its
-				// inputs and toggle, the pre-match Swampler, or C/O/Escape while it
+				// inputs and toggle, the pre-match Swampler, or G/O/Escape while it
 				// is open) must reach it instead of raising this prompt.
 				const target = event.target instanceof Element ? event.target : null;
 				if (target?.closest('.companion-overlay, #contribute')) {
@@ -377,7 +378,7 @@ export function installDemoMode(game: Game, options: DemoModeOptions) {
 				}
 				if (
 					event instanceof KeyboardEvent &&
-					(event.code === 'KeyC' ||
+					(event.code === 'KeyG' ||
 						event.code === 'KeyO' ||
 						(event.code === 'Escape' && $j('.companion-overlay').filter(':visible').length > 0))
 				) {

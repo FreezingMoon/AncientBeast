@@ -30,7 +30,7 @@ export const batmadillo: Unit = {
 		sonic: 20,
 		mental: 20,
 	},
-	drop: {
+	loot: {
 		name: 'change',
 		health: 10,
 		energy: 3,

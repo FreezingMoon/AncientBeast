@@ -30,7 +30,7 @@ export const cyberWolf: Unit = {
 		sonic: 4,
 		mental: 7,
 	},
-	drop: {
+	loot: {
 		name: 'fang',
 		offense: 10,
 		defense: 5,

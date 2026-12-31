@@ -6,8 +6,8 @@ import { Hex } from './utility/hex';
 import { disperseBadBreathCloudsAt } from './vfx/bad-breath';
 import Game from './game';
 import * as arrayUtils from './utility/arrayUtils';
-import { Drop, DropDefinition } from './drop';
-import { ensureCardboard, ensureDropTexture, isTextureReady } from './assets';
+import { Loot, LootDefinition } from './loot';
+import { ensureCardboard, ensureLootTexture, isTextureReady } from './assets';
 import { Point, getPointFacade } from './utility/pointfacade';
 import { Effect } from './effect';
 import {
@@ -248,7 +248,7 @@ export class Creature {
 	realm: Realm;
 	animation: { walk_speed: number };
 	display: UnitDisplayInfo;
-	drop: DropDefinition;
+	loot: LootDefinition;
 	deathAnimationType?: CreatureDeathAnimationType;
 	_movementType: Movement;
 	/** Set from the unit's `afterimages` flag in `data/units.ts`. */
@@ -264,7 +264,7 @@ export class Creature {
 	hasWait: boolean;
 	travelDist: number;
 	effects: Array<Effect>;
-	dropCollection: Pick<Drop, 'name' | 'alterations'>[];
+	lootCollection: Pick<Loot, 'name' | 'alterations'>[];
 	protectedFromFatigue: boolean;
 	turnsActive: number;
 	private _nextGameTurnActive: number;
@@ -338,7 +338,7 @@ export class Creature {
 			temp: boolean;
 			// These are properties that might not exists on all creatures
 			type?: CreatureType;
-			drop?: DropDefinition;
+			loot?: LootDefinition;
 			display?: UnitDisplayInfo;
 			movementType?: Movement;
 			// This depends on player._summonCreaturesWithMaterializationSickness
@@ -362,12 +362,12 @@ export class Creature {
 		this.realm = obj.realm;
 		this.animation = obj.animation;
 		this.display = obj.display;
-		this.drop = obj.drop;
-		// A unit only leaves its drop behind when it dies, which can be many turns
+		this.loot = obj.loot;
+		// A unit only leaves its loot behind when it dies, which can be many turns
 		// away — so the pickup art is fetched here, while there is still time for
 		// it to land, rather than being part of the match preload.
-		if (obj.drop) {
-			ensureDropTexture(obj.drop.name);
+		if (obj.loot) {
+			ensureLootTexture(obj.loot.name);
 		}
 		this._movementType = 'normal';
 		this.temp = obj.temp;
@@ -388,7 +388,7 @@ export class Creature {
 		this.hasWait = false;
 		this.travelDist = 0;
 		this.effects = [];
-		this.dropCollection = [];
+		this.lootCollection = [];
 		this.protectedFromFatigue = this.isDarkPriest() ? true : false;
 		// Safety net for a unit that reaches the board without a placement preview
 		// to trigger its own cardboard load — the Dark Priest builds its temp
@@ -640,8 +640,8 @@ export class Creature {
 			}
 		});
 
-		// Pickup drop
-		this.pickupDrop();
+		// Pick up loot
+		this.pickupLoot();
 		if (!(this as CreatureRuntimeFlags).hideFromQueue) {
 			this.hint(this.name, 'creature_name');
 		}
@@ -2372,7 +2372,7 @@ export class Creature {
 	updateAlteration() {
 		this.stats = { ...this.baseStats };
 
-		const buffDebuffArray = [...this.effects, ...this.dropCollection];
+		const buffDebuffArray = [...this.effects, ...this.lootCollection];
 
 		buffDebuffArray.forEach((buff) => {
 			$j.each(buff.alterations, (key, value) => {
@@ -2392,9 +2392,9 @@ export class Creature {
 				if (typeof value == 'number') {
 					this.stats[key] += value;
 				}
-				if (key == 'movement' && !(buff instanceof Drop)) {
-					// Only restore movement points for effects, not drops
-					// Drops have their own explicit restoration logic in drop.ts
+				if (key == 'movement' && !(buff instanceof Loot)) {
+					// Only restore movement points for effects, not loot.
+					// Loot has its own explicit restoration logic in loot.ts.
 					this.remainingMove += value;
 				}
 
@@ -2519,19 +2519,19 @@ export class Creature {
 			});
 		}
 
-		// Drop item
-		if (game.unitDrops == 1 && this.drop) {
+		// Leave loot behind.
+		if (game.unitDrops == 1 && this.loot) {
 			const offsetX = this.player.flipped ? this.x - this.size + 1 : this.x;
-			const { name, ...alterations } = this.drop;
-			new Drop(name, alterations, offsetX, this.y, game);
-			// If a creature is already standing on the drop hex (e.g. in the BRB scenario
+			const { name, ...alterations } = this.loot;
+			new Loot(name, alterations, offsetX, this.y, game);
+			// If a creature is already standing on the loot hex (e.g. in the BRB scenario
 			// where the goo trap was overwritten and Gumble dies under them), give them
-			// the drop immediately rather than waiting for movement.
-			const dropHex = game.hexAt(offsetX, this.y);
-			if (dropHex) {
-				const occupant = dropHex.creature;
+			// the loot immediately rather than waiting for movement.
+			const lootHex = game.hexAt(offsetX, this.y);
+			if (lootHex) {
+				const occupant = lootHex.creature;
 				if (occupant && occupant !== this && !occupant.dead) {
-					occupant.pickupDrop();
+					occupant.pickupLoot();
 				}
 			}
 		}
@@ -2731,13 +2731,13 @@ export class Creature {
 		return this.creatureSprite?.isXrayed ?? false;
 	}
 
-	pickupDrop() {
+	pickupLoot() {
 		getPointFacade()
-			.getDropsAt(this)
-			.forEach((drop) => {
-				if (!drop.pickedUp) {
-					drop.pickup(this);
-					drop.pickedUp = true; // Prevent multiple pickups
+			.getLootAt(this)
+			.forEach((loot) => {
+				if (!loot.pickedUp) {
+					loot.pickup(this);
+					loot.pickedUp = true; // Prevent multiple pickups
 				}
 			});
 	}
@@ -3609,7 +3609,7 @@ class CreatureSprite {
 		} | null> = [];
 		for (const refCreature of refCreatures) {
 			const refSprite = (refCreature as Creature)?.sprite;
-			// Trap/drop reveal markers are `{sprite, grp}` stand-ins without a
+			// Trap/loot reveal markers are `{sprite, grp}` stand-ins without a
 			// `Creature` behind them; use the sprite's own key so the trap art
 			// resolves instead of the obstructor's texture.
 			const refKey =
@@ -4022,7 +4022,7 @@ class CreatureSprite {
 			const localX = Number(sprite?.x ?? 0);
 			const localY = Number(sprite?.y ?? 0);
 			// Only the sprite's own parent may convert its local point: the
-			// fallback group is a stand-in for trap/drop refs (the shared
+			// fallback group is a stand-in for trap/loot refs (the shared
 			// creatureGroup), whose space the sprite coordinates are not in.
 			const candidates = [sprite?.parent ?? fallbackParent] as Array<
 				| {
@@ -4076,7 +4076,7 @@ class CreatureSprite {
 				entry,
 				ratioX: safeRatioX,
 				ratioY: safeRatioY,
-				// Trap/drop stand-in refs (see HexGrid.xray) fade the obstructor
+				// Trap/loot stand-in refs (see HexGrid.xray) fade the obstructor
 				// only: their real sprites render behind it, so fading reveals
 				// them in place instead of painting their colours onto the unit.
 				fadeOnly: (refCreature as unknown as { xrayFadeOnly?: unknown })?.xrayFadeOnly === true,
@@ -4162,7 +4162,7 @@ class CreatureSprite {
 		}
 
 		const XRAY_OVERLAP_OPACITY = 0.2;
-		// Fade-only refs (traps/drops) keep the obstructor far more present than
+		// Fade-only refs (traps/loot) keep the obstructor far more present than
 		// creature xray: at full coverage it drops only to this floor, and
 		// semi-transparent trap overlays fade it proportionally less.
 		const XRAY_FADE_ONLY_OPACITY = 0.5;
@@ -4195,7 +4195,7 @@ class CreatureSprite {
 				if (placed.fadeOnly) {
 					// Reveal in place: keep the obstructor's colours, drop its
 					// alpha toward the fade-only floor in proportion to the
-					// strongest covering trap/drop pixel (texture × sprite
+					// strongest covering trap/loot pixel (texture × sprite
 					// alpha), so the real sprite behind shows through a unit
 					// that is still clearly there.
 					const coverage = (fadeCoverage[y * otw + x] ?? 0) / 255;
@@ -4228,7 +4228,7 @@ class CreatureSprite {
 				}
 				// Overlay composite: the revealed unit's cardboard modulates the
 				// faded obstructor instead of punching a flat translucent hole.
-				// (Fade-only trap/drop refs took their own branch above.)
+				// (Fade-only trap/loot refs took their own branch above.)
 				// Multiply turned every semi-transparent shadow pixel (black,
 				// low alpha) into solid black regardless of its alpha, so the
 				// active unit's shadow stamped an awkward dark box. Overlay

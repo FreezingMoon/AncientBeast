@@ -30,7 +30,7 @@ export const goldenWyrm: Unit = {
 		sonic: 15,
 		mental: 15,
 	},
-	drop: {
+	loot: {
 		name: 'lemon',
 		energy: 15,
 		movement: 1,

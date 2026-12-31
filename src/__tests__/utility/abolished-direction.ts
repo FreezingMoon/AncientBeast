@@ -35,7 +35,7 @@ function buildGrid() {
 		channels: { hex: { emit() {}, on() {} } },
 		metaPowersState: { executeMonster: false },
 		traps: [],
-		drops: [],
+		loot: [],
 	};
 	(grid as any).forEachHex = (fn: any) => hexes.forEach((r) => r.forEach(fn));
 	(grid as any).atLeastOneTarget = () => true;

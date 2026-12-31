@@ -30,7 +30,7 @@ export const headless: Unit = {
 		sonic: 8,
 		mental: 0,
 	},
-	drop: {
+	loot: {
 		name: 'yellow pepper',
 		health: 3,
 		regrowth: 2,

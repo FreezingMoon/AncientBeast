@@ -30,7 +30,7 @@ export const abolished: Unit = {
 		sonic: 6,
 		mental: 8,
 	},
-	drop: {
+	loot: {
 		name: 'radish',
 		health: 1,
 		burn: 5,

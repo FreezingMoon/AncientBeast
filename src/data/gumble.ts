@@ -30,7 +30,7 @@ export const gumble: Unit = {
 		sonic: 12,
 		mental: 4,
 	},
-	drop: {
+	loot: {
 		name: 'cherry',
 		health: 1,
 		energy: 1,

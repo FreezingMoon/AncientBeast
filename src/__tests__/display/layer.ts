@@ -55,7 +55,7 @@ describe('board layer tree', () => {
 
 		expect(displayOrder).toEqual([
 			'gridGroup',
-			'dropGrp',
+			'lootGrp',
 			'infernalSmokeGrp',
 			'creaturesGrp',
 			'healthIndicatorUiGrp',
@@ -114,7 +114,7 @@ describe('depth bands', () => {
 	});
 
 	test('bands are ordered back to front', () => {
-		const bands = ['TRAP_GROUND', 'EFFECT_UNDER_UNITS', 'UNITS', 'DROPS', 'TRAP_VOLUMETRIC'];
+		const bands = ['TRAP_GROUND', 'EFFECT_UNDER_UNITS', 'UNITS', 'LOOT', 'TRAP_VOLUMETRIC'];
 		const depths = bands.map((band, i) => getDepthAtBand(0, band as never, i));
 		expect([...depths].sort((a, b) => a - b)).toEqual(depths);
 	});

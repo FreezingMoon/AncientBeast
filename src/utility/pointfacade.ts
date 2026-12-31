@@ -1,5 +1,5 @@
 import { Creature } from '../creature';
-import { Drop } from '../drop';
+import { Loot } from '../loot';
 import { hashOffsetCoords as hash } from './const';
 import { Trap } from './trap';
 
@@ -17,9 +17,9 @@ type PointFacadeConfig = {
 	getTrapPassablePoints: (trap: Trap) => Point[];
 	getTrapBlockedPoints: (trap: Trap) => Point[];
 
-	getDrops: () => Drop[];
-	getDropPassablePoints: (drop: Drop) => Point[];
-	getDropBlockedPoints: (drop: Drop) => Point[];
+	getLoot: () => Loot[];
+	getLootPassablePoints: (loot: Loot) => Point[];
+	getLootBlockedPoints: (loot: Loot) => Point[];
 };
 
 class PointSet {
@@ -72,8 +72,8 @@ export class PointFacade {
 				blockedSet.add(hash(point));
 			}
 		}
-		for (const d of this.config.getDrops()) {
-			for (const point of this.config.getDropBlockedPoints(d)) {
+		for (const d of this.config.getLoot()) {
+			for (const point of this.config.getLootBlockedPoints(d)) {
 				blockedSet.add(hash(point));
 			}
 		}
@@ -121,7 +121,7 @@ export class PointFacade {
 			);
 	}
 
-	getDropsAt(point: Point | Creature | Point[] | number, y = 0) {
+	getLootAt(point: Point | Creature | Point[] | number, y = 0) {
 		const config = this.config;
 
 		const points: Set<number> = normalize(point, y, this.config).reduce((s, p) => {
@@ -131,11 +131,11 @@ export class PointFacade {
 		const hasPoint = (p: Point) => points.has(hash(p));
 
 		return config
-			.getDrops()
+			.getLoot()
 			.filter(
 				(d) =>
-					config.getDropBlockedPoints(d).some(hasPoint) ||
-					config.getDropPassablePoints(d).some(hasPoint),
+					config.getLootBlockedPoints(d).some(hasPoint) ||
+					config.getLootPassablePoints(d).some(hasPoint),
 			);
 	}
 }
@@ -162,14 +162,14 @@ function getMissingConfigRequirements(config: PointFacadeConfig): string[] {
 		missing.push('getTrapBlockedPoints(trap:Trap) => Point[]');
 	}
 
-	if (!config.getDrops) {
-		missing.push('getDrops() => Drop[]');
+	if (!config.getLoot) {
+		missing.push('getLoot() => Loot[]');
 	}
-	if (!config.getDropPassablePoints) {
-		missing.push('getDropPassablePoints(drop:Drop) => Point[]');
+	if (!config.getLootPassablePoints) {
+		missing.push('getLootPassablePoints(loot:Loot) => Point[]');
 	}
-	if (!config.getDropBlockedPoints) {
-		missing.push('getDropBlockedPoints(drop:Drop) => Point[]');
+	if (!config.getLootBlockedPoints) {
+		missing.push('getLootBlockedPoints(loot:Loot) => Point[]');
 	}
 
 	return missing;

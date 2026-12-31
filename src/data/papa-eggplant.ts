@@ -38,7 +38,7 @@ export const papaEggplant: Unit = {
 			title: 'Small Version',
 			desc: 'Spawns a little hungry eggplant that chases nearest foe and then attacks.',
 			info: 'Grows into an adult if it kills two foes.',
-			upgrade: 'Needs only one kill or drop.',
+			upgrade: 'Needs only one kill or loot pickup.',
 		},
 		{
 			title: 'Having Dinner',

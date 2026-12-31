@@ -30,7 +30,7 @@ export const swineThug: Unit = {
 		sonic: 2,
 		mental: 2,
 	},
-	drop: {
+	loot: {
 		name: 'meat',
 		health: 15,
 		endurance: 3,

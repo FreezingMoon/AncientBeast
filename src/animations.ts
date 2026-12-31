@@ -1771,7 +1771,7 @@ export class Animations {
 
 		game.onStepIn(creature, hex, opts);
 
-		creature.pickupDrop();
+		creature.pickupLoot();
 
 		if (opts.callbackStepIn) {
 			opts.callbackStepIn(hex);
@@ -1820,7 +1820,7 @@ export class Animations {
 		creature.healthShow();
 
 		creature.hexagons.forEach(() => {
-			creature.pickupDrop();
+			creature.pickupLoot();
 		});
 
 		game.grid.orderCreatureZ();

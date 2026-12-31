@@ -156,7 +156,7 @@ export type CreatureSnapshot = {
 	abilities: AbilitySnapshot[];
 	// Effects
 	effects: number[]; // effect ids owned by this creature
-	// Drops
+	// Legacy snapshot field name for the creature's loot.
 	dropCollection: { name: string; alterations: Record<string, any> }[];
 	// Additional state
 	isDelayed: boolean;
@@ -185,7 +185,7 @@ export type TrapSnapshot = {
 	effects: number[]; // effect ids owned by this trap
 };
 
-export type DropSnapshot = {
+export type LootSnapshot = {
 	id: number;
 	name: string;
 	x: number;
@@ -270,7 +270,7 @@ export type GameSnapshot = {
 	bloodCount: number;
 	trapId: number;
 	effectId: number;
-	dropId: number;
+	dropId: number; // Legacy snapshot field name.
 	// Meta powers
 	metaPowersState: {
 		executeMonster: boolean;
@@ -287,7 +287,7 @@ export type GameSnapshot = {
 	players: PlayerSnapshot[];
 	creatures: CreatureSnapshot[];
 	traps: TrapSnapshot[];
-	drops: DropSnapshot[];
+	drops: LootSnapshot[];
 	effects: EffectSnapshot[];
 	queue: number[];
 	queuedEvents: QueueEventSnapshot[];

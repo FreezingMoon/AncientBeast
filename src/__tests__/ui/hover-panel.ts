@@ -57,7 +57,7 @@ function makeGame(owner: ReturnType<typeof makeCreature>) {
 	return {
 		grid: { hexes: [[homeHex]] },
 		creatures: [owner],
-		drops: [],
+		loot: [],
 		traps: [],
 		badBreathClouds: [],
 	} as unknown as Game;

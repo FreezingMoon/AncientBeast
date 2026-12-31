@@ -30,7 +30,7 @@ export const missCreeper: Unit = {
 		sonic: 7,
 		mental: 18,
 	},
-	drop: {
+	loot: {
 		name: 'tentacle',
 		regrowth: 5,
 		initiative: 8,

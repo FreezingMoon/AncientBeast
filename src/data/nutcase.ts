@@ -30,7 +30,7 @@ export const nutcase: Unit = {
 		sonic: 4,
 		mental: 2,
 	},
-	drop: {
+	loot: {
 		name: 'nut',
 		defense: 6,
 		pierce: 2,

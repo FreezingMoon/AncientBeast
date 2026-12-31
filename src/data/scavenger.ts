@@ -30,7 +30,7 @@ export const scavenger: Unit = {
 		sonic: 6,
 		mental: 6,
 	},
-	drop: {
+	loot: {
 		name: 'feather',
 		initiative: 15,
 		movement: 1,

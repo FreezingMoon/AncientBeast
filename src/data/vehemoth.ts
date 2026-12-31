@@ -30,7 +30,7 @@ export const vehemoth: Unit = {
 		sonic: 4,
 		mental: 15,
 	},
-	drop: {
+	loot: {
 		name: 'snow flake',
 		meditation: 5,
 		frost: 10,

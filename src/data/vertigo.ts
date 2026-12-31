@@ -36,7 +36,7 @@ export const vertigo: Unit = {
 	ability_info: [
 		{
 			title: 'Pestilence Bug',
-			desc: 'All drops within 4 hexagons range are being picked at the beginning of turn.',
+			desc: 'All loot within 4 hexagons range is picked up at the beginning of turn.',
 			info: '',
 		},
 		{

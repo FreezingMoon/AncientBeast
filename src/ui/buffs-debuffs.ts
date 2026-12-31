@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import $j from 'jquery';
-import { Drop } from '../drop';
+import { Loot } from '../loot';
 
 type ModifierKind = 'buff' | 'debuff' | 'neutral';
 
@@ -12,7 +12,7 @@ type ModifierSource = {
 type CreatureLike = {
 	baseStats?: any;
 	effects: { name?: string; alterations?: any }[];
-	dropCollection: { name?: string; alterations?: any }[];
+	lootCollection: { name?: string; alterations?: any }[];
 	stats?: any;
 };
 
@@ -46,13 +46,13 @@ export function getBuffDebuffSources(
 	const numericSources = new Map<string, { kind: ModifierKind; source: string; value: number }>();
 	const nonNumericSources: ModifierSource[] = [];
 
-	[...creature.effects, ...creature.dropCollection].forEach((modifier) => {
+	[...creature.effects, ...creature.lootCollection].forEach((modifier) => {
 		if (!modifier.alterations || !(statKey in modifier.alterations)) {
 			return;
 		}
 
 		const value = modifier.alterations[statKey];
-		const source = modifier instanceof Drop ? modifier.name : modifier.name || 'Unknown';
+		const source = modifier instanceof Loot ? modifier.name : modifier.name || 'Unknown';
 
 		if (typeof value === 'number') {
 			if (value === 0) {

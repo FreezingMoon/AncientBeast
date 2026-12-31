@@ -315,7 +315,7 @@ export class HexGrid {
 	hexesGroup: any;
 	displayHexesGroup: any;
 	overlayHexesGroup: any;
-	dropGroup: any;
+	lootGroup: any;
 	creatureGroup: any;
 	/**
 	 * A sibling of {@link creatureGroup} holding Infernal's smoke. Smoke is
@@ -431,7 +431,7 @@ export class HexGrid {
 		this.hexesGroup = layers.hexesGroup;
 		this.displayHexesGroup = layers.displayHexesGroup;
 		this.overlayHexesGroup = layers.overlayHexesGroup;
-		this.dropGroup = layers.dropGroup;
+		this.lootGroup = layers.lootGroup;
 		this.creatureGroup = layers.creatureGroup;
 		// Behind the creatures so smoke never draws over a unit, but not a child of
 		// any creature group, so it does not travel with one.
@@ -1948,7 +1948,7 @@ export class HexGrid {
 				}
 				game.UI.hoverPanel.isOverCreature = true;
 			} else if (!game.botController?.isBotTurn()) {
-				// Drops, traps and clouds get a hover panel of their own (#2206)
+				// Loot, traps and clouds get a hover panel of their own (#2206)
 				game.UI.hoverPanel.showHex(hex);
 			}
 
@@ -2136,20 +2136,20 @@ export class HexGrid {
 		const hoveredTrap =
 			hoveredTrapSprites.length > 0 ||
 			this.game.traps.some((trap) => trap.x === hex.x && trap.y === hex.y);
-		const hoveredDropSprites = (this.game.drops ?? [])
-			.filter((drop) => drop.x === hex.x && drop.y === hex.y && !drop.pickedUp)
-			.map((drop) => drop.display)
+		const hoveredLootSprites = (this.game.loot ?? [])
+			.filter((loot) => loot.x === hex.x && loot.y === hex.y && !loot.pickedUp)
+			.map((loot) => loot.display)
 			.filter((sprite) => sprite.active && typeof sprite.getBounds === 'function');
-		const hoveredDrop = hoveredDropSprites.length > 0 || Boolean(hex.drop);
-		const hoveredRevealSprites = [...hoveredTrapSprites, ...hoveredDropSprites];
+		const hoveredLoot = hoveredLootSprites.length > 0 || Boolean(hex.loot);
+		const hoveredRevealSprites = [...hoveredTrapSprites, ...hoveredLootSprites];
 		const hoveredRevealCreature = hoveredCreature instanceof Creature ? hoveredCreature : undefined;
 		const hoveredNonActiveCreature =
 			hoveredCreature && hoveredCreature !== activeCreature ? hoveredCreature : undefined;
 
 		// Exception 1/2: reveal hovered non-active target when no ability is selected.
-		// Skip when a trap/drop is also on the hex — Exception 3 handles that case
+		// Skip when a trap or loot is also on the hex — Exception 3 handles that case
 		// and must also xray the creature standing on the trap.
-		if (hoveredNonActiveCreature && noAbilitySelected && !hoveredTrap && !hoveredDrop) {
+		if (hoveredNonActiveCreature && noAbilitySelected && !hoveredTrap && !hoveredLoot) {
 			hoveredNonActiveCreature.hexagons.forEach((hoveredHex) =>
 				hoveredHex.ghostOverlap(hoveredNonActiveCreature),
 			);
@@ -2158,8 +2158,8 @@ export class HexGrid {
 			return;
 		}
 
-		// Exception 3: reveal hovered traps and drops regardless of movement reachability.
-		if (hoveredTrap || hoveredDrop) {
+		// Exception 3: reveal hovered traps and loot regardless of movement reachability.
+		if (hoveredTrap || hoveredLoot) {
 			if (hoveredRevealCreature) {
 				hoveredRevealCreature.hexagons.forEach((hoveredHex) =>
 					hoveredHex.ghostOverlap(hoveredRevealCreature),
@@ -2177,10 +2177,10 @@ export class HexGrid {
 				return {
 					sprite,
 					grp: this.creatureGroup,
-					// Trap/drop sprites render behind creatures, so the xray must
+					// Trap/loot sprites render behind creatures, so the xray must
 					// only fade the obstructor to reveal the real sprite showing
 					// through. Blending its snapshot colours onto the obstructor
-					// (as creature refs do) paints flames/a drop onto the unit in
+					// (as creature refs do) paints flames/loot onto the unit in
 					// front — the trap looked like it was burning Uncle Fungus.
 					xrayFadeOnly: true,
 				} as unknown as Creature;
@@ -2203,7 +2203,7 @@ export class HexGrid {
 					return;
 				}
 
-				// Always xray a creature sitting directly on the hovered trap/drop hex
+				// Always xray a creature sitting directly on the hovered trap/loot hex
 				// (its sprite bounds may not intersect the trap sprite, e.g. tall Abolished
 				// standing on a small bonfire flame).
 				const isOnTrapHex =
@@ -2680,7 +2680,7 @@ export class HexGrid {
 				hex.creature.clearXrayImmediately();
 			}
 
-			if (hex.drop) {
+			if (hex.loot) {
 				return;
 			}
 
@@ -2921,13 +2921,13 @@ export class HexGrid {
 	orderCreatureZ() {
 		const creatures = this.game.creatures;
 		const traps = this.game.traps;
-		const drops = this.game.drops;
+		const loot = this.game.loot;
 
 		for (let y = 0, leny = this.hexes.length; y < leny; y++) {
 			let groundTrapIndex = 0;
 			let underEffectIndex = 0;
 			let unitIndex = 0;
-			let dropIndex = 0;
+			let lootIndex = 0;
 			let overEffectIndex = 0;
 			let volumetricTrapIndex = 0;
 
@@ -3007,9 +3007,9 @@ export class HexGrid {
 				}
 			}
 
-			for (let i = 0, len = drops.length; i < len; i++) {
-				if (drops[i] && drops[i].y == y && drops[i].display) {
-					this.assignSpriteDepthBand(drops[i].display, y, 'DROPS', dropIndex++);
+			for (let i = 0, len = loot.length; i < len; i++) {
+				if (loot[i] && loot[i].y == y && loot[i].display) {
+					this.assignSpriteDepthBand(loot[i].display, y, 'LOOT', lootIndex++);
 				}
 			}
 
@@ -3038,7 +3038,7 @@ export class HexGrid {
 		// honoured now, so the direction is stated explicitly instead.
 		sortLayerByDepth(this.trapGroup);
 		sortLayerByDepth(this.creatureGroup);
-		sortLayerByDepth(this.dropGroup);
+		sortLayerByDepth(this.lootGroup);
 		sortLayerByDepth(this.trapOverGroup);
 	}
 

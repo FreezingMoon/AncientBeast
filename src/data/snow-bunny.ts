@@ -30,7 +30,7 @@ export const snowBunny: Unit = {
 		sonic: 0,
 		mental: 0,
 	},
-	drop: {
+	loot: {
 		name: 'carrot',
 		health: 4,
 		energy: 2,

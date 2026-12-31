@@ -73,10 +73,10 @@ function approximateLandingPos(
 
 /**
  * Returns true when any hex along the push path (from target outward by
- * `steps` increments) contains a drop – meaning an enemy being pushed there
+ * `steps` increments) contains loot – meaning an enemy being pushed there
  * would pick it up.
  */
-function pathHasDrop(
+function pathHasLoot(
 	controller: BotController,
 	target: Hex,
 	bunnyX: number,
@@ -93,7 +93,7 @@ function pathHasDrop(
 		const x = Math.round(target.x + stepX * i);
 		const y = Math.round(target.y + stepY * i);
 		const h = controller.game.grid.hexAt(x, y);
-		if (h?.drop) return true;
+		if (h?.loot) return true;
 	}
 	return false;
 }
@@ -227,8 +227,8 @@ function scoreBlowingWind(hex: Hex, activeCreature: Creature, controller: BotCon
 			}
 		});
 
-		// Penalise if any hex along the push path has a drop (enemy picks it up)
-		if (pathHasDrop(controller, hex, activeCreature.x, activeCreature.y, pushDist)) {
+		// Penalise loot along the push path (the enemy picks it up).
+		if (pathHasLoot(controller, hex, activeCreature.x, activeCreature.y, pushDist)) {
 			score -= 150;
 		}
 

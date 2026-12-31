@@ -30,7 +30,7 @@ export const swampler: Unit = {
 		sonic: 3,
 		mental: 1,
 	},
-	drop: {
+	loot: {
 		name: 'water lily',
 		energy: 5,
 		meditation: 5,

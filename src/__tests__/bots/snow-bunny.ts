@@ -117,7 +117,7 @@ const makeController = ({
 	game: {
 		activeCreature,
 		creatures: [activeCreature, ...creatures],
-		drops,
+		loot: drops,
 		grid: {
 			hexes: [Array(16).fill(null)],
 			hexAt,

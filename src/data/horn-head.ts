@@ -30,7 +30,7 @@ export const hornHead: Unit = {
 		sonic: 10,
 		mental: 0,
 	},
-	drop: {
+	loot: {
 		name: 'hook',
 		offense: 4,
 		movement: 1,

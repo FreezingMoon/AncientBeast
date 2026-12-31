@@ -1560,7 +1560,7 @@ export default class BotController {
 	/**
 	 * Scores a hex for a retreating creature.
 	 * Prefers hexes far from enemies, sheltered behind allied units,
-	 * and close to uncollected drops.
+	 * and close to uncollected loot.
 	 */
 	scoreRetreatHex(hex: Hex): number {
 		const activeCreature = this.game.activeCreature;
@@ -1584,10 +1584,10 @@ export default class BotController {
 			).length;
 		score += adjacentAllyCount * 50;
 
-		// Reward proximity to uncollected drops
-		const nearestDrop = this.closestDistanceToDrop(hex);
-		if (nearestDrop < Number.POSITIVE_INFINITY) {
-			score += Math.max(0, 10 - nearestDrop) * 20;
+		// Reward proximity to uncollected loot
+		const nearestLoot = this.closestDistanceToLoot(hex);
+		if (nearestLoot < Number.POSITIVE_INFINITY) {
+			score += Math.max(0, 10 - nearestLoot) * 20;
 		}
 
 		// Retreating units are already injured; heavily penalize trap exposure.
@@ -1596,13 +1596,13 @@ export default class BotController {
 		return score;
 	}
 
-	closestDistanceToDrop(position: { x: number; y: number }): number {
+	closestDistanceToLoot(position: { x: number; y: number }): number {
 		let shortest = Number.POSITIVE_INFINITY;
-		this.game.drops.forEach((drop) => {
-			if (!drop || drop.pickedUp) {
+		this.game.loot.forEach((loot) => {
+			if (!loot || loot.pickedUp) {
 				return;
 			}
-			const dist = Math.abs(position.x - drop.x) + Math.abs(position.y - drop.y);
+			const dist = Math.abs(position.x - loot.x) + Math.abs(position.y - loot.y);
 			shortest = Math.min(shortest, dist);
 		});
 		return shortest;

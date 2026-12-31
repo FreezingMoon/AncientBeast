@@ -30,7 +30,7 @@ export const bountyHunter: Unit = {
 		sonic: 5,
 		mental: 8,
 	},
-	drop: {
+	loot: {
 		name: 'pouch',
 		meditation: 6,
 		initiative: 4,

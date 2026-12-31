@@ -1041,7 +1041,7 @@ describe('Creature', () => {
 			] as unknown as Creature['hexagons'];
 			creature.updateHealth = jest.fn();
 			creature.healthShow = jest.fn();
-			creature.pickupDrop = jest.fn();
+			creature.pickupLoot = jest.fn();
 			creature.hint = jest.fn();
 
 			creature.summon();

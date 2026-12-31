@@ -30,7 +30,7 @@ export const infernal: Unit = {
 		sonic: 4,
 		mental: 0,
 	},
-	drop: {
+	loot: {
 		name: 'apple',
 		health: 10,
 		energy: 5,

@@ -30,7 +30,7 @@ export const knightmare: Unit = {
 		sonic: 5,
 		mental: 15,
 	},
-	drop: {
+	loot: {
 		name: 'milk bottle',
 		health: 5,
 		energy: 5,

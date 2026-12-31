@@ -122,7 +122,7 @@ const makeController = ({
 	getPreferredX: () => 9,
 	isRetreating: (_c: Creature) => false,
 	closestDistanceToEnemy: (_pos: { x: number; y: number }) => 4,
-	closestDistanceToDrop: (_pos: { x: number; y: number }) => 10,
+	closestDistanceToLoot: (_pos: { x: number; y: number }) => 10,
 });
 
 describe('StomperStrategy.isRetreating', () => {

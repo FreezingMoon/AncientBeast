@@ -10,7 +10,7 @@ export { generatedSoundPaths as soundPaths };
  * Load the always-needed assets into the Phaser Game instance, using the URL
  * basename as the Phaser texture key.
  *
- * This is deliberately a short list — hex/frame chrome, drop pickups and the
+ * This is deliberately a short list — hex/frame chrome, loot pickups and the
  * shared unit sprites. Per-unit cardboards, backgrounds, artwork and avatars are
  * *not* here: they are fetched on demand (see {@link loadTexture}) so a match only
  * pays for the units it actually shows. See issue #678.
@@ -236,15 +236,15 @@ export function ensureCardboardReady(key: string): Promise<void> {
 }
 
 /**
- * Fetch a drop pickup's art the first time a unit carrying it is created.
+ * Fetch a loot pickup's art the first time a unit carrying it is created.
  *
- * Drops are only ever spawned when a unit dies, so a match that ends without
+ * Loot is only spawned when a unit dies, so a match that ends without
  * losses never touches them. Warming when the unit appears leaves the whole
- * round between the request and the drop actually hitting the board.
+ * round between the request and the loot actually hitting the board.
  *
- * @param key drop texture key, i.e. the file basename (`fried chicken`)
+ * @param key loot texture key, i.e. the file basename (`fried chicken`)
  */
-export function ensureDropTexture(key: string): void {
+export function ensureLootTexture(key: string): void {
 	loadTexture(key, `drops/${key}`);
 }
 

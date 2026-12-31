@@ -44,7 +44,7 @@ export type SandboxPlacement =
 export type SandboxBehavior = 'stationary' | 'bot' | 'move-toward-caster';
 export type SandboxRestoration = 'none' | 'after-turn' | 'after-defeat';
 
-export interface SandboxDropRequest {
+export interface SandboxLootRequest {
 	fillBoard: boolean;
 	count?: number;
 }
@@ -82,8 +82,8 @@ export interface ParsedSandboxScenario {
 	starterCount?: number;
 	/** Restrict generic starter units to this creature level. */
 	starterLevel?: number;
-	/** Drop pickups to scatter/fill across the combat location, when requested. */
-	drops?: SandboxDropRequest;
+	/** Loot pickups to scatter/fill across the combat location, when requested. */
+	loot?: SandboxLootRequest;
 	/** Fire (scorched-ground) traps to scatter/fill across the combat location. */
 	traps?: SandboxTrapRequest;
 	placement: SandboxPlacement;
@@ -136,7 +136,7 @@ interface CompanionUnitInfo {
 	size?: number;
 	vitals?: Record<string, number>;
 	masteries?: Record<string, number>;
-	drop?: { name?: string; [key: string]: number | string | undefined };
+	loot?: { name?: string; [key: string]: number | string | undefined };
 	ability_info?: Array<{ title?: string; desc?: string; info?: string; upgrade?: string }>;
 }
 
@@ -690,7 +690,7 @@ export class CompanionView {
 		// Explicit question about a named unit ("tell me about Asher",
 		// "what are Asher's abilities?", "how do I counter Asher?").
 		if (
-			/\b(tell|show|describe|explain|about|who is|abilities|stats?|counters?|weakness|strong against|drops?)\b/.test(
+			/\b(tell|show|describe|explain|about|who is|abilities|stats?|counters?|weakness|strong against|drops?|loot)\b/.test(
 				lowerText,
 			)
 		) {
@@ -750,39 +750,39 @@ export class CompanionView {
 			lines.push(`\nAbilities:\n${abilities.join('\n')}`);
 		}
 		lines.push(
-			u.drop?.name
-				? `\nDrop: ${u.drop.name} — ${this.formatDropAlterations(u.drop)}. When ${
+			u.loot?.name
+				? `\nLoot: ${u.loot.name} — ${this.formatLootAlterations(u.loot)}. When ${
 						u.name
-				  } dies (with unit drops on), it leaves this behind; the creature that picks it up gains these bonuses for good.`
-				: `\nDrop: ${u.name} currently has no drop — nothing is left behind when it dies.`,
+				  } dies (with loot enabled), it leaves this behind; the creature that picks it up gains these bonuses for good.`
+				: `\nLoot: ${u.name} currently leaves no loot when it dies.`,
 		);
 		lines.push(`\nAsk about another unit by name, or say "show me the units" for the full roster.`);
 		return lines.join('\n');
 	}
 
-	private formatDropAlterations(drop: NonNullable<CompanionUnitInfo['drop']>): string {
+	private formatLootAlterations(loot: NonNullable<CompanionUnitInfo['loot']>): string {
 		const parts: string[] = [];
-		for (const [key, val] of Object.entries(drop)) {
+		for (const [key, val] of Object.entries(loot)) {
 			if (key !== 'name' && typeof val === 'number')
 				parts.push(`${val >= 0 ? '+' : ''}${val} ${key}`);
 		}
 		return parts.join(', ');
 	}
 
-	private describeUnitDrop(u: CompanionUnitInfo): string {
-		if (!u.drop?.name) {
-			return `${u.name} currently has no drop, so nothing is left behind when it dies. Ask me "show me the drops" to see which units do leave one.`;
+	private describeUnitLoot(u: CompanionUnitInfo): string {
+		if (!u.loot?.name) {
+			return `${u.name} currently leaves no loot when it dies. Ask me "show me the loot" to see which units do.`;
 		}
-		return `${u.name}'s drop: ${u.drop.name} — ${this.formatDropAlterations(u.drop)}. When ${
+		return `${u.name}'s loot: ${u.loot.name} — ${this.formatLootAlterations(u.loot)}. When ${
 			u.name
-		} dies (with unit drops on), it leaves this on its hex; any creature that picks it up gains these bonuses permanently — health, energy, endurance, movement and plasma are also restored/applied right away on pickup.`;
+		} dies (with loot enabled), it leaves this on its hex; any creature that picks it up gains these bonuses permanently — health, energy, endurance, movement and plasma are also restored/applied right away on pickup.`;
 	}
 
-	private dropsListText(): string {
+	private lootListText(): string {
 		const sinRealms = new Set(['A', 'E', 'G', 'L', 'P', 'S', 'W']);
 		const sinUnits = this.companionUnits().filter((u) => u.realm && sinRealms.has(u.realm));
-		const withDrops = sinUnits
-			.filter((u) => !!u.drop?.name)
+		const withLoot = sinUnits
+			.filter((u) => !!u.loot?.name)
 			.slice()
 			.sort(
 				(a, b) =>
@@ -790,22 +790,22 @@ export class CompanionView {
 					(Number(a.level) || 99) - (Number(b.level) || 99) ||
 					a.name.localeCompare(b.name),
 			);
-		const lines = withDrops.map((u) => {
-			const drop = u.drop as NonNullable<CompanionUnitInfo['drop']>;
-			return `• ${u.name} (${u.realm}${u.level}) — ${drop.name}: ${this.formatDropAlterations(
-				drop,
+		const lines = withLoot.map((u) => {
+			const loot = u.loot as NonNullable<CompanionUnitInfo['loot']>;
+			return `• ${u.name} (${u.realm}${u.level}) — ${loot.name}: ${this.formatLootAlterations(
+				loot,
 			)}`;
 		});
 		return [
-			`Drops are pickups left on the hex where a unit dies (with unit drops on for the match). A creature that picks one up gains the listed bonuses permanently; health, energy, endurance, movement and plasma also apply right away on pickup.`,
+			`Loot consists of pickups left on the hex where a unit dies (with loot enabled for the match). A creature that picks one up gains the listed bonuses permanently; health, energy, endurance, movement and plasma also apply right away on pickup.`,
 			'',
-			`${withDrops.length} of the ${sinUnits.length} units currently have a drop:`,
+			`${withLoot.length} of the ${sinUnits.length} units currently leave loot:`,
 			'',
 			...lines,
 			'',
 			`The other ${
-				sinUnits.length - withDrops.length
-			} units currently have no drop, so nothing is left behind when they die. Ask about any unit by name — like "Asher's drop" — for its own drop.`,
+				sinUnits.length - withLoot.length
+			} units currently leave no loot when they die. Ask about any unit by name — like "Asher's loot" — for its own loot.`,
 		].join('\n');
 	}
 
@@ -1859,12 +1859,12 @@ export class CompanionView {
 					scenario.starterLevel ? `level ${scenario.starterLevel} ` : ''
 				}units`,
 			);
-		if (scenario.drops)
+		if (scenario.loot)
 			lines.push(
-				`• Drops: ${
-					scenario.drops.fillBoard
+				`• Loot: ${
+					scenario.loot.fillBoard
 						? 'fill the combat location (every empty hex)'
-						: `${scenario.drops.count ?? 12} scattered across empty hexes`
+						: `${scenario.loot.count ?? 12} scattered across empty hexes`
 				}`,
 			);
 		if (scenario.traps)
@@ -1908,7 +1908,7 @@ export class CompanionView {
 			!scenario.starterCreature &&
 			!scenario.starterRandom &&
 			!scenario.starterCount &&
-			!scenario.drops &&
+			!scenario.loot &&
 			!scenario.traps
 		) {
 			this.addAssistantMessage(
@@ -2014,10 +2014,12 @@ export class CompanionView {
 			/(sandbox|scenario|surround|stationary|infinite energy|no cooldown|dummies|free[-\s]?play|each (?:player|team) starts?|every player|all players|next to|beside|in the center|at the center|enemies|enemy|opponents|opponent|\b2\s*(?:v|vs\.?|versus|on)\s*2\b|\b1\s*(?:v|vs\.?|versus|on)\s*1\b|players?\s+(?:starts?|begins?|gets?)\b[^.!?\n]*\bwith\b|(?:starts?|begins?)\s+with\b[^.!?\n]*\b(?:units?|creatures?|beasts?)\b|\b(?:each|every|all|both)\s+(?:players?|teams?)\b[^.!?\n]*\b(?:has|have|having|gets?|given|starts?|begins?)\b|\bplayers?\s+(?:has|have|having)\b)/.test(
 				text,
 			) ||
-			/\b(?:fill|filled|cover|covered|scatter|spawn|place|put|add|full of)\b[^.\n]{0,80}\bdrops?\b/.test(
+			/\b(?:fill|filled|cover|covered|scatter|spawn|place|put|add|full of)\b[^.\n]{0,80}\b(?:drops?|loot)\b/.test(
 				text,
 			) ||
-			/\bdrops?\b[^.\n]{0,80}\b(?:everywhere|all over|board|arena|location|hex)/.test(text) ||
+			/\b(?:drops?|loot)\b[^.\n]{0,80}\b(?:everywhere|all over|board|arena|location|hex)/.test(
+				text,
+			) ||
 			/\btraps?\b[^.!?\n]{0,80}\b(?:everywhere|all over|fill|cover|scatter|place|spawn|board|arena|location|hex|amount|medium|small|large)\b/.test(
 				text,
 			) ||
@@ -2027,10 +2029,10 @@ export class CompanionView {
 			/\b(?:fire|flame|lava|burning|bonfire|scorched(?:-ground)?)\s+traps?\b/.test(text)
 		) {
 			void this.handleSandboxRequest(message);
-		} else if (unitMatch && /\bdrops?\b/.test(text)) {
-			this.addAssistantMessage(this.describeUnitDrop(unitMatch));
-		} else if (/\bdrops?\b/.test(text)) {
-			this.addAssistantMessage(this.dropsListText());
+		} else if (unitMatch && /\b(?:drops?|loot)\b/.test(text)) {
+			this.addAssistantMessage(this.describeUnitLoot(unitMatch));
+		} else if (/\b(?:drops?|loot)\b/.test(text)) {
+			this.addAssistantMessage(this.lootListText());
 		} else if (unitMatch) {
 			this.addAssistantMessage(this.describeUnit(unitMatch));
 		} else if (/(creature|roster|browser|units?|beasts?)/.test(text)) {
@@ -2320,7 +2322,7 @@ interface SandboxUnitDataEntry {
 	size?: number;
 	type?: string;
 	playable?: unknown;
-	drop?: { name: string } & Record<string, unknown>;
+	loot?: { name: string } & Record<string, unknown>;
 	ability_info?: Array<{ title?: string }>;
 }
 
@@ -2768,22 +2770,24 @@ export function parseSandboxScenario(message: string): ParsedSandboxScenario {
 	}
 
 	const starterCreature = starterUnit ? sandboxUnitRef(starterUnit) : undefined;
-	const dropIntent =
-		/\b(?:fill|filled|cover|covered|scatter|spawn|place|put|add|full of)\b[^.\n]*\b(?:drops?|pickups?)\b/.test(
+	const lootIntent =
+		/\b(?:fill|filled|cover|covered|scatter|spawn|place|put|add|full of)\b[^.\n]*\b(?:drops?|loot|pickups?)\b/.test(
 			text,
 		) ||
-		/\b(?:drops?|pickups?)\b[^.\n]*(?:everywhere|all over|board|arena|location|hex)/.test(text);
-	const dropFill =
+		/\b(?:drops?|loot|pickups?)\b[^.\n]*(?:everywhere|all over|board|arena|location|hex)/.test(
+			text,
+		);
+	const lootFill =
 		/\b(?:fill|filled|cover|covered|everywhere|all over|whole board|entire board|whole arena|entire arena|combat location|every hex|all hex(?:es)?|each hex)\b/.test(
 			text,
 		);
-	const dropCounts = sandboxFindCounts(text, 'drops?|pickups?');
-	const dropCount = dropCounts[0] ? Math.min(200, Math.max(1, dropCounts[0].value)) : undefined;
-	const drops: SandboxDropRequest | undefined = dropIntent
-		? { fillBoard: dropFill, count: dropCount }
+	const lootCounts = sandboxFindCounts(text, 'drops?|loot|pickups?');
+	const lootCount = lootCounts[0] ? Math.min(200, Math.max(1, lootCounts[0].value)) : undefined;
+	const loot: SandboxLootRequest | undefined = lootIntent
+		? { fillBoard: lootFill, count: lootCount }
 		: undefined;
-	const pureDrops =
-		!!drops && !casterUnit && !starterCreature && !starterRandom && !hasExplicitTargets;
+	const pureLoot =
+		!!loot && !casterUnit && !starterCreature && !starterRandom && !hasExplicitTargets;
 	const trapIntent =
 		/\btraps?\b/.test(text) &&
 		(/\b(?:fill|filled|cover|covered|scatter|spawn|place|put|add|start|have|has|with)\b[^.\n]*\btraps?\b/.test(
@@ -2823,21 +2827,21 @@ export function parseSandboxScenario(message: string): ParsedSandboxScenario {
 	const pureStarter = (!!starterCreature || starterRandom || !!starterCount) && !hasExplicitTargets;
 	return {
 		caster:
-			pureStarter || pureDrops || pureTraps
+			pureStarter || pureLoot || pureTraps
 				? undefined
 				: casterUnit
 				? sandboxUnitRef(casterUnit)
 				: undefined,
-		targets: pureStarter || pureDrops || pureTraps ? [] : targets,
-		targetCount: pureStarter || pureDrops || pureTraps ? 0 : targetCount,
-		targetName: pureStarter || pureDrops || pureTraps ? undefined : targetUnit?.name,
-		targetLevel: pureStarter || pureDrops || pureTraps ? undefined : targetLevel,
+		targets: pureStarter || pureLoot || pureTraps ? [] : targets,
+		targetCount: pureStarter || pureLoot || pureTraps ? 0 : targetCount,
+		targetName: pureStarter || pureLoot || pureTraps ? undefined : targetUnit?.name,
+		targetLevel: pureStarter || pureLoot || pureTraps ? undefined : targetLevel,
 		gameMode,
 		starterCreature,
 		starterRandom: starterRandom || undefined,
 		starterCount,
 		starterLevel,
-		drops,
+		loot,
 		traps,
 		placement,
 		placementSpecified,
@@ -2886,10 +2890,10 @@ export async function executeSandboxScenario(
 		!scenario.starterCreature &&
 		!scenario.starterRandom &&
 		!scenario.starterCount &&
-		!scenario.drops &&
+		!scenario.loot &&
 		!scenario.traps
 	)
-		throw new Error('no caster, starter creature, drops or traps were named');
+		throw new Error('no caster, starter creature, loot or traps were named');
 	if (game?.multiplayer) throw new Error('sandbox scenarios can only be built in a local match');
 	await waitForSandboxGame(game);
 
@@ -2966,7 +2970,7 @@ export async function executeSandboxScenario(
 
 	// move-toward-caster targets march on their own turns: walk the shortest
 	// reachable route toward the caster (spending real movement points, so
-	// traps and drops along the way apply) and end the turn once done.
+	// traps and loot along the way apply) and end the turn once done.
 	const sandboxMarchTowardCaster = (creature: any) => {
 		const skipTurn = () => {
 			try {
@@ -3355,20 +3359,20 @@ export async function executeSandboxScenario(
 			// keep going: one failed summon should not sink the whole sandbox
 		}
 	}
-	let placedDropCount = 0;
+	let placedLootCount = 0;
 	let availableDropHexes = 0;
-	if (scenario.drops) {
-		const { Drop } = await import('../drop');
+	if (scenario.loot) {
+		const { Loot } = await import('../loot');
 		const definitions: Array<{ name: string } & Record<string, unknown>> = [
 			...new Map<string, { name: string } & Record<string, unknown>>(
 				(game.creatureData ?? [])
 					.filter(
-						(unit: any) => unit?.drop?.name && unit?.playable && SANDBOX_SIN_REALMS.has(unit.realm),
+						(unit: any) => unit?.loot?.name && unit?.playable && SANDBOX_SIN_REALMS.has(unit.realm),
 					)
-					.map((unit: any) => [unit.drop.name, unit.drop] as const),
+					.map((unit: any) => [unit.loot.name, unit.loot] as const),
 			).values(),
 		];
-		if (!definitions.length) throw new Error('no drop definitions are available in this match');
+		if (!definitions.length) throw new Error('no loot definitions are available in this match');
 		await Promise.race([
 			Promise.all(
 				definitions.map(
@@ -3387,7 +3391,7 @@ export async function executeSandboxScenario(
 			(creature.hexagons ?? []).forEach((hex: any) => occupiedHexes.add(`${hex.x},${hex.y}`));
 		});
 		const existingDropHexes = new Set(
-			(game.drops ?? []).map((drop: any) => `${drop.pos.x},${drop.pos.y}`),
+			(game.loot ?? []).map((loot: any) => `${loot.pos.x},${loot.pos.y}`),
 		);
 		const emptyHexes = allHexes.filter((hex: any) => {
 			const key = `${hex.x},${hex.y}`;
@@ -3400,7 +3404,7 @@ export async function executeSandboxScenario(
 		});
 		availableDropHexes = emptyHexes.length;
 		let chosenHexes = emptyHexes;
-		if (!scenario.drops.fillBoard) {
+		if (!scenario.loot.fillBoard) {
 			chosenHexes = [...emptyHexes];
 			for (let i = chosenHexes.length - 1; i > 0; i--) {
 				const j = Math.floor(Math.random() * (i + 1));
@@ -3408,19 +3412,19 @@ export async function executeSandboxScenario(
 				chosenHexes[i] = chosenHexes[j];
 				chosenHexes[j] = temp;
 			}
-			chosenHexes = chosenHexes.slice(0, scenario.drops.count ?? 12);
+			chosenHexes = chosenHexes.slice(0, scenario.loot.count ?? 12);
 		}
 		chosenHexes.forEach((hex: any, index: number) => {
 			const definition = definitions[index % definitions.length];
 			const { name, ...alterations } = definition;
 			try {
-				new Drop(name, { ...alterations }, hex.x, hex.y, game);
-				placedDropCount++;
+				new Loot(name, { ...alterations }, hex.x, hex.y, game);
+				placedLootCount++;
 			} catch {
 				// keep going: one failed pickup should not sink the whole sandbox
 			}
 		});
-		if (!placedDropCount) throw new Error('no empty hexes were available for the requested drops');
+		if (!placedLootCount) throw new Error('no empty hexes were available for the requested loot');
 		game.unitDrops = 1;
 	}
 
@@ -3447,7 +3451,7 @@ export async function executeSandboxScenario(
 		});
 		const existingTrapHexes = new Set((game.traps ?? []).map((trap: any) => `${trap.x},${trap.y}`));
 		const existingDropHexes = new Set(
-			(game.drops ?? []).map((drop: any) => `${drop.pos.x},${drop.pos.y}`),
+			(game.loot ?? []).map((loot: any) => `${loot.pos.x},${loot.pos.y}`),
 		);
 		const emptyHexes = allHexes.filter((hex: any) => {
 			const key = `${hex.x},${hex.y}`;
@@ -3533,7 +3537,7 @@ export async function executeSandboxScenario(
 		!casterCreature &&
 		!starterCreatures.length &&
 		!placedNames.length &&
-		!placedDropCount &&
+		!placedLootCount &&
 		!placedTrapCount
 	)
 		throw new Error('no room could be found for the requested units');
@@ -3725,13 +3729,13 @@ export async function executeSandboxScenario(
 			} placement): ${placedNames.join(', ')}.`,
 		);
 	}
-	if (scenario.drops) {
+	if (scenario.loot) {
 		lines.push(
-			`• Drops: ${placedDropCount} drop pickups placed ${
-				scenario.drops.fillBoard
+			`• Loot: ${placedLootCount} pickups placed ${
+				scenario.loot.fillBoard
 					? `on every empty hex of the combat location (${availableDropHexes} available)`
 					: `across the combat location (${availableDropHexes} empty hexes available)`
-			}, cycling through creature drops.`,
+			}, cycling through creature loot.`,
 		);
 	}
 	if (scenario.traps) {
@@ -3808,6 +3812,7 @@ export function bindPreMatchCompanionEntry(): void {
 	if (!preMatchCompanionHotkeysBound) {
 		preMatchCompanionHotkeysBound = true;
 		window.addEventListener('keydown', (event) => {
+			if (event.defaultPrevented) return;
 			const gameState = (window as unknown as { G?: { gameState?: string } }).G?.gameState;
 			if (gameState === 'playing') return;
 			const view = getCompanionView({ persona: 'swampler', mode: 'pre-match' });
@@ -3815,7 +3820,15 @@ export function bindPreMatchCompanionEntry(): void {
 				if (view.isOpenState()) view.close();
 				return;
 			}
-			if (event.code !== 'KeyC' || event.repeat) return;
+			if (
+				event.code !== 'KeyG' ||
+				event.repeat ||
+				event.ctrlKey ||
+				event.altKey ||
+				event.metaKey ||
+				event.shiftKey
+			)
+				return;
 			const target = event.target as HTMLElement | null;
 			const typing =
 				!!target &&

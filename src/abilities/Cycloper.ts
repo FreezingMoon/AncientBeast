@@ -2206,7 +2206,7 @@ export default (G: Game) => {
 						G.grid.updateDisplay();
 					}
 
-					// Bots flag the destination query so their strategy scores drop hexes
+					// Bots flag the destination query so their strategy scores loot hexes
 					// instead of targets.
 					(ability as CycloperAbilityState)._awaitingApertureDestination = true;
 
@@ -2502,7 +2502,7 @@ export default (G: Game) => {
 						if (typeof target.creatureSprite?.setAlpha === 'function') {
 							target.creatureSprite.setAlpha(0, 0);
 						}
-						target.pickupDrop();
+						target.pickupLoot();
 						G.grid.orderCreatureZ();
 						(G.onCreatureMove as (...args: unknown[]) => void)(target, destination);
 						enforcePowerApertureFacing(target, preservedFacing);

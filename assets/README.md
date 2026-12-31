@@ -42,7 +42,7 @@ warning).
 
 ### On demand
 
-Everything else — per-unit cardboards, drop pickups, match backgrounds, artwork,
+Everything else — per-unit cardboards, loot pickups, match backgrounds, artwork,
 avatars, ability icons — is *not* preloaded. Instead it is fetched the first time
 something needs to draw it:
 
@@ -54,7 +54,7 @@ loadTexture('Abolished', 'units/cardboards/Abolished', () => redraw());
 ```
 
 This is what keeps a match from downloading the whole roster: a game only pays for
-the units, drops and screens it actually shows. Requesting the same key twice is a
+the units, loot and screens it actually shows. Requesting the same key twice is a
 no-op, so callers can be written as if every texture were already there.
 
 The two hot paths are:
@@ -63,7 +63,7 @@ The two hot paths are:
   unit against its cardboard to work out where it will land, so the preview is what
   triggers the download — see `HexGrid#previewCreature`. Dark Priest is the
   exception: every player starts with one, so its variants join the first batch.
-- **Drop pickups** (`assets.ensureDropTexture`). A unit only leaves a drop behind
+- **Loot pickups** (`assets.ensureLootTexture`). A unit only leaves loot behind
   when it dies, so the art is warmed when the unit is created rather than at match
   start.
 

@@ -25,9 +25,9 @@ beforeEach(() => {
 		getTraps: () => [],
 		getTrapPassablePoints: () => [],
 		getTrapBlockedPoints: () => [],
-		getDrops: () => [],
-		getDropPassablePoints: () => [],
-		getDropBlockedPoints: () => [],
+		getLoot: () => [],
+		getLootPassablePoints: () => [],
+		getLootBlockedPoints: () => [],
 	});
 });
 
@@ -41,9 +41,9 @@ function withOccupant(creature: any) {
 		getTraps: () => [],
 		getTrapPassablePoints: () => [],
 		getTrapBlockedPoints: () => [],
-		getDrops: () => [],
-		getDropPassablePoints: () => [],
-		getDropBlockedPoints: () => [],
+		getLoot: () => [],
+		getLootPassablePoints: () => [],
+		getLootBlockedPoints: () => [],
 	});
 }
 

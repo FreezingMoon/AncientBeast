@@ -2,7 +2,7 @@ import $j from 'jquery';
 import { VITALS, MASTERIES } from '../utility/const';
 import { Creature } from '../creature';
 import Game from '../game';
-import type { Drop } from '../drop';
+import type { Loot } from '../loot';
 import type { Ability } from '../ability';
 import { getUrl } from '../assets';
 import { getPlayerColor } from '../player';
@@ -28,7 +28,7 @@ function escapeHtml(text: string): string {
  * The unit/hex hover panel (`#unit-hover-panel`).
  *
  * A single reconciler renders whatever is currently hovered — a creature, or an
- * empty hex holding a drop, trap, Bad Breath cloud or Swampler swamp home — keyed
+ * empty hex holding loot, a trap, Bad Breath cloud or Swampler swamp home — keyed
  * on the target's identity so moving between targets always replaces the content
  * instead of leaving a previous target's widgets (e.g. a swamp home's passive)
  * stranded on screen.
@@ -81,14 +81,14 @@ export class HoverPanel {
 	}
 
 	/**
-	 * Hover panel for an empty hexagon holding a drop, traps or Bad Breath clouds
-	 * (#2206). A drop shows the stats it changes as icons with signed, green or
+	 * Hover panel for an empty hexagon holding loot, traps or Bad Breath clouds
+	 * (#2206). Loot shows the stats it changes as icons with signed, green or
 	 * red values; traps and clouds show the ability that made them.
 	 */
 	showHex(hex: { x: number; y: number }) {
-		const drop = this.game.drops?.find(({ pos }) => pos.x === hex.x && pos.y === hex.y);
+		const loot = this.game.loot?.find(({ pos }) => pos.x === hex.x && pos.y === hex.y);
 		const widgets = [
-			drop ? this._createDropContent(drop) : '',
+			loot ? this._createLootContent(loot) : '',
 			...this._createHexExtras([hex]),
 		].filter(Boolean);
 
@@ -197,8 +197,8 @@ export class HoverPanel {
 		return [...new Set(widgets.filter(Boolean))];
 	}
 
-	_createDropContent(drop: Drop) {
-		return Object.entries(drop.alterations)
+	_createLootContent(loot: Loot) {
+		return Object.entries(loot.alterations)
 			.filter(([, value]) => typeof value === 'number' && value !== 0)
 			.map(([stat, value]: [string, number]) => {
 				const sign = value > 0 ? '+' : '-';

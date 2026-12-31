@@ -9,7 +9,7 @@ jest.setTimeout(120000);
 
 test('snapshot round-trips supported game state', async () => {
 	const { createGame } = await import('./simulation/botgeria');
-	const { Drop } = await import('../drop');
+	const { Loot } = await import('../loot');
 	const { Effect } = await import('../effect');
 	const { Trap } = await import('../utility/trap');
 	const { default: loadSwamplerAbilities } = await import('../abilities/Swampler');
@@ -24,10 +24,10 @@ test('snapshot round-trips supported game state', async () => {
 	);
 	g1.creatures[0].effects.push(effect);
 	effect.triggeredThisChain = true;
-	const boardDrop = new Drop('Snapshot drop', { offense: 2 }, 7, 0, g1);
+	const boardDrop = new Loot('Snapshot drop', { offense: 2 }, 7, 0, g1);
 	boardDrop.id = 12;
 	boardDrop.pickedUp = true;
-	g1.dropId = 13;
+	g1.lootId = 13;
 	new Trap(
 		6,
 		0,
@@ -57,7 +57,7 @@ test('snapshot round-trips supported game state', async () => {
 	g1.creatures[0]._waitedTurn = g1.creatures[0].turnsActive;
 	g1.creatures[0]._hinderedTurn = g1.creatures[0].turnsActive;
 	g1.creatures[0]._nextGameTurnActive = 7;
-	g1.creatures[0].dropCollection = [{ name: 'Snapshot bonus', alterations: { offense: 3 } }];
+	g1.creatures[0].lootCollection = [{ name: 'Snapshot bonus', alterations: { offense: 3 } }];
 	g1.creatures[0].updateAlteration();
 	g1.creatures[0].stats.offense = g1.creatures[0].baseStats.offense + 3;
 	g1.creatures[0].abilities[0].used = true;
@@ -73,6 +73,11 @@ test('snapshot round-trips supported game state', async () => {
 		GameSnapshotSerializer.stringify(g1.serializeSnapshot()),
 	);
 	expect(snapshot.version).toBe(SNAPSHOT_VERSION);
+	expect(snapshot.dropId).toBe(13);
+	expect(snapshot.drops[0].name).toBe('Snapshot drop');
+	expect(snapshot.creatures[0].dropCollection).toEqual([
+		{ name: 'Snapshot bonus', alterations: { offense: 3 } },
+	]);
 
 	const g2: any = await createGame([]);
 	g2.soundsys.setEffectsMuted = () => {};
@@ -92,7 +97,7 @@ test('snapshot round-trips supported game state', async () => {
 	expect(g2.activeCreature.id).toBe(1);
 	expect(g2.players[0].score[1].creature).toBe(g2.creatures[1]);
 	expect(g2.players[0].getScore().deny).toBe(-5);
-	expect(g2.creatures[0].dropCollection).toEqual([
+	expect(g2.creatures[0].lootCollection).toEqual([
 		{ name: 'Snapshot bonus', alterations: { offense: 3 } },
 	]);
 	expect(g2.creatures[0].stats.offense).toBe(g1.creatures[0].stats.offense);
@@ -129,8 +134,8 @@ test('snapshot round-trips supported game state', async () => {
 		alterations: { defense: 2 },
 	});
 	expect(g2.creatures[0].effects).toEqual([g2.effects[0]]);
-	expect(g2.drops).toHaveLength(1);
-	expect(g2.drops[0]).toMatchObject({
+	expect(g2.loot).toHaveLength(1);
+	expect(g2.loot[0]).toMatchObject({
 		id: 12,
 		name: 'Snapshot drop',
 		pos: { x: 7, y: 0 },

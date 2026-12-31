@@ -56,7 +56,7 @@ import { Ability } from './ability';
 import { Effect } from './effect';
 import { GameConfig } from './script';
 import { Trap } from './utility/trap';
-import { Drop } from './drop';
+import { Loot } from './loot';
 import { CreatureType, Realm, UnitData } from './data';
 import { setAudioMode, getAudioMode, loadAudioSettings } from './sound/soundsys';
 import BotController from './bot';
@@ -188,7 +188,7 @@ export default class Game {
 	creatures: Creature[];
 	traps: Trap[];
 	badBreathClouds: any[];
-	drops: Drop[];
+	loot: Loot[];
 	effects: Effect[];
 	activeCreature: Creature | undefined;
 	matchid: string;
@@ -357,7 +357,7 @@ export default class Game {
 
 	trapId?: number;
 	effectId?: number;
-	dropId?: number;
+	lootId?: number;
 	grid?: HexGrid;
 
 	startMatchTime?: Date;
@@ -669,7 +669,7 @@ export default class Game {
 		this.creatures = [];
 		this.traps = [];
 		this.badBreathClouds = [];
-		this.drops = [];
+		this.loot = [];
 		this.effects = [];
 		this.activeCreature = undefined;
 		this.matchid = null;
@@ -999,7 +999,7 @@ export default class Game {
 
 		// Preload only what the board needs before it can be drawn: the hex/frame
 		// chrome, the shared unit sprites, and the background. Per-unit
-		// cardboards, drop pickups and the UI art are fetched on demand — see #678.
+		// cardboards, loot pickups and the UI art are fetched on demand — see #678.
 		assetsUse(phaser);
 
 		// Background
@@ -1221,7 +1221,7 @@ export default class Game {
 		// Reset global counters
 		this.trapId = 0;
 		this.effectId = 0;
-		this.dropId = 0;
+		this.lootId = 0;
 
 		this.grid = new HexGrid({}, this); // Create Hexgrid
 		configurePointFacade({
@@ -1241,9 +1241,9 @@ export default class Game {
 			getTraps: () => this.traps,
 			getTrapPassablePoints: (trap: Trap) => [trap],
 			getTrapBlockedPoints: (_trap) => [],
-			getDrops: () => this.drops,
-			getDropPassablePoints: (drop) => [drop],
-			getDropBlockedPoints: (_drop) => [],
+			getLoot: () => this.loot,
+			getLootPassablePoints: (loot) => [loot],
+			getLootBlockedPoints: (_drop) => [],
 		});
 
 		this.startMatchTime = new Date();
@@ -1260,7 +1260,7 @@ export default class Game {
 		$j('body').addClass('in-game');
 
 		this.players = [];
-		// Drop any leftover creatures/traps/drops/effects from a previous match.
+		// Remove any leftover creatures, traps, loot and effects from a previous match.
 		// createPhaser() above destroyed their Phaser sprites (clearWorld), so these
 		// stale objects would otherwise carry null sprite internals (`this._tweens is
 		// null` in resetBounce) into this setup and crash when nextCreature fires the
@@ -1268,7 +1268,7 @@ export default class Game {
 		this.creatures = [];
 		this.traps = [];
 		this.badBreathClouds = [];
-		this.drops = [];
+		this.loot = [];
 		this.effects = [];
 		const closedPlayerIds = Array.from({ length: gameMode }, (_, playerId) => playerId).filter(
 			(playerId) => this.isPlayerSlotClosed(playerId),
@@ -2632,7 +2632,7 @@ export default class Game {
 
 	/**
 	 * Be careful when using this trigger to apply damage as it can kill a creature
-	 * before it has completed its movement, resulting in incorrect Drop placement
+	 * before it has completed its movement, resulting in incorrect loot placement
 	 * and other bugs. Refer to Impaler Poisonous Vine ability for an example on how
 	 * to delay damage until the end of movement.
 	 *
@@ -3139,12 +3139,12 @@ export default class Game {
 		this.turnThrottle = false;
 		this.turn = 0;
 
-		// Destroy existing traps and drops to avoid invisible remnants after restart.
+		// Destroy existing traps and loot to avoid invisible remnants after restart.
 		this.traps.forEach((trap) => trap.destroy());
-		this.drops.forEach((drop) => drop.destroy());
+		this.loot.forEach((loot) => loot.destroy());
 		this.traps = [];
 		this.badBreathClouds = [];
-		this.drops = [];
+		this.loot = [];
 
 		// Rebuild the channels so UI listeners registered for the previous match do
 		// not accumulate. `BotController` re-subscribes to the fresh `creature`
@@ -3594,9 +3594,9 @@ export default class Game {
 				...(Number.isInteger(a._lastTargetId) ? { _lastTargetId: a._lastTargetId } : {}),
 			})),
 			effects: c.effects.map((e: any) => e.id),
-			dropCollection: c.dropCollection.map((drop: any) => ({
-				name: drop.name,
-				alterations: { ...drop.alterations },
+			dropCollection: c.lootCollection.map((loot: any) => ({
+				name: loot.name,
+				alterations: { ...loot.alterations },
 			})),
 		}));
 
@@ -3623,7 +3623,7 @@ export default class Game {
 				: undefined,
 		}));
 
-		const drops = this.drops.map((d: any) => ({
+		const drops = this.loot.map((d: any) => ({
 			id: d.id,
 			name: d.name,
 			x: d.pos.x,
@@ -3698,7 +3698,7 @@ export default class Game {
 			bloodCount: this.bloodCount,
 			trapId: this.trapId,
 			effectId: this.effectId,
-			dropId: this.dropId,
+			dropId: this.lootId,
 			metaPowersState: { ...this.metaPowersState },
 			configData: this.configData,
 			availableCreatures: this.availableCreatures,
@@ -3794,7 +3794,7 @@ export default class Game {
 		this.bloodCount = snapshot.bloodCount;
 		this.trapId = snapshot.trapId;
 		this.effectId = snapshot.effectId;
-		this.dropId = snapshot.dropId;
+		this.lootId = snapshot.dropId;
 		this.availableCreatures = snapshot.availableCreatures;
 		this.lastSummonedType = snapshot.lastSummonedType;
 		(this as any).plasma_amount = plasmaAmount;
@@ -3908,10 +3908,10 @@ export default class Game {
 				c.effects = cSnap.effects
 					.map((id: number) => this.effects.find((e: any) => e.id === id))
 					.filter(Boolean);
-				c.dropCollection = (cSnap.dropCollection || []).map((drop: any) =>
-					typeof drop === 'string'
-						? { name: drop, alterations: {} }
-						: { name: drop.name, alterations: drop.alterations ?? {} },
+				c.lootCollection = (cSnap.dropCollection || []).map((loot: any) =>
+					typeof loot === 'string'
+						? { name: loot, alterations: {} }
+						: { name: loot.name, alterations: loot.alterations ?? {} },
 				);
 				c.status = cSnap.status;
 				c.health = cSnap.health;
@@ -3940,8 +3940,8 @@ export default class Game {
 		// Reconstruct traps
 		snapshot.traps.forEach((tSnap: any) => this.reconstructTrap(tSnap));
 
-		// Reconstruct drops
-		snapshot.drops.forEach((dSnap: any) => this.reconstructDrop(dSnap));
+		// Reconstruct loot from the legacy snapshot field.
+		snapshot.drops.forEach((dSnap: any) => this.reconstructLoot(dSnap));
 
 		// Reconstruct effects
 		snapshot.effects.forEach((eSnap: any) => this.reconstructEffect(eSnap));
@@ -4018,7 +4018,7 @@ export default class Game {
 		// Restore counters (setup() resets them to 0)
 		this.trapId = snapshot.trapId;
 		this.effectId = snapshot.effectId;
-		this.dropId = snapshot.dropId;
+		this.lootId = snapshot.dropId;
 		this.bloodCount = snapshot.bloodCount;
 		this.turn = snapshot.turn;
 		this.round = snapshot.round;
@@ -4135,12 +4135,12 @@ export default class Game {
 	}
 
 	/**
-	 * Reconstruct a drop from snapshot data. Creates missing drops.
+	 * Reconstruct loot from snapshot data.
 	 */
-	private reconstructDrop(dSnap: any): void {
-		let d = this.drops.find((d: any) => d.id === dSnap.id);
+	private reconstructLoot(dSnap: any): void {
+		let d = this.loot.find((d: any) => d.id === dSnap.id);
 		if (!d) {
-			d = new Drop(dSnap.name, dSnap.alterations, dSnap.x, dSnap.y, this);
+			d = new Loot(dSnap.name, dSnap.alterations, dSnap.x, dSnap.y, this);
 			d.id = dSnap.id;
 			d.pickedUp = dSnap.pickedUp;
 		} else {

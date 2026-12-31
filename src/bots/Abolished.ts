@@ -136,7 +136,7 @@ function scoreFieryTouch(hex: Hex, activeCreature: Creature, controller: BotCont
  * immediately with NEGATIVE_INFINITY. This resolves the bot misuse bug.
  *
  * Retreat mode: escape far from enemies, preferring cover from allies and
- * uncollected drops.
+ * uncollected loot.
  *
  * Aggressive mode: when enough energy exists and multiple enemies cluster
  * nearby, favour positions that set up an immediate Greater Pyre strike.
@@ -176,10 +176,10 @@ function scoreBonfireSpring(hex: Hex, activeCreature: Creature, controller: BotC
 			).length;
 		score += adjacentAllyCount * 80;
 
-		// Drops: collecting health/energy items accelerates recovery
-		const dropDist = controller.closestDistanceToDrop(hex);
-		if (dropDist < Number.POSITIVE_INFINITY) {
-			score += Math.max(0, 8 - dropDist) * 25;
+		// Loot: collecting health/energy items accelerates recovery
+		const lootDist = controller.closestDistanceToLoot(hex);
+		if (lootDist < Number.POSITIVE_INFINITY) {
+			score += Math.max(0, 8 - lootDist) * 25;
 		}
 	} else {
 		// Offensive: check if this landing position places Abolished next to many enemies
@@ -222,10 +222,10 @@ function scoreBonfireSpring(hex: Hex, activeCreature: Creature, controller: BotC
 			score += 40;
 		}
 
-		// Opportunistic drop collection
-		const dropDist = controller.closestDistanceToDrop(hex);
-		if (dropDist < Number.POSITIVE_INFINITY) {
-			score += Math.max(0, 5 - dropDist) * 15;
+		// Opportunistic loot collection
+		const lootDist = controller.closestDistanceToLoot(hex);
+		if (lootDist < Number.POSITIVE_INFINITY) {
+			score += Math.max(0, 5 - lootDist) * 15;
 		}
 
 		// Trap placement value: landing next to a cornered ally (e.g. Dark Priest)
@@ -465,7 +465,7 @@ const AbolishedStrategy: UnitBotStrategy = {
 	 *
 	 * Default (fewer adjacent enemies or low energy):
 	 *   Fiery Touch first   — safely stack Burning Spirit stacks at range.
-	 *   Bonfire Spring next — reposition or collect drops.
+	 *   Bonfire Spring next — reposition or collect loot.
 	 *   Greater Pyre last   — only fires if prerequisites are satisfied.
 	 *
 	 * Burning Spirit (0) is passive and never in the list.

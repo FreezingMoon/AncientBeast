@@ -11,7 +11,7 @@ describe('buffs-debuffs', () => {
 		baseStats: Record<string, number>;
 		stats: Record<string, number>;
 		effects: Array<{ name: string; alterations: Record<string, unknown> }>;
-		dropCollection: Array<{ name: string; alterations: Record<string, unknown> }>;
+		lootCollection: Array<{ name: string; alterations: Record<string, unknown> }>;
 	};
 
 	const createCreature = (overrides: Partial<FakeCreature> = {}): FakeCreature => ({
@@ -26,14 +26,14 @@ describe('buffs-debuffs', () => {
 			movement: 5,
 		},
 		effects: [],
-		dropCollection: [],
+		lootCollection: [],
 		...overrides,
 	});
 
 	test('getBuffDebuffSources uses modifier names for effects and drops', () => {
 		const creature = createCreature({
 			effects: [{ name: 'Mock Offense Buff', alterations: { offense: 5 } }],
-			dropCollection: [{ name: 'Mock Offense Debuff', alterations: { offense: -2 } }],
+			lootCollection: [{ name: 'Mock Offense Debuff', alterations: { offense: -2 } }],
 		});
 
 		expect(getBuffDebuffSources(creature, 'offense')).toEqual([

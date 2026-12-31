@@ -4655,7 +4655,7 @@ export class UI {
 			{
 				cls: 'pickupDrop',
 				emoji: emoji.get('cherries'),
-				title: 'Drops',
+				title: 'Loot',
 			},
 			{
 				cls: 'timebonus',
@@ -6280,7 +6280,7 @@ export class UI {
 				? getCreatureDisplayName(hex.creature)
 				: isSwamplerHome
 				? 'Swamp'
-				: capitalize(hex.drop ? hex.drop.name : hex.coord);
+				: capitalize(hex.loot ? hex.loot.name : hex.coord);
 			const trapOrLocation = capitalize(hex.trap ? hex.trap.name : ui.game.combatLocation);
 			const nameColorClasses =
 				hex.creature && (hex.creature as any).player
@@ -6434,7 +6434,7 @@ export class UI {
 			).some((c: any) => c.hex.x === hex.x && c.hex.y === hex.y);
 			if (
 				hex.creature ||
-				hex.drop ||
+				hex.loot ||
 				hex.trap ||
 				hasCloud ||
 				typeof hex._swamplerHomeOwner === 'number'

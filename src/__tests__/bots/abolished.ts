@@ -118,7 +118,7 @@ const makeController = ({
 	},
 	getStrategyFor: () => undefined,
 	closestDistanceToEnemy: (_pos: { x: number; y: number }) => 5,
-	closestDistanceToDrop: () => Number.POSITIVE_INFINITY,
+	closestDistanceToLoot: () => Number.POSITIVE_INFINITY,
 	isRetreating: isRetreatingFn,
 	getHoldPositionScore: () => 0,
 	getPreferredX: (c: Creature & { player: { flipped: boolean } }) => {

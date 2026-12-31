@@ -189,9 +189,9 @@ beforeEach(() => {
 		getTrapPassablePoints: (_t: any) => [],
 		getTrapBlockedPoints: (_t: any) => [],
 		// @ts-ignore
-		getDrops: () => [],
-		getDropPassablePoints: (_d: any) => [],
-		getDropBlockedPoints: (_d: any) => [],
+		getLoot: () => [],
+		getLootPassablePoints: (_d: any) => [],
+		getLootBlockedPoints: (_d: any) => [],
 	});
 });
 

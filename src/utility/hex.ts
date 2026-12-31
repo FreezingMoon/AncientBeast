@@ -1,6 +1,6 @@
 import $j from 'jquery';
 import { Trap } from './trap';
-import { Drop } from '../drop';
+import { Loot } from '../loot';
 import { Creature } from '../creature';
 import { HexGrid } from './hexgrid';
 import Game from '../game';
@@ -583,18 +583,18 @@ export class Hex {
 	}
 
 	/**
-	 * @deprecated Use new Drop();
+	 * @deprecated Use new Loot();
 	 */
-	set drop(d) {
-		new Drop(d.name, d.alterations, d.x, d.y, d.game);
+	set loot(d) {
+		new Loot(d.name, d.alterations, d.x, d.y, d.game);
 	}
 
 	/**
-	 * @deprecated Use getPointFacade().getDropsAt({x, y});
+	 * @deprecated Use getPointFacade().getLootAt({x, y});
 	 */
-	get drop(): Drop | undefined {
-		const drops = getPointFacade().getDropsAt(this);
-		return drops.length > 0 ? drops[0] : undefined;
+	get loot(): Loot | undefined {
+		const loot = getPointFacade().getLootAt(this);
+		return loot.length > 0 ? loot[0] : undefined;
 	}
 
 	/**
@@ -1104,7 +1104,7 @@ export class Hex {
 		}
 
 		const computedDisplayAlpha =
-			this.displayClasses.match(/showGrid/) && !this.creature && !this.trap && !this.drop
+			this.displayClasses.match(/showGrid/) && !this.creature && !this.trap && !this.loot
 				? 0.25
 				: targetAlpha
 				? 1
@@ -1122,7 +1122,7 @@ export class Hex {
 			: isMoveRange && this.displayClasses.match(/dashed/)
 			? 1
 			: computedDisplayAlpha;
-		if (tutorialBlocksRangeHex && !this.creature && !this.trap && !this.drop) {
+		if (tutorialBlocksRangeHex && !this.creature && !this.trap && !this.loot) {
 			this.display.alpha = 0;
 		}
 		if (this.forcedHidden && !hasCrashingGlobeTarget) {
@@ -1174,7 +1174,7 @@ export class Hex {
 					},
 					this.grid.overlayHexesGroup,
 				);
-				if (this.creature || this.trap || this.drop) {
+				if (this.creature || this.trap || this.loot) {
 					this.coordText.stroke = '#ffffff';
 					this.coordText.strokeThickness = 5;
 				}
@@ -1186,7 +1186,7 @@ export class Hex {
 			this.coordText.destroy();
 		}
 
-		if (tutorialBlocksRangeHex && !this.creature && !this.trap && !this.drop) {
+		if (tutorialBlocksRangeHex && !this.creature && !this.trap && !this.loot) {
 			const outsideHovered =
 				this.grid.selectedHex === this && Boolean(this.overlayClasses.match(/\bhover\b/));
 			if (outsideHovered) {
@@ -1477,13 +1477,13 @@ export class Hex {
 		this.trap?.destroy();
 	}
 
-	//---------DROP FUNCTION---------//
-	pickupDrop(creature) {
-		if (!this.drop) {
+	//---------LOOT FUNCTION---------//
+	pickupLoot(creature) {
+		if (!this.loot) {
 			return;
 		}
 
-		this.drop.pickup(creature);
+		this.loot.pickup(creature);
 	}
 
 	/**

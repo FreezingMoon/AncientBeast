@@ -247,9 +247,9 @@ function scoreDragonFlight(hex: Hex, activeCreature: Creature, controller: BotCo
 			).length;
 		score += adjacentAllyCount * 60;
 
-		const dropDist = controller.closestDistanceToDrop(hex);
-		if (dropDist < Number.POSITIVE_INFINITY) {
-			score += Math.max(0, 6 - dropDist) * 10;
+		const lootDist = controller.closestDistanceToLoot(hex);
+		if (lootDist < Number.POSITIVE_INFINITY) {
+			score += Math.max(0, 6 - lootDist) * 10;
 		}
 
 		return score;
@@ -366,10 +366,10 @@ function scoreDragonFlight(hex: Hex, activeCreature: Creature, controller: BotCo
 		score -= 200;
 	}
 
-	// Drop collection opportunity
-	const dropDist = controller.closestDistanceToDrop(hex);
-	if (dropDist < Number.POSITIVE_INFINITY) {
-		score += Math.max(0, 6 - dropDist) * 10;
+	// Loot collection opportunity
+	const lootDist = controller.closestDistanceToLoot(hex);
+	if (lootDist < Number.POSITIVE_INFINITY) {
+		score += Math.max(0, 6 - lootDist) * 10;
 	}
 
 	return score;

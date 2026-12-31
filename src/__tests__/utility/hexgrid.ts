@@ -318,7 +318,7 @@ describe('HexGrid previewCreature depth banding', () => {
 				activePlayer,
 				creatures: [],
 				traps: [],
-				drops: [],
+				loot: [],
 				gameEngine: {
 					tween,
 					removeTweensFrom,
@@ -348,7 +348,7 @@ describe('HexGrid previewCreature depth banding', () => {
 			},
 			trapGroup: { list: [] },
 			trapOverGroup: { list: [] },
-			dropGroup: { list: [] },
+			lootGroup: { list: [] },
 			getDepthAtBand: HexGrid.prototype.getDepthAtBand,
 			assignSpriteDepthBand: HexGrid.prototype.assignSpriteDepthBand,
 			orderCreatureZ: HexGrid.prototype.orderCreatureZ,
@@ -532,7 +532,7 @@ describe('HexGrid previewCreature lazy cardboard loading', () => {
 				activePlayer,
 				creatures: [],
 				traps: [],
-				drops: [],
+				loot: [],
 				gameEngine: {
 					tween: () => tweenChain,
 					add: {
@@ -561,7 +561,7 @@ describe('HexGrid previewCreature lazy cardboard loading', () => {
 			},
 			trapGroup: { list: [] },
 			trapOverGroup: { list: [] },
-			dropGroup: { list: [] },
+			lootGroup: { list: [] },
 			getDepthAtBand: HexGrid.prototype.getDepthAtBand,
 			assignSpriteDepthBand: HexGrid.prototype.assignSpriteDepthBand,
 			orderCreatureZ: HexGrid.prototype.orderCreatureZ,
@@ -924,7 +924,7 @@ describe('HexGrid xray hover behavior', () => {
 				creatures: [active, blocker, farCreature],
 				UI: { selectedAbility: -1 },
 				traps: [],
-				drops: [
+				loot: [
 					{
 						x: 8,
 						y: 3,
@@ -940,7 +940,7 @@ describe('HexGrid xray hover behavior', () => {
 			y: 3,
 			reachable: true,
 			creature: null,
-			drop: gridMock.game.drops[0],
+			loot: gridMock.game.loot[0],
 			ghostOverlap: jest.fn(),
 		};
 
@@ -1184,7 +1184,7 @@ describe('HexGrid xray hover behavior', () => {
 						getVisualSprites: () => [trapSprite],
 					},
 				],
-				drops: [
+				loot: [
 					{
 						x: 5,
 						y: 4,
@@ -1200,7 +1200,7 @@ describe('HexGrid xray hover behavior', () => {
 			y: 4,
 			reachable: false,
 			creature: null,
-			drop: gridMock.game.drops[0],
+			loot: gridMock.game.loot[0],
 			ghostOverlap: jest.fn(),
 		};
 
@@ -1242,17 +1242,17 @@ describe('HexGrid xray hover behavior', () => {
 		const trapGroup = { id: 'trap-group', list: [] as unknown[] };
 		const trapOverGroup = { id: 'trap-over-group', list: [] as unknown[] };
 		const creatureGroup = { list: [] as unknown[] };
-		const dropGroup = { list: [] as unknown[] };
+		const lootGroup = { list: [] as unknown[] };
 		const gridMock = {
 			hexes: [[{}], [{}]],
 			game: {
 				creatures: [row0Creature, row1Creature],
-				drops: [row0Drop],
+				loot: [row0Drop],
 				traps: [row0Trap],
 			},
 			trapGroup,
 			creatureGroup,
-			dropGroup,
+			lootGroup,
 			trapOverGroup,
 			materialize_overlay: row0Materialize,
 			secondary_overlay: undefined,
@@ -1268,7 +1268,7 @@ describe('HexGrid xray hover behavior', () => {
 		trapGroup.list.push(row0Trap.display, row0TrapUnderFx);
 		trapOverGroup.list.push(row0TrapOverFx, row0Trap.displayOver);
 		creatureGroup.list.push(row0Creature.grp, row1Creature.grp);
-		dropGroup.list.push(row0Drop.display);
+		lootGroup.list.push(row0Drop.display);
 
 		HexGrid.prototype.orderCreatureZ.call(gridMock);
 
@@ -1288,7 +1288,7 @@ describe('HexGrid xray hover behavior', () => {
 		expect(depths(trapGroup.list)).toEqual([0, 20]);
 		expect(depths(trapOverGroup.list)).toEqual([90, 91]);
 		expect(depths(creatureGroup.list)).toEqual([40, 140]);
-		expect(depths(dropGroup.list)).toEqual([85]);
+		expect(depths(lootGroup.list)).toEqual([85]);
 	});
 
 	test('clearAllXray can clear immediately without fade state', () => {
@@ -1408,16 +1408,16 @@ describe('HexGrid display group layering', () => {
 			(child) => (child as { name?: string }).name ?? '',
 		);
 
-		expect(childNames.indexOf('dropGrp')).toBeGreaterThanOrEqual(0);
+		expect(childNames.indexOf('lootGrp')).toBeGreaterThanOrEqual(0);
 		expect(childNames.indexOf('creaturesGrp')).toBeGreaterThanOrEqual(0);
-		expect(childNames.indexOf('dropGrp')).toBeLessThan(childNames.indexOf('creaturesGrp'));
+		expect(childNames.indexOf('lootGrp')).toBeLessThan(childNames.indexOf('creaturesGrp'));
 	});
 });
 
 describe('HexGrid coordinate view (#2250)', () => {
 	const makeHex = (withCreature: boolean) => ({
 		creature: withCreature ? { clearXrayImmediately: jest.fn() } : null,
-		drop: null,
+		loot: null,
 		displayVisualState: jest.fn(),
 		cleanDisplayVisualState: jest.fn(),
 	});

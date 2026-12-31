@@ -30,7 +30,7 @@ export const uncleFungus: Unit = {
 		sonic: 5,
 		mental: 3,
 	},
-	drop: {
+	loot: {
 		name: 'frog leg',
 		energy: 10,
 		movement: 1,
